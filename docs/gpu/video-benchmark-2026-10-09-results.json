@@ -1,0 +1,533 @@
+{
+  "policy": "translation-theval-adapter-v1",
+  "date": "2026-10-09",
+  "scope": "offline, all active speaker frames; no video regeneration",
+  "hardware_gpu": 7,
+  "gpu_2_reserved": true,
+  "production_services_changed": false,
+  "trial_container_removed": true,
+  "perceptual_quality_certified": false,
+  "leaderboard_comparable": false,
+  "local_tests_passed": 17,
+  "source_revisions": {
+    "theval_revision": "cfe23fe1804c29bbc1b84fe6eeb2cd94c24098f5",
+    "facex_revision": "10fe8291f8a64e2ca1daf938e3e0007bd860303b",
+    "facex_weights_revision": "fd12148d0b1949bb98602544d4b257f42eef774d"
+  },
+  "model_sha256": {
+    "torch/hub/checkpoints/swin_base_patch4_window12_384_22kto1k.pth": "0f6f7d28cb1ddf43af5583163310b29cb3805a32044f226025352494702c606e",
+    "torch/hub/pyiqa/musiq_koniq_ckpt-e95806b9.pth": "e95806b9eae5f3814c410f574ba8e552362bd5bc63d758ed5b97860f5d6185aa",
+    "torch/hub/pyiqa/detection_Resnet50_Final.pth": "6d1de9c2944f2ccddca5f5e010ea5ae64a39845a86311af6fdf30841b0a5a16d",
+    "torch/hub/pyiqa/topiq_nr_gfiqa_res50-d76bf1ae.pth": "d76bf1ae0132786523c8b7a4b693e8f7e0a0c2d8ab26312c014688043088123e",
+    "torch/hub/pyiqa/parsing_parsenet.pth": "3d558d8d0e42c20224f13cf5a29c79eba2d59913419f945545d8cf7b72920de2",
+    "torch/hub/pyiqa/cfanet_iaa_ava_swin-393b41b4.pth": "393b41b49c41bf0ffa43ab7e13b26f374e211085f5fe2eba3408e89c8b67f935",
+    "huggingface/hub/models--kartiknarayan--facexformer/snapshots/fd12148d0b1949bb98602544d4b257f42eef774d/ckpts/model.pt": "327a755849ba64d336fb96589ff87b27e84a12be1ecf8bcfaa503d66f803286d",
+    "huggingface/hub/models--timm--resnet50.a1_in1k/snapshots/767268603ca0cb0bfe326fa87277f19c419566ef/model.safetensors": "773525d5821de224f8f30c33377b7a795d7863e08522698200d3217d3f2a41bb",
+    "silero_vad/data/silero_vad.jit": "85c48e1f0ecb604e5d2a268f3ccfb912d4f7e935acdc86af5a3fc5b0aea7b29a"
+  },
+  "datasets": {
+    "source": {
+      "aggregate": {
+        "global_aesthetic": {
+          "value": 5.709125334678312,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 3,
+          "maximum_window": 12
+        },
+        "mouth_quality": {
+          "value": 18.420689060354917,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 10,
+          "maximum_window": 0
+        },
+        "face_quality": {
+          "value": 0.3992838975925293,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 15,
+          "maximum_window": 12
+        },
+        "lip_dynamics": {
+          "value": 1.6546588733469338,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 1,
+          "maximum_window": 6
+        },
+        "head_motion_dynamics": {
+          "value": 13.764509782232759,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 0,
+          "maximum_window": 17
+        },
+        "eyebrow_dynamics": {
+          "value": 0.011472364637052434,
+          "assessed_frames": 2981,
+          "eligible_frames": 2981,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 1,
+          "maximum_window": 17
+        },
+        "silent_lip_stability": {
+          "value": 0.01980402416033434,
+          "assessed_frames": 264,
+          "eligible_frames": 264,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 12,
+          "total_windows": 18,
+          "minimum_window": 4,
+          "maximum_window": 5
+        },
+        "lip_sync": {
+          "value": 0.2464081393574051,
+          "assessed_frames": 2674,
+          "eligible_frames": 2674,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 13,
+          "maximum_window": 0
+        }
+      },
+      "seconds": 234.68330994900316,
+      "assessed_timeline_frames": 2999,
+      "total_video_frames": 3001,
+      "decoder_audit": {
+        "decoder": "ThreadedDecoder",
+        "frames": 3001,
+        "first_pts": 0,
+        "last_pts": 1536000,
+        "pts_step": 512,
+        "presentation_order_checked": true,
+        "owned_cuda_batches": true
+      },
+      "video_sha256": "8a540acb0b445ca1fb00110a41067cb70d0c4759923d66db17c7999c52c6c91a"
+    },
+    "baseline": {
+      "aggregate": {
+        "global_aesthetic": {
+          "value": 5.720511056614463,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 3,
+          "maximum_window": 12
+        },
+        "mouth_quality": {
+          "value": 17.741245207447893,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 16,
+          "maximum_window": 0
+        },
+        "face_quality": {
+          "value": 0.36409019853481256,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 4,
+          "maximum_window": 12
+        },
+        "lip_dynamics": {
+          "value": 1.801841362415945,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 0,
+          "maximum_window": 6
+        },
+        "head_motion_dynamics": {
+          "value": 13.925622842186325,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 0,
+          "maximum_window": 17
+        },
+        "eyebrow_dynamics": {
+          "value": 0.011069353140446903,
+          "assessed_frames": 2981,
+          "eligible_frames": 2981,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 1,
+          "maximum_window": 17
+        },
+        "silent_lip_stability": {
+          "value": 0.008830591967601033,
+          "assessed_frames": 199,
+          "eligible_frames": 199,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 11,
+          "total_windows": 18,
+          "minimum_window": 14,
+          "maximum_window": 10
+        },
+        "lip_sync": {
+          "value": 0.2609797914677652,
+          "assessed_frames": 2663,
+          "eligible_frames": 2663,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 6,
+          "maximum_window": 0
+        }
+      },
+      "seconds": 234.57532110298052,
+      "assessed_timeline_frames": 2999,
+      "total_video_frames": 3001,
+      "decoder_audit": {
+        "decoder": "ThreadedDecoder",
+        "frames": 3001,
+        "first_pts": 0,
+        "last_pts": 1536000,
+        "pts_step": 512,
+        "presentation_order_checked": true,
+        "owned_cuda_batches": true
+      },
+      "video_sha256": "aa89a4be5afd98552b1fa9d13de5bd5eed2a198bb6da28d7eeb0a785096301c2"
+    },
+    "candidate": {
+      "aggregate": {
+        "global_aesthetic": {
+          "value": 5.720091879387703,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 3,
+          "maximum_window": 12
+        },
+        "mouth_quality": {
+          "value": 17.743994677213877,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 16,
+          "maximum_window": 0
+        },
+        "face_quality": {
+          "value": 0.3641996470917539,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 4,
+          "maximum_window": 12
+        },
+        "lip_dynamics": {
+          "value": 1.7955473495315881,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 0,
+          "maximum_window": 6
+        },
+        "head_motion_dynamics": {
+          "value": 13.92860423489755,
+          "assessed_frames": 2999,
+          "eligible_frames": 2999,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 0,
+          "maximum_window": 17
+        },
+        "eyebrow_dynamics": {
+          "value": 0.011211848335849022,
+          "assessed_frames": 2981,
+          "eligible_frames": 2981,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 1,
+          "maximum_window": 17
+        },
+        "silent_lip_stability": {
+          "value": 0.008911770598956243,
+          "assessed_frames": 199,
+          "eligible_frames": 199,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 11,
+          "total_windows": 18,
+          "minimum_window": 14,
+          "maximum_window": 10
+        },
+        "lip_sync": {
+          "value": 0.26144121843207313,
+          "assessed_frames": 2663,
+          "eligible_frames": 2663,
+          "coverage": 1.0,
+          "status": "measured",
+          "measured_windows": 18,
+          "total_windows": 18,
+          "minimum_window": 6,
+          "maximum_window": 0
+        }
+      },
+      "seconds": 234.8651580326259,
+      "assessed_timeline_frames": 2999,
+      "total_video_frames": 3001,
+      "decoder_audit": {
+        "decoder": "ThreadedDecoder",
+        "frames": 3001,
+        "first_pts": 0,
+        "last_pts": 1536000,
+        "pts_step": 512,
+        "presentation_order_checked": true,
+        "owned_cuda_batches": true
+      },
+      "video_sha256": "2521f18f9cc8e821ed518042a8e67c2e891cc555fa78bed275eb42b83b2b2c06"
+    }
+  },
+  "comparison": {
+    "policy": "fully-assessed-baseline-comparison-v1",
+    "metrics": {
+      "global_aesthetic": {
+        "baseline": 5.720511056614463,
+        "candidate": 5.720091879387703,
+        "difference": -0.00041917722675943736,
+        "fully_assessed_paired_windows": 18,
+        "excluded_windows": [],
+        "paired_assessed_frames": 2999,
+        "paired_timeline_frames": 2999
+      },
+      "mouth_quality": {
+        "baseline": 17.741245207447893,
+        "candidate": 17.743994677213877,
+        "difference": 0.002749469765984003,
+        "fully_assessed_paired_windows": 18,
+        "excluded_windows": [],
+        "paired_assessed_frames": 2999,
+        "paired_timeline_frames": 2999
+      },
+      "face_quality": {
+        "baseline": 0.36409019853481256,
+        "candidate": 0.3641996470917539,
+        "difference": 0.00010944855694133837,
+        "fully_assessed_paired_windows": 18,
+        "excluded_windows": [],
+        "paired_assessed_frames": 2999,
+        "paired_timeline_frames": 2999
+      },
+      "lip_dynamics": {
+        "baseline": 1.8018413624159448,
+        "candidate": 1.7955473495315881,
+        "difference": -0.0062940128843567145,
+        "fully_assessed_paired_windows": 18,
+        "excluded_windows": [],
+        "paired_assessed_frames": 2999,
+        "paired_timeline_frames": 2999
+      },
+      "head_motion_dynamics": {
+        "baseline": 13.925622842186327,
+        "candidate": 13.92860423489755,
+        "difference": 0.0029813927112236627,
+        "fully_assessed_paired_windows": 18,
+        "excluded_windows": [],
+        "paired_assessed_frames": 2999,
+        "paired_timeline_frames": 2999
+      },
+      "eyebrow_dynamics": {
+        "baseline": 0.011069353140446903,
+        "candidate": 0.011211848335849024,
+        "difference": 0.000142495195402121,
+        "fully_assessed_paired_windows": 18,
+        "excluded_windows": [],
+        "paired_assessed_frames": 2981,
+        "paired_timeline_frames": 2999
+      },
+      "silent_lip_stability": {
+        "baseline": 0.008830591967601033,
+        "candidate": 0.008911770598956242,
+        "difference": 8.117863135520889e-05,
+        "fully_assessed_paired_windows": 11,
+        "excluded_windows": [
+          0,
+          1,
+          7,
+          8,
+          15,
+          16,
+          17
+        ],
+        "paired_assessed_frames": 199,
+        "paired_timeline_frames": 2070
+      },
+      "lip_sync": {
+        "baseline": 0.2609797914677652,
+        "candidate": 0.26144121843207313,
+        "difference": 0.0004614269643079538,
+        "fully_assessed_paired_windows": 18,
+        "excluded_windows": [],
+        "paired_assessed_frames": 2663,
+        "paired_timeline_frames": 2999
+      }
+    },
+    "handoffs": [
+      {
+        "start_seconds": 1.72,
+        "end_seconds": 2.24,
+        "baseline_review_frames": [
+          11
+        ],
+        "candidate_review_frames": [],
+        "baseline_assessed_frames": 13,
+        "candidate_assessed_frames": 13,
+        "total_frames": 13,
+        "baseline_maximum_detail_step": 0.16689282655715942,
+        "candidate_maximum_detail_step": 0.11281132698059082,
+        "fully_assessed": true
+      },
+      {
+        "start_seconds": 3.68,
+        "end_seconds": 4.2,
+        "baseline_review_frames": [
+          11
+        ],
+        "candidate_review_frames": [],
+        "baseline_assessed_frames": 13,
+        "candidate_assessed_frames": 13,
+        "total_frames": 13,
+        "baseline_maximum_detail_step": 0.16314095258712769,
+        "candidate_maximum_detail_step": 0.10152584314346313,
+        "fully_assessed": true
+      },
+      {
+        "start_seconds": 39.44,
+        "end_seconds": 39.96,
+        "baseline_review_frames": [
+          11
+        ],
+        "candidate_review_frames": [],
+        "baseline_assessed_frames": 13,
+        "candidate_assessed_frames": 13,
+        "total_frames": 13,
+        "baseline_maximum_detail_step": 0.16269487142562866,
+        "candidate_maximum_detail_step": 0.09543061256408691,
+        "fully_assessed": true
+      },
+      {
+        "start_seconds": 105.12,
+        "end_seconds": 105.64,
+        "baseline_review_frames": [],
+        "candidate_review_frames": [],
+        "baseline_assessed_frames": 13,
+        "candidate_assessed_frames": 13,
+        "total_frames": 13,
+        "baseline_maximum_detail_step": 0.10711616277694702,
+        "candidate_maximum_detail_step": 0.06253683567047119,
+        "fully_assessed": true
+      },
+      {
+        "start_seconds": 110.68,
+        "end_seconds": 111.2,
+        "baseline_review_frames": [
+          11
+        ],
+        "candidate_review_frames": [],
+        "baseline_assessed_frames": 13,
+        "candidate_assessed_frames": 13,
+        "total_frames": 13,
+        "baseline_maximum_detail_step": 0.2224023938179016,
+        "candidate_maximum_detail_step": 0.08374601602554321,
+        "fully_assessed": true
+      }
+    ],
+    "baseline_flagged_handoffs": 4,
+    "candidate_flagged_handoffs": 0,
+    "thresholds_calibrated": false,
+    "perceptual_quality_certified": false,
+    "quality_floor_pass": null,
+    "quality_floor_reason": "No calibrated perceptual thresholds; human approval remains separate.",
+    "provenance": {
+      "script_sha256": "4dfdfe03df23304dd8ffa6954e84039cefde328c3ce36d404ca9c5366fa42bac",
+      "report_script_sha256": "ee955eddc6f001cd1c4bcfacbd37d1d90f13e8a1b51cf457f5e06d49abee1ab1",
+      "baseline_review_sha256": "9c64814b0a41d1bd09df4a233c60f0812159fce0e73bbe7301adc0146d0f5696",
+      "neural_result_sha256": "511e23e4fdb0362d535e5aca9a91b5c522b8ff3b99dab5cfe45b47db2f8d98af"
+    }
+  },
+  "syncnet_reliable_windows": 17,
+  "syncnet_total_windows": 18,
+  "unreliable_sync_windows": [
+    {
+      "start_seconds": 36.0,
+      "end_seconds": 39.52,
+      "confidence": 1.9942522048950195
+    }
+  ],
+  "full_neural_result_sha256": "511e23e4fdb0362d535e5aca9a91b5c522b8ff3b99dab5cfe45b47db2f8d98af",
+  "comparison_result_sha256": "918afb542ccb8a30c0eaa36d8053d6e37deaa63666f680cd013de80ecf8a4b1a",
+  "local_artifacts": "/Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/video-benchmark-oct9",
+  "remote_neural_artifacts": "/home/user/video-benchmark-oct9/results/full",
+  "limitations": [
+    "Raw learned-model proxies require human calibration.",
+    "English source is not Spanish ground truth.",
+    "Seven Spanish windows have no eligible 300ms silence, so silence metrics are unassessed there.",
+    "Two non-speaking gap frames are outside active-speaker scoring; all five handoffs have separate complete review.",
+    "Delivery/SyncNet checks are reused from hash-matched export reports; new THEval-derived neural metrics were run fresh.",
+    "No human realism percentage or calibrated automatic quality-floor pass is claimed."
+  ]
+}

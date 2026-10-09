@@ -178,3 +178,11 @@ face track cached:
 Conditioning on the coordinator is now the visible serial cost; moving the
 VAE encode of the reference/masked frames onto the workers is the next step
 if fast mode needs to go below ~1 min per 16 s window.
+
+## Offline translated-video benchmark
+
+The [THEval-derived benchmark](../../experiments/video_benchmark/README.md) evaluates
+all eight raw metrics per active speaker, reports missing coverage and preserves
+SyncNet uncertainty. It uses a separate evaluation image and writable model cache;
+production services and GPU 2 remain untouched. Scores are advisory until calibrated
+against accepted/rejected examples and unseen clips.
