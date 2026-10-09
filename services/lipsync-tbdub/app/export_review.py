@@ -58,7 +58,7 @@ def review(req, face_parser):
     import torch.nn.functional as F
     from .decoder import SequentialCudaDecoder
     from .engine import probe
-    from .diagnostics import temporal_audit,appearance_audit
+    from .diagnostics import temporal_audit,appearance_audit,appearance_transition_audit
     from .learned_diagnostics import evaluate
     began=time.perf_counter()
     source=SequentialCudaDecoder(req.source_path);final=SequentialCudaDecoder(req.video_path)
@@ -73,6 +73,36 @@ def review(req, face_parser):
         raise ValueError('Source does not cover the exported timeline')
     windows=[w.model_dump() if hasattr(w,'model_dump') else w for w in req.windows]
     validate_windows(windows,frames,info['width'],info['height'])
+    handoffs=[w.model_dump() if hasattr(w,'model_dump') else w for w in getattr(req,'handoffs',[])]
+    # Tail review intervals may overlap active speech windows. They share the
+    # same full-scene decoder pass; retain only small face crops for their short
+    # intervals, then release them immediately after assessment.
+    for window in handoffs:
+        validate_windows([window],frames,info['width'],info['height'])
+        if window['end_frame']-window['start_frame']>42:
+            raise ValueError('Handoff review exceeds the bounded settling interval')
+    handoffs.sort(key=lambda w:w['start_frame'])
+    handoff_reports=[];active=[];next_handoff=0
+    def collect_handoffs(index,a,b):
+        nonlocal next_handoff
+        while next_handoff<len(handoffs) and handoffs[next_handoff]['start_frame']==index:
+            active.append((handoffs[next_handoff],[],[]));next_handoff+=1
+        if len(active)>16:raise ValueError('Too many simultaneous outgoing faces')
+        for window,refs,outs in active:
+            x,y,size=window['roi']
+            def resize(v):
+                return F.interpolate(v[:,:,y:y+size,x:x+size].float(),(512,512),mode='bilinear',align_corners=False,antialias=True).round().byte()
+            refs.append(resize(a));outs.append(resize(b))
+        completed=[item for item in active if item[0]['end_frame']==index+1]
+        for window,refs,outs in completed:
+            r,g=torch.cat(refs),torch.cat(outs);labels,_=face_parser.parse(r)
+            diagnostic=appearance_transition_audit(g,r,labels)
+            temporal=temporal_audit(g,r,0,len(g))
+            # Shot cuts reset appearance expectations; do not flag them as pops.
+            for report in (diagnostic,temporal):
+                report['review_frames']=[i for i in report['review_frames'] if window['start_frame']+i not in req.cut_frames]
+            handoff_reports.append({**window,'appearance_transition':diagnostic,'temporal_diagnostics':temporal})
+        active[:]=[item for item in active if item[0]['end_frame']!=index+1]
     # Only 32 full scene frames remain resident between windows. Face crops
     # are bounded to one 18-second core plus context, independent of clip length.
     recent=deque(maxlen=32);position=0
@@ -85,6 +115,7 @@ def review(req, face_parser):
             n=min(4,end-position);a=source.read(n);b=final.read(n)
             for j in range(n):
                 item=(position+j,a[j:j+1],b[j:j+1]);recent.append(item)
+                collect_handoffs(*item)
                 if consume:consume(*item)
             position+=n
     cuts=set(req.cut_frames)
@@ -123,7 +154,10 @@ def review(req, face_parser):
             'learned_diagnostics':learned})
         del r,g,references,outputs,labels
     read_to(frames)
+    if active or next_handoff!=len(handoffs):raise RuntimeError("Handoff review skipped a frame range")
     cues=set()
+    for row in handoff_reports:
+        cues.update(row["start_frame"]+i for i in row["appearance_transition"]["review_frames"]+row["temporal_diagnostics"]["review_frames"])
     for row in reports:
         lo=row['context_start_frame']
         for frame in row['temporal_diagnostics']['review_frames']+row['background_diagnostics']['review_frames']:
@@ -132,7 +166,7 @@ def review(req, face_parser):
             cues.update(lo+i for i in row['appearance_diagnostics'][key])
     return {'policy':POLICY,'scope':'decoded_full_scene','device':'cuda','cpu_offload':False,
         'video_sha256':digest(req.video_path),'source_sha256':digest(req.source_path),
-        'audio_sha256':digest(req.audio_path),'frames':frames,'windows':reports,
+        'audio_sha256':digest(req.audio_path),'frames':frames,'windows':reports,'handoffs':handoff_reports,
         'review_seconds':[round(i/25,3) for i in sorted(cues)],'review_required':True,
         'perceptual_quality_certified':False,'thresholds_calibrated':False,
         'decoder_audit':{'source':source.audit(),'final':final.audit()},

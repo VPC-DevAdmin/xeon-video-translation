@@ -1,0 +1,101 @@
+{
+  "raw_generation_matched_windows": 18,
+  "total_windows": 18,
+  "frames": 3001,
+  "fps": 25,
+  "seconds": 120.04,
+  "lip_alpha_minimum": 1.0,
+  "handoffs": [
+    {
+      "start_frame": 43,
+      "old_detail_pop_frames": [
+        54
+      ],
+      "new_detail_pop_frames": [],
+      "old_max_ratio_step": 0.16689282655715942,
+      "new_max_ratio_step": 0.11281132698059082,
+      "new_assessed": 13,
+      "reviewed_frames": 13
+    },
+    {
+      "start_frame": 92,
+      "old_detail_pop_frames": [
+        103
+      ],
+      "new_detail_pop_frames": [],
+      "old_max_ratio_step": 0.16314095258712769,
+      "new_max_ratio_step": 0.10152584314346313,
+      "new_assessed": 13,
+      "reviewed_frames": 13
+    },
+    {
+      "start_frame": 986,
+      "old_detail_pop_frames": [
+        997
+      ],
+      "new_detail_pop_frames": [],
+      "old_max_ratio_step": 0.16269487142562866,
+      "new_max_ratio_step": 0.09543061256408691,
+      "new_assessed": 13,
+      "reviewed_frames": 13
+    },
+    {
+      "start_frame": 2628,
+      "old_detail_pop_frames": [],
+      "new_detail_pop_frames": [],
+      "old_max_ratio_step": 0.10711616277694702,
+      "new_max_ratio_step": 0.06253683567047119,
+      "new_assessed": 13,
+      "reviewed_frames": 13
+    },
+    {
+      "start_frame": 2767,
+      "old_detail_pop_frames": [
+        2778
+      ],
+      "new_detail_pop_frames": [],
+      "old_max_ratio_step": 0.2224023938179016,
+      "new_max_ratio_step": 0.08374601602554321,
+      "new_assessed": 13,
+      "reviewed_frames": 13
+    }
+  ],
+  "alignment_lip_guard_minimum": 0.9999999403953552,
+  "fixed_roi_intro_proxy": [
+    {
+      "version": "Earlier accepted",
+      "detail": [
+        3.7360955580440462,
+        4.070128779395297,
+        3.9888951101157146,
+        5.489315042926465,
+        5.396043299738708
+      ],
+      "relative_53_to_54": 0.37614925722306713
+    },
+    {
+      "version": "New final",
+      "detail": [
+        4.488101903695409,
+        5.25286954087346,
+        5.32736095558044,
+        5.4216825307950725,
+        5.517473870847331
+      ],
+      "relative_53_to_54": 0.017705121917040323
+    }
+  ],
+  "audio": {
+    "new_pcm_sha256": "05a070cf86c395a91164582ddd0af205fcf951458197bfb589a7839078a47428",
+    "accepted_pcm_sha256": "05a070cf86c395a91164582ddd0af205fcf951458197bfb589a7839078a47428",
+    "identical": true,
+    "decode": "local FFmpeg mono 24kHz s16le"
+  },
+  "tests": {
+    "backend": 112,
+    "tensor": 26,
+    "api": 6
+  },
+  "render_and_delivery_seconds": 328.57643527910113,
+  "video_sha256": "2521f18f9cc8e821ed518042a8e67c2e891cc555fa78bed275eb42b83b2b2c06"
+}

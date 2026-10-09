@@ -136,3 +136,13 @@ def test_delivered_clause_gate_checks_encoded_audio_and_preserves_failure_eviden
     with pytest.raises(RuntimeError,match='internal clause timing failures'):delivery_review.review(tmp_path,final)
     saved=json.loads((tmp_path/'delivery_review.json').read_text())
     assert saved['clause_timing_failed_lines']==1 and saved['lines'][0]['clause_timing']['anchors'][0]['error_seconds']==.8
+
+
+def test_outgoing_face_review_includes_tail_endpoint_during_other_speakers_core():
+    report={'face_settling_tails':[{'start':1.8,'end':2.16,'roi':[161,0,466]},
+        {'start':3.76,'end':4.12,'roi':[1370,133,462]}]}
+    rows=delivery_visual.handoffs_for(report,3001)
+    assert rows[0]['start_frame']==43 and rows[0]['end_frame']==56
+    assert rows[0]['roi']==[161,0,466]
+    assert rows[1]['start_frame']==92 and rows[1]['end_frame']==105
+    with pytest.raises(ValueError):delivery_visual.handoffs_for(report,53)

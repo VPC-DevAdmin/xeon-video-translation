@@ -135,3 +135,12 @@ def test_outgoing_tail_preparation_cannot_replace_incoming_tail(tmp_path,monkeyp
     assert job.pending_tail is incoming and job.face_tails==[] and job.render_wall==0
     job._commit_settle_tail(result)
     assert job.pending_tail['start']==3.76 and len(job.face_tails)==1
+
+
+def test_settling_handoff_resets_at_cuts_and_does_not_create_one_frame_pop(tmp_path):
+    from app.pipeline import streaming
+    job=streaming.StreamJob.__new__(streaming.StreamJob)
+    job.shot_cuts=[46]
+    assert job._prepare_settle_tail(Span(0,0.,1.8,[0],'S0'),tmp_path/'unused.wav',0.,2.16) is None
+    job.shot_cuts=[45]
+    assert job._prepare_settle_tail(Span(0,0.,1.8,[0],'S0'),tmp_path/'unused.wav',0.,2.16) is None

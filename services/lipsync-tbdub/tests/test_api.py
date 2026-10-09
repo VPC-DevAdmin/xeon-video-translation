@@ -11,7 +11,8 @@ def client(tmp_path,monkeypatch):
         from pathlib import Path
         Path(req.output_path).write_bytes(b'complete-video')
         return {'frames':25}
-    monkeypatch.setattr(main,'_engine',SimpleNamespace(gpu='test',load_seconds=0,render=render))
+    monkeypatch.setattr(main,'_engine',SimpleNamespace(gpu='test',load_seconds=0,render=render,
+        conditioning=SimpleNamespace(audit=lambda:{}),face_parser=SimpleNamespace(audit=lambda:{'policy':'head-union-exterior-cuda-v2'})))
     return TestClient(main.app)
 
 
@@ -52,3 +53,19 @@ def test_inference_rejection_is_visible(client,tmp_path,monkeypatch):
     monkeypatch.setattr(main._engine,'render',reject)
     result=client.post('/lipsync',json=media(tmp_path))
     assert result.status_code==422 and 'occluded' in result.text
+
+
+def test_face_tail_passes_gpu_parser_and_advertises_new_policy(client,tmp_path,monkeypatch):
+    from app import patch
+    v=tmp_path/'source.mp4';v.write_bytes(b'source');tail=tmp_path/'tail.mp4';tail.write_bytes(b'tail')
+    calls=[]
+    def apply(req,parser):
+        calls.append((req,parser))
+        return {'policy':'cuda-aligned-face-settle-v2'}
+    monkeypatch.setattr(patch,'apply_patch',apply)
+    result=client.post('/face-tail',json={'video_path':str(v),'patch_path':str(tail),
+        'output_path':str(tmp_path/'out.mp4'),'roi':[0,0,100],'frames':9})
+    assert result.status_code==200 and calls[0][1] is main._engine.face_parser
+    assert result.json()['report']['policy']=='cuda-aligned-face-settle-v2'
+    caps=client.get('/ready').json()['quality_capabilities']
+    assert 'aligned-face-settle-v2' in caps and 'outgoing-face-review-v1' in caps

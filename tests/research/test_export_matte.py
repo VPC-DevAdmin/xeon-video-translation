@@ -81,3 +81,42 @@ def test_decoded_review_keeps_overlapping_context_and_reports_boundary_frames(mo
     assert len(report['windows'])==3
     assert report['decoder_audit']['final']['frames']==60
     assert calls==[{'audio_start_frame':0,'audio_frames':35},{'audio_start_frame':5,'audio_frames':50},{'audio_start_frame':25,'audio_frames':35}]
+
+
+def test_outgoing_face_is_checked_during_another_faces_speech(monkeypatch,tmp_path):
+    import sys,types,importlib
+    import torch.nn.functional as F
+    package=types.ModuleType('outgoing_review');package.__path__=[str(ROOT)]
+    monkeypatch.setitem(sys.modules,'outgoing_review',package)
+    checked=importlib.import_module('outgoing_review.export_review')
+    decoder=importlib.import_module('outgoing_review.decoder');engine=importlib.import_module('outgoing_review.engine')
+    learned=importlib.import_module('outgoing_review.learned_diagnostics')
+    torch.manual_seed(4);image=torch.randint(20,230,(1,3,128,240),dtype=torch.uint8)
+    class Decode:
+        def __init__(self,path):self.position=0;self.final=Path(path).name=='video'
+        def __len__(self):return 60
+        def read(self,n):
+            a=image.repeat(n,1,1,1)
+            for j in range(n):
+                if self.final and 20<=self.position+j<29:
+                    a[j:j+1,:,:100,:100]=F.avg_pool2d(a[j:j+1,:,:100,:100].float(),3,1,1).round().byte()
+            self.position+=n;return a
+        def audit(self):return {'frames':self.position}
+    class Parser:
+        def parse(self,values):
+            labels=torch.ones(len(values),512,512,dtype=torch.uint8);labels[:,350:366,240:270]=12
+            return labels,0.
+    def evaluate(g,r,*a,**kw):
+        assert torch.equal(g,r)  # active speaker is completely unchanged
+        return {'sync':None,'flow_excess_mean':0.}
+    monkeypatch.setattr(decoder,'SequentialCudaDecoder',Decode)
+    monkeypatch.setattr(engine,'probe',lambda p:{'streams':[{'codec_type':'video','avg_frame_rate':'25/1','width':240,'height':128}]})
+    monkeypatch.setattr(learned,'evaluate',evaluate)
+    source=tmp_path/'source';source.write_bytes(b's');video=tmp_path/'video';video.write_bytes(b'v');audio=tmp_path/'audio';audio.write_bytes(b'a')
+    req=types.SimpleNamespace(source_path=source,video_path=video,audio_path=audio,source_first_frame=0,audio_offset_frames=0,
+        cut_frames=[20],windows=[{'start_frame':0,'end_frame':60,'roi':[130,0,100]}],
+        handoffs=[{'start_frame':18,'end_frame':32,'roi':[0,0,100]}])
+    report=checked.review(req,Parser())
+    assert report['handoffs'][0]['appearance_transition']['review_frames']==[11]  # frame29, with cut20 suppressed
+    assert 1.16 in report['review_seconds']
+    assert report['decoder_audit']['final']['frames']==60

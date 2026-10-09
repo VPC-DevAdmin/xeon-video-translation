@@ -25,6 +25,7 @@ def main():
     parser.add_argument('--diagnostics', type=Path)
     parser.add_argument('--render-gpus', default='5,3,4')
     parser.add_argument('--voice-gpu', type=int, default=6)
+    parser.add_argument('--skip-voice', action='store_true', help='Use accepted cached speech without a second TTS worker')
     parser.add_argument('--runner-gpu', type=int, default=0)
     parser.add_argument('--network', default='xeon-video-translation_default')
     parser.add_argument('--jobs-volume', default='xeon-video-translation_jobs')
@@ -85,7 +86,8 @@ def main():
             launch(name, args.render_image, gpu, 'services/lipsync-tbdub/app',
                    ['-e', 'TBDUB_ENCODER=cuda', '-e', 'VIDEO_QC_MODEL_DIR=/diagnostics',
                     '-v', str(args.diagnostics)+':/diagnostics:ro'])
-        launch(prefix+'-voice', args.voice_image, args.voice_gpu, 'services/tts-moss/app')
+        if not args.skip_voice:
+            launch(prefix+'-voice', args.voice_image, args.voice_gpu, 'services/tts-moss/app')
         launch(prefix+'-runner', args.runner_image, args.runner_gpu, 'backend/app',
                [arg for e in env for arg in ('-e', e)] + ['-v', str(args.root)+':/trial:ro'],
                ['sleep', 'infinity'])

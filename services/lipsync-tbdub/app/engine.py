@@ -67,6 +67,10 @@ def validate_weights(root):
 
 @lru_cache(maxsize=4)
 def tracks_for(path, size, modified):
+    from .track_cache import read
+    cached=read(os.environ.get('MODEL_CACHE_DIR','/models'),media_checksum(Path(path)),
+        int(os.environ.get('LATENTSYNC_LANDMARK_SMOOTH_WINDOW','5')))
+    if cached is not None:return cached
     url=os.environ.get('FACE_TRACK_SERVICE_URL','http://lipsync-latentsync:8000')
     req=urllib.request.Request(url+'/faces/identities',data=json.dumps({'video_path':path}).encode(),headers={'Content-Type':'application/json'})
     with urllib.request.urlopen(req,timeout=3600) as response: return json.load(response)

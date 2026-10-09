@@ -70,6 +70,18 @@ def windows_for(report):
     return result
 
 
+def handoffs_for(report, frames):
+    """Review outgoing faces even when another face owns the speech window."""
+    result=[]
+    for tail in report.get('face_settling_tails',[]):
+        start,end=round(tail['start']*25),round(tail['end']*25)
+        if not 0<=start<end<=frames or end-start>38:
+            raise ValueError('Invalid outgoing face tail frame grid')
+        result.append({'start_frame':max(0,start-2),'end_frame':min(frames,end+2),
+                       'roi':tail['roi'],'frame_rois':None})
+    return sorted(result,key=lambda r:r['start_frame'])
+
+
 def review(root, final):
     from ._lipsync.tbdub_client import review_video
     root=Path(root);final=Path(final)
@@ -78,7 +90,9 @@ def review(root, final):
     boundaries=root/'stream-pieces/source-boundaries.json'
     cuts=report.get('source_cut_frames',[])
     if boundaries.exists():cuts=json.loads(boundaries.read_text()).get('cut_frames',cuts)
-    result=review_video(final,source,audio,windows_for(report),cut_frames=cuts)
+    from .delivery_review import video_packets
+    result=review_video(final,source,audio,windows_for(report),cut_frames=cuts,
+                        handoffs=handoffs_for(report,video_packets(final)['frames']) if report.get('face_settling_tails') else ())
     if (result.get('policy')!=POLICY or result.get('scope')!='decoded_full_scene'
         or result.get('device')!='cuda' or result.get('cpu_offload') is not False
         or result.get('video_sha256')!=sha256(final) or result.get('source_sha256')!=sha256(source)

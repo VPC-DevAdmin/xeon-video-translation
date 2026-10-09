@@ -90,3 +90,44 @@ def appearance_audit(generated, reference, first, last, source_labels=None):
             "chin_texture_assessed": assessed,"chin_texture_scope":scope,
             "upper_face_delta_mean": float(upper_delta.mean()),
             "learned_beard_mask": False, "learned_identity_check": False}
+
+
+def appearance_transition_audit(generated, reference, labels):
+    """Expose one-frame changes in upper-head detail relative to source motion."""
+    import torch
+    import torch.nn.functional as F
+    from .foreground import HEAD_CLASSES, LIP_CLASSES
+    if generated.shape!=reference.shape or labels.shape!=(len(reference),*reference.shape[-2:]):
+        raise ValueError('Transition labels and RGB crops differ')
+    if generated.device!=reference.device or labels.device!=reference.device:
+        raise ValueError('Transition tensors must share one device')
+    lip=torch.isin(labels,labels.new_tensor(LIP_CLASSES))[:,None]
+    rows=torch.arange(labels.shape[-2],device=labels.device)[None,None,:,None]
+    counts=lip.sum((2,3),keepdim=True)
+    center=(lip*rows).sum((2,3),keepdim=True)/counts.clamp_min(1)
+    # Closed lips often have no lip label. The nose remains a stable upper-face
+    # anchor on frontal and profile heads; use its bottom as the fallback.
+    nose=(labels==10)[:,None]
+    nose_count=nose.sum((2,3),keepdim=True)
+    nose_bottom=torch.where(nose,rows,torch.zeros_like(rows)).amax((2,3),keepdim=True)
+    eyes=torch.isin(labels,labels.new_tensor([2,3,4,5]))[:,None]
+    eye_count=eyes.sum((2,3),keepdim=True)
+    eye_bottom=torch.where(eyes,rows,torch.zeros_like(rows)).amax((2,3),keepdim=True)
+    boundary=torch.where(nose_count>0,nose_bottom,torch.where(counts>0,center-20,eye_bottom+10))
+    region=torch.isin(labels,labels.new_tensor(HEAD_CLASSES))[:,None] & (rows<boundary)
+    pixels=region.sum((1,2,3));valid=((counts+nose_count+eye_count).flatten()>0)&(pixels>=100)
+    def detail(value):
+        gray=value.float().mean(1,keepdim=True)
+        high=(gray-F.avg_pool2d(gray,3,1,1)).abs()
+        return (high*region).sum((1,2,3))/pixels.clamp_min(1)
+    sd,gd=detail(reference),detail(generated)
+    ratio=gd/sd.clamp_min(.1)
+    assessed=valid & (sd>.2)
+    difference=(ratio[1:]-ratio[:-1]).abs()
+    factor=torch.maximum(ratio[1:],ratio[:-1])/torch.minimum(ratio[1:],ratio[:-1]).clamp_min(.1)
+    flagged=assessed[1:] & assessed[:-1] & (difference>.10) & (factor>1.15)
+    return {'kind':'source-segmented upper-head detail transition proxy',
+        'detail_ratio':ratio.cpu().tolist(),'assessed_frames':assessed.cpu().tolist(),
+        'maximum_ratio_step':float(difference[assessed[1:] & assessed[:-1]].max()) if bool((assessed[1:] & assessed[:-1]).any()) else None,
+        'review_frames':(torch.nonzero(flagged).flatten()+1).cpu().tolist(),
+        'perceptual_rating':False,'threshold_calibrated':False}

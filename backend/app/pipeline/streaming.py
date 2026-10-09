@@ -493,11 +493,15 @@ class StreamJob:
         """Render only the outgoing face's silent settling frames. Keep its speech
         core unchanged. Do not replace the incoming tail until ordered cores
         have consumed it; this preparation can run on another GPU concurrently."""
-        if end <= span.end:
+        for cut in getattr(self,'shot_cuts',[]):
+            if span.end <= cut/FPS < end:
+                end=cut/FPS
+                break
+        if round((end-span.end)*FPS)<2:
             return None
         from ._lipsync.tbdub_client import COMPOSITING_POLICY
         path = self.root / f'tail-{span.index:03d}.mp4'
-        fingerprint = _fingerprint({'policy':'tbdub-face-settle-v1','input':self.input_hash,
+        fingerprint = _fingerprint({'policy':'cuda-aligned-face-settle-v2','input':self.input_hash,
             'compositing_policy':COMPOSITING_POLICY,
             'speech':digest(audio),'left':left,'start':span.end,'end':end,
             'face':self.faces.get(span.speaker),'seed':self.quality_overrides.get('seed',42),
@@ -529,7 +533,7 @@ class StreamJob:
         if abs(duration(path)-(end-span.end)) > .5/FPS:
             raise RuntimeError('Outgoing face tail has the wrong duration')
         tail = {'path':str(path),'start':span.end,'end':end,
-            'roi':record['roi'],'sha256':digest(path)}
+            'roi':record['roi'],'sha256':digest(path),'handoff_policy':'cuda-aligned-face-settle-v2'}
         return {'tail':tail,'entry':{**tail,'speaker':span.speaker,
             'render_seconds':0.0 if reused else record['render_seconds'],'reused':reused}}
 

@@ -65,7 +65,7 @@ def ready():
             'compositing_policy':_engine.face_parser.audit()['policy'],
             'face_parser':_engine.face_parser.audit(),
             'encoder':os.environ.get('TBDUB_ENCODER','legacy'),
-            'quality_capabilities':['decoded-video-review-v1','exterior-matte-stabilization-v1','generated-motion-context-v1']}
+            'quality_capabilities':['decoded-video-review-v1','exterior-matte-stabilization-v1','generated-motion-context-v1','aligned-face-settle-v2','outgoing-face-review-v1']}
 
 
 @app.post('/lipsync')
@@ -119,7 +119,7 @@ def face_tail(req:PatchRequest):
     from .patch import apply_patch
     try:
         with _lock:
-            report=apply_patch(req)
+            report=apply_patch(req,_engine.face_parser)
         return {'status':'ok','output_path':str(output),'report':report}
     except ValueError as exc:
         raise HTTPException(422,str(exc)) from exc
@@ -144,6 +144,7 @@ class VideoReviewRequest(BaseModel):
     audio_offset_frames:int=Field(0,ge=0)
     windows:list[ReviewWindow]=Field(min_length=1,max_length=512)
     cut_frames:list[int]=Field(default_factory=list,max_length=10000)
+    handoffs:list[ReviewWindow]=Field(default_factory=list,max_length=512)
 
 
 @app.post('/video-review')

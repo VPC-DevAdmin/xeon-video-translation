@@ -150,6 +150,9 @@ def apply_face_tail(video, patch, output, roi, start_frame, patch_start_frame, f
 
 
 def _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi):
+    with urllib.request.urlopen(url+'/ready',timeout=30) as response:ready=json.load(response)
+    if 'aligned-face-settle-v2' not in ready.get('quality_capabilities',[]):
+        raise LipsyncError('GPU worker lacks motion-aligned face settling; update all renderer workers')
     payload={'video_path':str(video),'patch_path':str(patch),'output_path':str(output),
         'roi':roi,'primary_roi':primary_roi,'start_frame':start_frame,
         'patch_start_frame':patch_start_frame,'frames':frames}
@@ -161,19 +164,23 @@ def _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_fr
     except (OSError,ValueError) as exc:
         raise LipsyncError(f'TBDub face-tail layering failed: {exc}') from exc
     if (result.get('status')!='ok' or result.get('output_path')!=str(output)
-            or result.get('report',{}).get('policy')!='tbdub-face-settle-v1'
+            or result.get('report',{}).get('policy')!='cuda-aligned-face-settle-v2'
+            or result.get('report',{}).get('handoff',{}).get('exact_source_endpoint') is not True
+            or result.get('report',{}).get('handoff',{}).get('cpu_offload') is not False
             or not output.is_file() or output.stat().st_size==0):
         raise LipsyncError('TBDub did not verify the face-tail output')
     return result['report']
 
 
-def review_video(video, source, audio, windows, *, cut_frames=()):
+def review_video(video, source, audio, windows, *, cut_frames=(), handoffs=()):
     with renderer_session() as url:
         with urllib.request.urlopen(url+'/ready',timeout=30) as response:ready=json.load(response)
         if 'decoded-video-review-v1' not in ready.get('quality_capabilities',[]):
             raise LipsyncError('GPU worker does not implement decoded-video review')
+        if handoffs and 'outgoing-face-review-v1' not in ready.get('quality_capabilities',[]):
+            raise LipsyncError('GPU worker lacks outgoing-face appearance review')
         payload={'video_path':str(video),'source_path':str(source),'audio_path':str(audio),
-            'windows':windows,'cut_frames':list(cut_frames)}
+            'windows':windows,'cut_frames':list(cut_frames),'handoffs':list(handoffs)}
         req=urllib.request.Request(url+'/video-review',data=json.dumps(payload).encode(),
             headers={'Content-Type':'application/json'})
         try:

@@ -5,10 +5,9 @@ import subprocess
 from fractions import Fraction
 from .decoder import SequentialCudaDecoder
 from .engine import probe
-from .tensors import copy_face_patch
 
 
-def apply_patch(req):
+def apply_patch(req, face_parser):
     import torch
     info = next(s for s in probe(req.video_path)['streams'] if s['codec_type'] == 'video')
     patch_info = next(s for s in probe(req.patch_path)['streams'] if s['codec_type'] == 'video')
@@ -17,6 +16,9 @@ def apply_patch(req):
         raise ValueError('Patch and source must have matching dimensions at 25 fps')
     source, patch = SequentialCudaDecoder(req.video_path), SequentialCudaDecoder(req.patch_path)
     count = len(source)
+    from .handoff import AlignedHandoff, POLICY
+    handoff=AlignedHandoff(face_parser)
+    if len(patch)<2:raise ValueError("Face handoff requires at least two settling frames")
     if req.start_frame + req.frames > count or req.patch_start_frame + req.frames > len(patch):
         raise ValueError('Patch frame range exceeds its source')
     x, y, size = req.roi
@@ -46,11 +48,12 @@ def apply_patch(req):
                     n = min(4,count-position,boundary-position if position < boundary else count-position)
                     frames = source.read(n)
                     if req.start_frame <= position < req.start_frame+req.frames:
-                        frames = copy_face_patch(frames,patch.read(n),req.roi)
+                        frames = handoff.apply(frames,patch.read(n),req.roi,
+                            torch.arange(position-req.start_frame+req.patch_start_frame,position-req.start_frame+req.patch_start_frame+n,device=frames.device),len(patch))
                     writer.write(frames)
                     position += n
             writer.finish(count)
-            return {'policy':'tbdub-face-settle-v1','frames':count,'patched_frames':req.frames,
+            return {'policy':POLICY,'handoff':handoff.audit(),'frames':count,'patched_frames':req.frames,
                 'start_frame':req.start_frame,'roi':req.roi,'cpu_offload':False,
                 'encoder':'PyNvVideoCodec CUDA input','raw_frame_host_transfer_bytes':0,
                 'source_decoder':source.audit(),'patch_decoder':patch.audit()}
@@ -71,7 +74,8 @@ def apply_patch(req):
                     n = min(4, count-position, boundary-position if position < boundary else count-position)
                     frames = source.read(n)
                     if req.start_frame <= position < req.start_frame+req.frames:
-                        frames = copy_face_patch(frames, patch.read(n), req.roi)
+                        frames = handoff.apply(frames,patch.read(n),req.roi,
+                            torch.arange(position-req.start_frame+req.patch_start_frame,position-req.start_frame+req.patch_start_frame+n,device=frames.device),len(patch))
                     process.stdin.write(frames.permute(0,2,3,1).contiguous().cpu().numpy().tobytes())
                     position += n
             process.stdin.close()
@@ -82,7 +86,7 @@ def apply_patch(req):
             if actual != count:
                 raise RuntimeError('Face-tail layering changed the frame count')
             os.replace(tmp,output)
-            return {'policy':'tbdub-face-settle-v1','frames':count,'patched_frames':req.frames,
+            return {'policy':POLICY,'handoff':handoff.audit(),'frames':count,'patched_frames':req.frames,
                 'start_frame':req.start_frame,'roi':req.roi,'cpu_offload':False,
                 'source_decoder':source.audit(),'patch_decoder':patch.audit()}
         finally:
