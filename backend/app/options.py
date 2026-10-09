@@ -43,6 +43,42 @@ def speech_review(options, text, source_start):
     return matches[0] if matches else {}
 
 
+class QualityEnhancements(BaseModel):
+    """Independent experiment switches; accepted behavior is the default."""
+    model_config = ConfigDict(extra="forbid")
+    reference_selection: bool = False
+    separated_reference: bool = False
+    clause_timing: bool = False
+    speech_control: Literal["baseline", "controlled", "continuation"] = "baseline"
+    phonemes: dict[str, str] = Field(default_factory=dict, max_length=30)
+    boundary_planning: bool = False
+    color_mode: Literal["baseline", "stable_skin"] = "baseline"
+    crop_mode: Literal["fixed", "tracked"] = "fixed"
+    learned_video_checks: bool = False
+
+    @model_validator(mode='after')
+    def dependent_controls(self):
+        if self.separated_reference and not self.reference_selection:
+            raise ValueError('Separated references require scored reference selection')
+        if self.phonemes and self.speech_control=='baseline':
+            raise ValueError('IPA hints require controlled speech')
+        return self
+
+    @field_validator("phonemes")
+    @classmethod
+    def safe_phonemes(cls, value):
+        if any(not k.strip() or not v.strip() or max(len(k), len(v)) > 100
+               or any(c in k+v for c in "<>[]{}\n/") for k, v in value.items()):
+            raise ValueError("Use bounded plain IPA mappings")
+        if len({k.casefold() for k in value}) != len(value):
+            raise ValueError("Phoneme keys must be unique ignoring case")
+        return value
+
+
+def enhancement_options(options):
+    return QualityEnhancements.model_validate((options or {}).get("quality_enhancements") or {}).model_dump(exclude_defaults=True)
+
+
 class JobOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
     translation_profile: Literal["fast", "quality"] = "fast"
@@ -60,6 +96,13 @@ class JobOptions(BaseModel):
     speech_style: Literal["neutral", "conversational"] = "neutral"
     speech_reviews: list[SpeechReview] = Field(default_factory=list, max_length=100)
     windowed_lipsync: bool = False
+    quality_enhancements: QualityEnhancements = Field(default_factory=QualityEnhancements)
+
+    @model_validator(mode="after")
+    def quality_experiment_profile(self):
+        if self.quality_enhancements.model_dump(exclude_defaults=True) and self.translation_profile != "quality":
+            raise ValueError("Quality experiments require the quality translation profile")
+        return self
 
     @model_validator(mode="after")
     def unique_speech_reviews(self):

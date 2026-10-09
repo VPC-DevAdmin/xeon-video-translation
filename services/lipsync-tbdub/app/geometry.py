@@ -50,3 +50,26 @@ def select_roi(tracks, identity, offset, count, width, height):
         if (inside & other_visible).any():
             raise ValueError('Crop contains another presenter; review the shot before rendering')
     return [x, y, size], identity, float(visible.mean())
+
+
+def tracked_rois(tracks, identity, offset, count, width, height, envelope):
+    """Translation-only stabilized crops. No rotation/face reshaping."""
+    points=np.asarray(tracks['landmarks'][identity],dtype=np.float64)
+    visible=np.asarray(tracks['visible'][identity])>.5
+    if offset+count==tracks['frames']+1:
+        points=np.concatenate([points,points[-1:]]);visible=np.concatenate([visible,visible[-1:]])
+    points=points[offset:offset+count];visible=visible[offset:offset+count]
+    distance=float(np.quantile(np.linalg.norm(points[visible,0]-points[visible,1],axis=1),.95))
+    x,y,bound=envelope
+    size=min(bound,int(math.ceil(max(128,6*distance)/2)*2))
+    centers=points[:,:2].mean(1)+[0,.55*distance]
+    # Centered median stabilizes tracking metadata, not rendered image pixels.
+    centers=np.stack([np.median(centers[max(0,i-2):min(count,i+3)],axis=0) for i in range(count)])
+    rois=[]
+    for i,center in enumerate(centers):
+        a=int(np.clip(round(center[0]-size/2),x,x+bound-size))
+        b=int(np.clip(round(center[1]-size/2),y,y+bound-size))
+        if not visible[i] or (points[i]<[a+32,b+32]).any() or (points[i]>[a+size-32,b+size-32]).any():
+            raise ValueError('Tracked crop loses safe face visibility; use fixed crop for this shot')
+        rois.append([a,b,size])
+    return rois

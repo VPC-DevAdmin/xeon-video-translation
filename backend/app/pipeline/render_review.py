@@ -2,6 +2,29 @@
 import json
 from pathlib import Path
 import shutil
+import math
+
+
+def learned_ready(audit):
+    report=audit.get('learned_diagnostics') or {}
+    sync=report.get('sync') or {}
+    values=[sync.get(k) for k in ('offset_frames','confidence','min_distance','mouth_motion')]
+    return (report.get('policy')=='cuda-video-qc-v1' and report.get('cpu_offload') is False
+        and sync.get('reliable') is True and all(type(v) in (int,float) and math.isfinite(v) for v in values)
+        and sync['mouth_motion']>.15 and sync['confidence']>=2.5
+        and type(report.get('flow_excess_mean')) in (int,float) and math.isfinite(report['flow_excess_mean']))
+
+
+def learned_better(original,candidate):
+    if not learned_ready(original) or not learned_ready(candidate):return False
+    # Better measured sync must not buy additional source-relative jumps.
+    if severity(candidate) > severity(original):return False
+    old,new=original['learned_diagnostics'],candidate['learned_diagnostics']
+    a,b=old['sync'],new['sync']
+    if (abs(b['offset_frames'])>abs(a['offset_frames']) or b['min_distance']>a['min_distance']+.1
+        or b['confidence']<a['confidence']-.5 or new['flow_excess_mean']>old['flow_excess_mean']+.002):return False
+    return (abs(b['offset_frames'])<abs(a['offset_frames']) or b['min_distance']<a['min_distance']-.1
+        or new['flow_excess_mean']<old['flow_excess_mean']-.002 or severity(candidate)<severity(original))
 
 
 def severity(audit):
@@ -13,7 +36,7 @@ def compatible(original, candidate):
     """Same tracked identity, crop and exported core; no texture regression."""
     appearance = lambda value: value.get("appearance_diagnostics", {})
     return (all(original.get(k) == candidate.get(k) for k in
-                ("roi", "face_identity", "frames", "output_start_frame", "output_end_frame", "checkpoint_sha256"))
+                ("roi", "face_identity", "frames", "output_start_frame", "output_end_frame", "checkpoint_sha256", "frame_rois", "color_mode", "crop_mode"))
             and candidate.get("audit_available") is True
             and len(appearance(candidate).get("chin_texture_review_frames", []))
                 <= len(appearance(original).get("chin_texture_review_frames", []))
@@ -32,24 +55,29 @@ def render(run, backend, source, audio, output, overrides, *, quality, retries=1
     attempts = [{"seed": overrides.get("seed", 42), "flagged_frames": severity(audit), "selected": True}]
     # One noisy frame is a review flag. Multiple discontinuities get a new
     # complete-window inference with fixed source frames and driving audio.
-    if severity(audit) >= 3:
+    learned=bool(overrides.get('learned_video_checks'))
+    needs_retake=severity(audit)>=3 or (learned_ready(audit) and
+        (abs(audit['learned_diagnostics']['sync']['offset_frames'])>1 or audit['learned_diagnostics']['flow_excess_mean']>.04))
+    if needs_retake:
         for attempt in range(retries):
             path = output.with_name(f"{output.stem}.retry-{attempt}.mp4")
             path.with_suffix(".quality.json").unlink(missing_ok=True)
             seed = overrides.get("seed", 42) + 1009*(attempt+1)
             run(backend, source, audio, path, quality_overrides={**overrides, "seed": seed})
             candidate = json.loads(path.with_suffix(".quality.json").read_text())
-            accepted = compatible(initial, candidate) and severity(candidate) < severity(audit)
-            attempts.append({"seed": seed, "flagged_frames": severity(candidate), "selected": accepted})
+            accepted = compatible(initial, candidate) and (learned_better(audit,candidate) if learned
+                else severity(candidate) < severity(audit))
+            attempts.append({"seed": seed, "flagged_frames": severity(candidate), "selected": accepted,
+                             **({'learned_diagnostics':candidate.get('learned_diagnostics')} if learned else {})})
             if accepted:
                 for row in attempts[:-1]: row["selected"] = False
                 shutil.copyfile(path, output)
                 audit = candidate
             # Keep alternative files/evidence for review and reproducibility.
-            if severity(audit) == 0:
+            if severity(audit) == 0 and not learned:
                 break
     audit["automatic_retake"] = {"attempts": attempts, "selection_is_perceptual": False,
-        "criterion": "fewer source-relative discontinuity flags with unchanged identity/ROI and no additional texture flags",
-        "review_required": bool(severity(audit) or audit.get("appearance_diagnostics", {}).get("chin_texture_review_frames"))}
+        "criterion": "confidence-gated sync/flow ranking with unchanged identity/ROI and no additional texture flags" if learned else "fewer source-relative discontinuity flags with unchanged identity/ROI and no additional texture flags",
+        "review_required": learned or bool(severity(audit) or audit.get("appearance_diagnostics", {}).get("chin_texture_review_frames"))}
     audit_path.write_text(json.dumps(audit, indent=2))
     return audit

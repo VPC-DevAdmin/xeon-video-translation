@@ -13,10 +13,11 @@ POLICY = 'moss-tts-v1.5-cuda-v1'
 REVISION = 'cdd3b911b1585e3f2dbc7775ef10f9926f58850a'
 
 
-def synthesize(text, language, reference, output, *, style='neutral', target_seconds=None, seed=None):
+def synthesize(text, language, reference, output, *, style='neutral', target_seconds=None, seed=None, controls=None):
     payload = {'text':text, 'language':language, 'reference_path':str(reference),
                'output_path':str(output), 'style':style, 'target_seconds':target_seconds,
                'seed':secrets.randbelow(2**31) if seed is None else seed}
+    if controls: payload.update(controls)
     request = urllib.request.Request(settings.tts_moss_url.rstrip('/')+'/synthesize',
         data=json.dumps(payload).encode(), headers={'Content-Type':'application/json'})
     try:

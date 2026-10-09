@@ -6,7 +6,7 @@ from pathlib import Path
 import threading
 from typing import Literal
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from .engine import Engine, POLICY, MODEL_REVISION, LANGUAGES
 
 _engine = None
@@ -20,6 +20,12 @@ async def lifespan(app):
 
 app = FastAPI(title='MOSS-TTS v1.5 CUDA', lifespan=lifespan)
 
+class Pause(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    after_word: int = Field(ge=1)
+    seconds: float = Field(ge=.05,le=.5,allow_inf_nan=False)
+
+
 class Request(BaseModel):
     model_config = ConfigDict(extra='forbid')
     text: str = Field(min_length=1, max_length=5000)
@@ -29,13 +35,35 @@ class Request(BaseModel):
     target_seconds: float | None = Field(None, ge=.4, le=35)
     style: Literal['neutral', 'conversational'] = 'neutral'
     seed: int = Field(42, ge=0, le=2**31-1)
+    mode: Literal['generation','continuation'] = 'generation'
+    reference_text: str = Field('',max_length=1000)
+    phonemes: dict[str,str] = Field(default_factory=dict,max_length=30)
+    pauses: list[Pause] = Field(default_factory=list,max_length=12)
+    decoding_profile: Literal['baseline','controlled','steady'] = 'baseline'
 
-    @field_validator('text')
+    @field_validator('phonemes')
     @classmethod
-    def plain_text(cls, value):
-        if not value.strip() or '<|' in value or '|>' in value:
+    def phoneme_hints(cls,value):
+        if any(not k.strip() or not v.strip() or max(len(k),len(v))>100
+               or any(c in k+v for c in '<>[]{}\n/') for k,v in value.items()):
+            raise ValueError('Use bounded plain IPA hints')
+        if len({k.casefold() for k in value})!=len(value):raise ValueError('Duplicate IPA keys')
+        return value
+
+    @field_validator('text','reference_text')
+    @classmethod
+    def plain_text(cls, value, info):
+        if (info.field_name=='text' and not value.strip()) or '<|' in value or '|>' in value or '[pause' in value:
             raise ValueError('Provide plain nonempty speech text')
         return value.strip()
+
+    @model_validator(mode='after')
+    def controls_valid(self):
+        from .controls import conditioned_text
+        conditioned_text(self.text,self.phonemes,self.pauses)
+        if self.mode=='continuation' and not self.reference_text:
+            raise ValueError('Continuation requires the reference transcript')
+        return self
 
     @field_validator('language')
     @classmethod

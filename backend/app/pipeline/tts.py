@@ -1183,7 +1183,13 @@ def _synthesize_per_segment(
 
     options = options or {}
     quality_profile = options.get("translation_profile") == "quality"
+    from ..options import enhancement_options
+    enhancements = enhancement_options(options)
+    if any(enhancements.values()) and not quality_profile:
+        raise TTSError("Quality experiments require the quality translation profile")
     bank_enabled = backend == "moss" and settings.tts_speech_qc_enabled
+    if enhancements and (not bank_enabled or not settings.tts_activity_timing_enabled or not settings.tts_automatic_quality_enabled):
+        raise TTSError("Quality experiments require verified MOSS, CUDA activity and automatic speech screening")
     if options.get("speech_reviews") and not bank_enabled:
         raise TTSError("Listening feedback requires verified MOSS candidate banks")
     from . import speech_candidates
@@ -1258,6 +1264,7 @@ def _synthesize_per_segment(
                         "voice_revision": settings.tts_moss_revision if backend == "moss" else settings.tts_cosyvoice_revision if backend == "cosyvoice3" else None,
                         "speech_style": speech_style,
                         "voice_conditioning": options.get("voice_conditioning", "cross_lingual"),
+                        **({"quality_enhancements": enhancements,"quality_enhancement_policy":"quality-enhancements-v1"} if enhancements else {}),
                     },
                     sort_keys=True,
                 ).encode()
@@ -1277,10 +1284,18 @@ def _synthesize_per_segment(
                 else None
             )
             segment_ref = selected[0] if selected else ref
+            fallback_reference = None
             if backend in {"cosyvoice3", "moss"}:
                 # One content-addressed reference per source speaker, shared by
                 # all utterances and span workers. Never mix two speakers.
-                profile_key = hashlib.sha256(json.dumps([reference_hash, speaker_segments], sort_keys=True).encode()).hexdigest()
+                isolated_hash = None
+                if enhancements.get('separated_reference'):
+                    vocals=reference_audio.parent/'vocals.wav'
+                    if not vocals.is_file():raise TTSError('Separated reference requires an existing aligned vocals.wav stem')
+                    isolated_hash=digest(vocals)
+                profile_key = hashlib.sha256(json.dumps([reference_hash, speaker_segments,
+                    "clean-reference-bank-v1",isolated_hash] if enhancements.get("reference_selection") else
+                    [reference_hash,speaker_segments], sort_keys=True).encode()).hexdigest()
                 profile = cache / "speaker-profiles" / profile_key
                 profile.mkdir(parents=True, exist_ok=True)
                 profile_record = profile / "profile.json"
@@ -1293,16 +1308,29 @@ def _synthesize_per_segment(
                 except (OSError, ValueError, KeyError):
                     pass
                 if picked is None:
-                    picked = _select_f5_reference(reference_audio, speaker_segments, speaker_work)
+                    if enhancements.get("reference_selection"):
+                        from .reference_bank import select as select_clean_reference
+                        alternatives=[]
+                        if enhancements.get('separated_reference'):
+                            vocals=reference_audio.parent/'vocals.wav'
+                            if not vocals.is_file():raise TTSError('Separated reference requires an existing aligned vocals.wav stem')
+                            alternatives=[vocals]
+                        picked = select_clean_reference(reference_audio, reference_segments,
+                            segment.get("speaker"), profile,alternatives=alternatives)
+                    else:
+                        picked = _select_f5_reference(reference_audio, speaker_segments, speaker_work)
                     if picked is not None:
                         import shutil
-                        shutil.copyfile(picked[0], profile / "reference.wav")
+                        if Path(picked[0]).resolve() != (profile / "reference.wav").resolve():
+                            shutil.copyfile(picked[0], profile / "reference.wav")
                         picked = (profile / "reference.wav", picked[1])
                         profile_record.write_text(json.dumps({"sha256": digest(picked[0]), "text": picked[1],
                             "source_sha256": reference_hash, "speaker": segment.get("speaker")}))
                 if picked is None:
                     raise TTSError(f"{backend} needs at least 3 seconds of aligned clean speaker reference")
                 segment_ref, segment_ref_text = picked
+                if enhancements.get("reference_selection"):
+                    fallback_reference = _select_f5_reference(reference_audio,speaker_segments,speaker_work)
             speaker_embedding = None
             if quality_profile and backend in {"xtts", "cosyvoice3", "moss"} and not voice and settings.resolved_device == "cuda":
                 if segment_ref not in speaker_embeddings:
@@ -1324,12 +1352,26 @@ def _synthesize_per_segment(
             def measure_activity(path):
                 return duration_gate.activity(cache/'speech-activity', path)
 
+            from . import clause_timing
+            active_clause_plan = {"anchors":[]}
+            clause_measurements = {}
+            def clause_assessment(path):
+                checksum = digest(path)
+                if checksum not in clause_measurements:
+                    clause_measurements[checksum] = speech_candidates.recognize(path,target_language)["words"]
+                return clause_timing.assess(active_clause_plan,clause_measurements[checksum],language=target_language)
+
             def evaluate_quality(path):
                 target = speech_quality.measure(cache/'speech-quality', path)
                 activity = measure_activity(path)
-                return {'source':source_quality,'target':target,
+                result = {'source':source_quality,'target':target,
                     'assessment':speech_quality.assess(source_quality,target,source_activity,activity,target_language),
                     'timing_passed':not activity_enabled or duration_gate.assess(source_activity,activity)['passed']}
+                if enhancements.get("clause_timing") and active_clause_plan["anchors"]:
+                    result['clauses'] = clause_assessment(path)
+                    result['assessment']['passed'] &= result['clauses']['passed']
+                    result['assessment']['retry_recommended'] |= not result['clauses']['passed']
+                return result
 
             def score_take(path, seconds, available, speed):
                 score = take_score(path, seconds, available, speed)
@@ -1341,6 +1383,8 @@ def _synthesize_per_segment(
                     score += 1.5 * (1.0 - _speaker_similarity(path, speaker_embedding))
                 if activity_enabled:
                     score += 20 * duration_gate.assess(source_activity, measure_activity(path))['penalty']
+                if enhancements.get("clause_timing") and active_clause_plan["anchors"]:
+                    score += 10 * clause_assessment(path)['penalty']
                 return score
 
             # XTTS native speed for retries of an overrunning segment; "take"
@@ -1348,8 +1392,20 @@ def _synthesize_per_segment(
             take_speed = {"value": None, "take": 1.0, "best": 1.0}
 
             def generate_take(value, destination=None, *, natural_duration=False):
+                nonlocal active_clause_plan
                 destination = destination or path
                 spoken = speech_candidates.spoken_text(value, options.get("pronunciations", {}))
+                if enhancements.get("clause_timing"):
+                    offset = float(options.get("source_offset_seconds",0.))
+                    active_clause_plan = clause_timing.plan(cache/'clause-plans',speaker_segments,
+                        start+offset,start+offset+source_seconds,spoken)
+                moss_controls = {}
+                if enhancements.get("speech_control","baseline") != "baseline":
+                    moss_controls = {"decoding_profile":"controlled",
+                        "mode":"continuation" if enhancements.get("speech_control")=="continuation" else "generation",
+                        "reference_text": segment_ref_text,
+                        "phonemes": enhancements.get("phonemes",{}),
+                        "pauses": clause_timing.controls(spoken,active_clause_plan)}
                 if backend == "xtts":
                     extra = {"voice": voice} if voice else {}
                     if take_speed["value"]:
@@ -1371,8 +1427,14 @@ def _synthesize_per_segment(
                             retry = index >= (settings.tts_quality_candidates if quality_profile else 1)
                             delivery = speech_candidates.articulated_text(value) if retry and not repair_delivery else value
                             retry_target = target if repair_delivery else None if retry else target
-                            return generate_moss(delivery, target_language, segment_ref, out,
-                                style='conversational' if repair_delivery else speech_style, target_seconds=retry_target, seed=seed)
+                            candidate_ref=segment_ref
+                            candidate_controls=dict(moss_controls)
+                            if fallback_reference is not None and retry:
+                                candidate_ref=fallback_reference[0]
+                                if candidate_controls:candidate_controls['reference_text']=fallback_reference[1]
+                            return generate_moss(delivery, target_language, candidate_ref, out,
+                                style='conversational' if repair_delivery else speech_style, target_seconds=retry_target, seed=seed,
+                                **({'controls':candidate_controls} if candidate_controls else {}))
                         try:
                             report = speech_candidates.select(cache / "speech-candidates", key, destination, spoken, target_language,
                                 segment_ref, candidate, lambda p: score_take(p, _probe_duration(p), available, 1.), quality=quality_profile, review=review,
@@ -1383,7 +1445,8 @@ def _synthesize_per_segment(
                     else:
                         generate_moss(spoken, target_language, segment_ref, destination,
                                       style=speech_style,
-                                      target_seconds=_moss_duration_target(segment, spoken, match_timing))
+                                      target_seconds=_moss_duration_target(segment, spoken, match_timing),
+                                      **({'controls':moss_controls} if moss_controls else {}))
                 else:
                     generate(spoken, target_language, reference_audio, destination, reference_segments)
 
@@ -1761,6 +1824,15 @@ def _synthesize_per_segment(
                     raise TTSError(f"segment {t['segment'] + 1}: final fitted speech failed content verification")
                 t["final_verification"] = final_verification
                 t["final_audio_sha256"] = digest(path)
+                if enhancements.get("clause_timing"):
+                    offset = float(options.get("source_offset_seconds",0.))
+                    source_speaker = [s for s in reference_segments if s.get('speaker')==segment.get('speaker')]
+                    final_plan = clause_timing.plan(cache/'clause-plans',source_speaker,
+                        t['start']+offset,t['start']+offset+t['source_seconds'],t['spoken_text'])
+                    t['clause_timing'] = clause_timing.assess(final_plan,final_verification['qwen']['words'],shift=placed-t['start'],language=target_language)
+                    if not t['clause_timing']['passed']:
+                        (cache/f"segment-{t['segment']}.clause-review.json").write_text(json.dumps(t,ensure_ascii=False,indent=2))
+                        raise TTSError(f"segment {t['segment']+1}: internal clause timing failed; see clause-review.json")
             if automatic_quality:
                 if not activity_enabled:
                     t['speech_activity'] = measure_activity(path)

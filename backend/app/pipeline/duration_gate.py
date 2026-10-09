@@ -64,6 +64,27 @@ def metrics(activity):
         'pause_seconds':sum(pauses),'longest_pause_seconds':max(pauses,default=0.)}
 
 
+def windowed_activity(root,path,seconds):
+    """Bound GPU VAD requests for long render spans; preserve global onsets."""
+    if not math.isfinite(seconds) or seconds<=0:raise ValueError('Invalid activity duration')
+    intervals=[];offset=0.
+    while offset<seconds:
+        stop=min(seconds,offset+30.)
+        left=max(0.,offset-.5);right=min(seconds,stop+.5)
+        measured=activity(root,path,left,right)
+        for row in measured['intervals']:
+            a=max(offset,left+row['start']);b=min(stop,left+row['end'])
+            if b>a:intervals.append({'start':a,'end':b})
+        offset=stop
+    merged=[]
+    for row in intervals:
+        if merged and row['start']-merged[-1]['end']<=.04:
+            merged[-1]['end']=max(merged[-1]['end'],row['end'])
+        else:merged.append(row)
+    return {'policy':'bounded-cuda-activity-plan-v1','seconds':seconds,'intervals':merged,
+            'source_activity_policy':ACTIVITY_POLICY,'context_seconds':.5}
+
+
 def assess(source, target, *, onset_shift=0., time_factor=1.):
     if not math.isfinite(time_factor) or time_factor<=0:raise ValueError('Invalid timing factor')
     s,t=metrics(source),metrics(target)

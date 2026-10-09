@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 import os
 from pathlib import Path
 import threading
+from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
 from .engine import Engine, POLICY, SOURCE_REVISION, STUDENT_SHA256
@@ -34,6 +35,9 @@ class RenderRequest(BaseModel):
     output_end_frame:int|None=Field(None,gt=0)
     seed:int=Field(42,ge=0,le=2**31-1)
     verify_pixels:bool=False  # Internal acceptance replay; no effect on sampling.
+    color_mode:Literal['baseline','stable_skin']='baseline'
+    crop_mode:Literal['fixed','tracked']='fixed'
+    learned_video_checks:bool=False
 
 
 def checked_path(value, exists=True):
@@ -78,6 +82,19 @@ class PatchRequest(BaseModel):
     start_frame:int=Field(0,ge=0)
     patch_start_frame:int=Field(0,ge=0)
     frames:int=Field(ge=1,le=38)
+
+
+class BoundaryRequest(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    video_path:str
+
+
+@app.post('/boundaries')
+def boundaries(req:BoundaryRequest):
+    source=checked_path(req.video_path)
+    if _engine is None:raise HTTPException(503,'GPU service is loading')
+    from .boundaries import detect
+    with _lock:return detect(source)
 
 
 @app.post('/face-tail')

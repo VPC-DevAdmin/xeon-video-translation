@@ -1,0 +1,41 @@
+{
+  "date": "2026-10-09",
+  "production_replacement_approved": false,
+  "candidates": [
+    {
+      "name": "LipForcing 14B",
+      "source": "https://github.com/cvlab-kaist/LipForcing",
+      "source_revision": "fc864771eb347ca3ccaaef9c0b583ff6ccc9f184",
+      "weights_repo": "JinhyukJang/lipforcing",
+      "weights_revision": "49f1f15bdc0d266e6e6ef64ccaa1ee86367a8799",
+      "weights_file": "lipforcing_14b.pth",
+      "weights_bytes": 28588528943,
+      "weights_sha256": "ea9f111f374a208a80b6604e2c698639f03ad666bb7cda72c727a93cd43e4307",
+      "status": "Source inspected and checkpoint metadata pinned; inference not run",
+      "next_steps": ["Provision separate storage for roughly 41 GB of weights and dependencies", "Test segmentwise prealigned inference on short clips", "Port decode, alignment, resampling and composition to CUDA before production use"],
+      "limitations": ["Upstream includes CPU image/audio preprocessing and composition", "The advertised 31 FPS pertains to the unreleased 1.3B model"]
+    },
+    {
+      "name": "LTX Dub-It",
+      "source": "https://docs.ltx.io/open-source-model/feature-guides/audio/dub-it-beta",
+      "weights_repo": "Lightricks/LTX-2.3-22b-IC-LoRA-DubIt",
+      "access": "auto-gated",
+      "status": "Provider access agreement pending; no agreement submitted",
+      "limitations": ["Beta single-speaker workflow", "Generates audio and video together; not a drop-in renderer for the accepted fixed waveform"]
+    },
+    {
+      "name": "SAM-Audio",
+      "source": "https://github.com/facebookresearch/sam-audio",
+      "weights_repo": "facebook/sam-audio-large",
+      "access": "manual-gated",
+      "status": "Provider access approval pending; no request submitted",
+      "limitations": ["Reference preparation candidate only; identity and content must survive separation"]
+    },
+    {
+      "name": "IndexTTS2.5",
+      "source": "https://github.com/index-tts/index-tts",
+      "status": "Future isolated speech benchmark; not integrated or tested in this branch",
+      "limitations": ["Require validated Spanish cloning, naturalness and CUDA residency before promotion"]
+    }
+  ]
+}

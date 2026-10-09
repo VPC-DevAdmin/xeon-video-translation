@@ -134,8 +134,13 @@ class Engine:
         stat=track_source.stat()
         tracks=tracks_for(str(track_source),stat.st_size,(stat.st_mtime_ns,stat.st_ctime_ns))
         roi,identity,presence=select_roi(tracks,req.face_track_identity,req.face_track_offset_frames,count,video['width'],video['height'])
+        frame_rois=None
+        if getattr(req,'crop_mode','fixed')=='tracked':
+            from .geometry import tracked_rois
+            frame_rois=tracked_rois(tracks,identity,req.face_track_offset_frames,count,video['width'],video['height'],roi)
         self.source_key = (SOURCE_REVISION, STUDENT_SHA256, str(self.pipeline.torch_dtype),
                            media_checksum(source), media_checksum(track_source), tuple(roi), count)
+        if frame_rois is not None:self.source_key+=('tracked-v1',tuple(map(tuple,frame_rois)))
         audio_key = ('hubert', media_checksum(audio))
         cached_inputs = self.conditioning.get(('crops', self.source_key))
         cache_before = self.conditioning.audit()
@@ -151,7 +156,11 @@ class Engine:
                 while prepared_count<count:
                     tensor=dec.read(min(4,count-prepared_count))
                     if tensor.device.type!='cuda' or tensor.shape[1]!=3: raise RuntimeError('NVDEC did not return CUDA planar RGB')
-                    crop=F.interpolate(tensor[:,:,y:y+size,x:x+size].float(),size=(512,512),mode='bilinear',align_corners=False,antialias=True)
+                    if frame_rois is None:
+                        crop=F.interpolate(tensor[:,:,y:y+size,x:x+size].float(),size=(512,512),mode='bilinear',align_corners=False,antialias=True)
+                    else:
+                        crop=torch.cat([F.interpolate(tensor[i:i+1,:,b:b+s,a:a+s].float(),(512,512),
+                            mode='bilinear',align_corners=False,antialias=True) for i,(a,b,s) in enumerate(frame_rois[prepared_count:prepared_count+len(tensor)])])
                     crop_batches.append(crop.round().clamp(0,255).byte())
                     prepared_count+=len(tensor)
                 crops=torch.cat(crop_batches,dim=0)
@@ -205,9 +214,17 @@ class Engine:
             from .diagnostics import temporal_audit, appearance_audit
             temporal = temporal_audit(generated, crops, first, last)
             appearance = appearance_audit(generated, crops, first, last)
+            learned=None
+            if getattr(req,'learned_video_checks',False):
+                from .learned_diagnostics import evaluate
+                learned=evaluate(generated,crops,audio,first,last)
+            color_parameters=None
+            if getattr(req,'color_mode','baseline')=='stable_skin':
+                from .tensors import stable_color_parameters
+                color_parameters=stable_color_parameters(generated,crops)
             inferred=time.perf_counter()
             generated_sha256 = checksum_tensor(generated) if getattr(req,'verify_pixels',False) or os.environ.get('TBDUB_VERIFY_PIXELS','0') == '1' else None
-            compositing_decode=self._encode(decoder(),generated,crops,roi,first,last,output,video['width'],video['height'])
+            compositing_decode=self._encode(decoder(),generated,crops,roi,first,last,output,video['width'],video['height'],frame_rois,color_parameters)
             devices=self.audit_devices()
             torch.cuda.synchronize()
         report={'decoder_audit':{'preprocessing':preprocessing_decode,'compositing':compositing_decode},'temporal_diagnostics':temporal,'appearance_diagnostics':appearance,'seed':req.seed,'audit_available':True,'renderer':'tbdub','variant':'student','steps':2,'experimental':True,
@@ -221,14 +238,16 @@ class Engine:
             'generated_sha256':generated_sha256,'conditioning_cache':self.conditioning.audit(),
             'cache_hits_this_render':self.conditioning.hits-cache_before['hits'],
             'peak_torch_reserved_bytes':torch.cuda.max_memory_reserved()}
+        report.update({'crop_mode':getattr(req,'crop_mode','fixed'),'color_mode':getattr(req,'color_mode','baseline'),
+            'frame_rois':frame_rois,'learned_diagnostics':learned})
         output.with_suffix('.quality.json').write_text(json.dumps(report,indent=2))
         progress_path.write_text(json.dumps({'phase':'completed','progress':1.0}))
         return report
 
 
-    def _encode(self, decoder, generated, crops, roi, first,last,output,width,height):
+    def _encode(self, decoder, generated, crops, roi, first,last,output,width,height,frame_rois=None,color_parameters=None):
         if os.environ.get('TBDUB_ENCODER','legacy') == 'cuda':
-            return self._encode_cuda(decoder,generated,crops,roi,first,last,output,width,height)
+            return self._encode_cuda(decoder,generated,crops,roi,first,last,output,width,height,frame_rois,color_parameters)
         import torch
         command=['ffmpeg','-nostdin','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{width}x{height}',
             '-r','25','-i','pipe:0','-an','-c:v','h264_nvenc','-preset','p7','-tune','hq','-rc','vbr','-cq','16','-b:v','0','-pix_fmt','yuv420p','-movflags','+faststart']
@@ -241,9 +260,7 @@ class Engine:
                 while count<last:
                     n=min(4,last-count)
                     source=decoder.read(n)
-                    refs=crops[count:count+n].float()/255
-                    corrected=(match_color(generated[count:count+n].float()/255,refs)*255).byte()
-                    full=composite(source,corrected,roi)
+                    full=self._composite_batch(source,generated,crops,roi,count,n,frame_rois,color_parameters)
                     lo=max(0,first-count)
                     if lo<n: process.stdin.write(full[lo:].permute(0,2,3,1).contiguous().cpu().numpy().tobytes())
                     count+=n
@@ -257,7 +274,18 @@ class Engine:
                 if process.poll() is None: process.kill(); process.wait(timeout=10)
                 tmp.unlink(missing_ok=True)
 
-    def _encode_cuda(self, decoder, generated, crops, roi, first,last,output,width,height):
+    def _composite_batch(self,source,generated,crops,roi,count,n,frame_rois,color_parameters):
+        refs=crops[count:count+n].float()/255
+        batch=generated[count:count+n].float()/255
+        if color_parameters is None:corrected=(match_color(batch,refs)*255).byte()
+        else:
+            from .tensors import apply_color_parameters
+            corrected=(apply_color_parameters(batch,tuple(p[count:count+n] for p in color_parameters))*255).byte()
+        if frame_rois is None:return composite(source,corrected,roi)
+        from .tensors import composite_tracked
+        return composite_tracked(source,corrected,frame_rois[count:count+n])
+
+    def _encode_cuda(self, decoder, generated, crops, roi, first,last,output,width,height,frame_rois=None,color_parameters=None):
         from .encoder import GpuEncoder
         writer = GpuEncoder(output,width,height)
         count = 0
@@ -265,9 +293,7 @@ class Engine:
             while count < last:
                 n = min(4,last-count)
                 source = decoder.read(n)
-                refs = crops[count:count+n].float()/255
-                corrected = (match_color(generated[count:count+n].float()/255,refs)*255).byte()
-                full = composite(source,corrected,roi)
+                full = self._composite_batch(source,generated,crops,roi,count,n,frame_rois,color_parameters)
                 lo = max(0,first-count)
                 if lo < n:
                     writer.write(full[lo:])

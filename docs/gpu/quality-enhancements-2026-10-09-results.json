@@ -1,0 +1,188 @@
+{
+  "date": "2026-10-09",
+  "branch": "quality/oct9-enhancements",
+  "baseline_commit": "7042048",
+  "merged": false,
+  "defaults_promoted": false,
+  "local_tests": {
+    "backend_passed": 259,
+    "voice_passed": 21,
+    "tensor_passed": 15,
+    "typescript": "passed",
+    "diff_check": "passed"
+  },
+  "browser_playback_automation": "blocked: browser policy disallows local file URLs",
+  "visual_trial": {
+    "name": "visual-v2",
+    "render_mux_review_seconds": 282.99537104042247,
+    "fresh_asr_translation_tts_included": false,
+    "matched_speed_benchmark": false,
+    "delivery": {
+      "policy": "delivery-review-speech-quality-v5",
+      "video": {
+        "frames": 3001,
+        "fps": 25.0,
+        "seconds": 120.04,
+        "uniform_pts": true,
+        "sequential_decode": "passed",
+        "decoder": "CUDA NVDEC"
+      },
+      "audio_seconds": 120.021,
+      "final_sha256": "f6c33b08934ae90ea98bd630c2d2e6ade77eb070318804d28cdf32caa267b005",
+      "content_failed_lines": 0,
+      "review_required_lines": 2,
+      "timing_checked_lines": 19,
+      "timing_failed_lines": 0,
+      "automatic_quality_checked_lines": 19,
+      "automatic_quality_failed_lines": 0,
+      "automatic_quality_review_lines": 0,
+      "perceptual_quality_certified": false
+    },
+    "audio_parity": {
+      "trial": "visual-v2",
+      "accepted_pcm_sha256": "05a070cf86c395a91164582ddd0af205fcf951458197bfb589a7839078a47428",
+      "branch_pcm_sha256": "05a070cf86c395a91164582ddd0af205fcf951458197bfb589a7839078a47428",
+      "identical_samples": true,
+      "bytes": 5761024
+    },
+    "temporal_advisory_flags": 32,
+    "human_quality_approval": "pending"
+  },
+  "speech_pipeline_trials": {
+    "intro": "passed content/timing/delivery gates",
+    "clauses": {
+      "policy": "bilingual-clause-timing-v1",
+      "anchors": [
+        {
+          "target_word_end": 6,
+          "error_seconds": -0.16
+        },
+        {
+          "target_word_end": 10,
+          "error_seconds": -0.36
+        }
+      ],
+      "unmapped": [],
+      "penalty": 0,
+      "passed": true,
+      "perceptual_rating": false,
+      "assessed": true,
+      "review_required": false,
+      "skipped_reason": null
+    },
+    "naturalness_listening_approval": "pending",
+    "rejected_pilot_takes_retained": true
+  },
+  "diagnostic_controls": {
+    "aligned": {
+      "policy": "cuda-video-qc-v1",
+      "sync": {
+        "offset_frames": 1,
+        "offset_seconds": 0.04,
+        "confidence": 4.015777587890625,
+        "min_distance": 9.744011878967285,
+        "speech_windows": 152,
+        "mouth_motion": 5.115747451782227,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "flow_excess_mean": 0.0,
+      "devices": {
+        "syncnet": "cuda",
+        "mfcc": "cuda",
+        "resampler": "cuda",
+        "raft": "cuda",
+        "warp": "cuda"
+      },
+      "asset_sha256": {
+        "SyncNetModel.py": "41b85aed0006546cb2d6dc9180c5bc3dac737ab80eff643022e397a349c30c22",
+        "syncnet_v2.model": "961e8696f888fce4f3f3a6c3d5b3267cf5b343100b238e79b2659bff2c605442",
+        "raft_small.pth": "01064c6dba73b0fc9fc8edf772248560a00a3acfd62ac6677e9eeebad9680e27"
+      },
+      "cpu_offload": false,
+      "calibrated": false,
+      "perceptual_rating": false,
+      "seconds": 1.20076937507838
+    },
+    "delayed_5_frames": {
+      "policy": "cuda-video-qc-v1",
+      "sync": {
+        "offset_frames": -4,
+        "offset_seconds": -0.16,
+        "confidence": 4.128284454345703,
+        "min_distance": 9.624711036682129,
+        "speech_windows": 151,
+        "mouth_motion": 5.115747451782227,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "flow_excess_mean": 0.0,
+      "devices": {
+        "syncnet": "cuda",
+        "mfcc": "cuda",
+        "resampler": "cuda",
+        "raft": "cuda",
+        "warp": "cuda"
+      },
+      "asset_sha256": {
+        "SyncNetModel.py": "41b85aed0006546cb2d6dc9180c5bc3dac737ab80eff643022e397a349c30c22",
+        "syncnet_v2.model": "961e8696f888fce4f3f3a6c3d5b3267cf5b343100b238e79b2659bff2c605442",
+        "raft_small.pth": "01064c6dba73b0fc9fc8edf772248560a00a3acfd62ac6677e9eeebad9680e27"
+      },
+      "cpu_offload": false,
+      "calibrated": false,
+      "perceptual_rating": false,
+      "seconds": 0.5559248807840049
+    },
+    "frozen": {
+      "policy": "cuda-video-qc-v1",
+      "sync": {
+        "offset_frames": 15,
+        "offset_seconds": 0.6,
+        "confidence": 1.5985536575317383,
+        "min_distance": 13.81815242767334,
+        "speech_windows": 152,
+        "mouth_motion": 0.0,
+        "reliable": false,
+        "threshold_is_calibrated": false
+      },
+      "flow_excess_mean": 0.003028805833309889,
+      "devices": {
+        "syncnet": "cuda",
+        "mfcc": "cuda",
+        "resampler": "cuda",
+        "raft": "cuda",
+        "warp": "cuda"
+      },
+      "asset_sha256": {
+        "SyncNetModel.py": "41b85aed0006546cb2d6dc9180c5bc3dac737ab80eff643022e397a349c30c22",
+        "syncnet_v2.model": "961e8696f888fce4f3f3a6c3d5b3267cf5b343100b238e79b2659bff2c605442",
+        "raft_small.pth": "01064c6dba73b0fc9fc8edf772248560a00a3acfd62ac6677e9eeebad9680e27"
+      },
+      "cpu_offload": false,
+      "calibrated": false,
+      "perceptual_rating": false,
+      "seconds": 0.5730262771248817
+    },
+    "controls_passed": true
+  },
+  "model_access": [
+    {
+      "name": "LTX Dub-It",
+      "repo": "Lightricks/LTX-2.3-22b-IC-LoRA-DubIt",
+      "gated": "auto"
+    },
+    {
+      "name": "SAM-Audio",
+      "repo": "facebook/sam-audio-large",
+      "gated": "manual"
+    }
+  ],
+  "limitations": [
+    "Only one source video has been tested in this experiment.",
+    "Learned diagnostic thresholds are provisional.",
+    "The two-minute comparison retains accepted audio; new speech is reviewed separately.",
+    "New renderer replacements have not been benchmarked.",
+    "An additional-video ablation and matched load benchmark precede default promotion."
+  ]
+}

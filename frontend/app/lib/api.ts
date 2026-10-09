@@ -51,10 +51,22 @@ export interface JobRecord {
   result_url?: string;
 }
 
+export interface QualityEnhancements {
+  reference_selection?: boolean;
+  separated_reference?: boolean;
+  clause_timing?: boolean;
+  speech_control?: "baseline" | "controlled" | "continuation";
+  phonemes?: Record<string, string>;
+  boundary_planning?: boolean;
+  color_mode?: "baseline" | "stable_skin";
+  crop_mode?: "fixed" | "tracked";
+  learned_video_checks?: boolean;
+}
+
 export async function createJob(
   video: File,
   target_language: string,
-  opts: { pronunciations?: Record<string,string>; tts_backend?: TtsBackend; speech_style?: "neutral" | "conversational"; voice_conditioning?: "cross_lingual" | "in_context"; source_language?: string; lipsync_backend?: LipsyncBackend; mode?: "stream" | "fast" | "quality" | "dub" } = {}
+  opts: { quality_enhancements?: QualityEnhancements; pronunciations?: Record<string,string>; tts_backend?: TtsBackend; speech_style?: "neutral" | "conversational"; voice_conditioning?: "cross_lingual" | "in_context"; source_language?: string; lipsync_backend?: LipsyncBackend; mode?: "stream" | "fast" | "quality" | "dub" } = {}
 ): Promise<{ job_id: string; status: string; created_at: string }> {
   const fd = new FormData();
   fd.append("video", video);
@@ -71,7 +83,7 @@ export async function createJob(
       } catch { throw new Error("The saved pronunciation profile is invalid. Update it in Translation studio."); }
     }
   }
-  fd.append("options_json", JSON.stringify({ pronunciations: pronunciations || {}, speech_style: opts.speech_style || "neutral", voice_conditioning: opts.voice_conditioning || "cross_lingual", translation_profile: opts.mode === "quality" ? "quality" : "fast" }));
+  fd.append("options_json", JSON.stringify({ pronunciations: pronunciations || {}, speech_style: opts.speech_style || "neutral", voice_conditioning: opts.voice_conditioning || "cross_lingual", translation_profile: opts.mode === "quality" ? "quality" : "fast", ...(opts.quality_enhancements ? { quality_enhancements: opts.quality_enhancements } : {}) }));
   if (opts.mode) fd.append("mode", opts.mode);
   if (opts.source_language) fd.append("source_language", opts.source_language);
   if (opts.lipsync_backend) fd.append("lipsync_backend", opts.lipsync_backend);

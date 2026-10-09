@@ -33,6 +33,55 @@ def match_color(generated, reference):
     return lab_to_rgb(corrected)
 
 
+def stable_color_parameters(generated,reference):
+    """Fit cheek-region color and stabilize parameters, never video frames."""
+    import torch
+    import torch.nn.functional as F
+    gen=rgb_to_lab(F.interpolate(generated.float()/255,(128,128),mode='area'))
+    ref=rgb_to_lab(F.interpolate(reference.float()/255,(128,128),mode='area'))
+    def cheeks(value):
+        return torch.cat([value[:,:,48:77,23:49].flatten(2),value[:,:,48:77,79:105].flatten(2)],dim=2)
+    rgb=F.interpolate(reference.float()/255,(128,128),mode='area')
+    maximum,channel=rgb.max(1);minimum=rgb.min(1).values;delta=maximum-minimum
+    hue=torch.where(channel==0,(rgb[:,1]-rgb[:,2])/delta.clamp_min(1e-6),
+        torch.where(channel==1,2+(rgb[:,2]-rgb[:,0])/delta.clamp_min(1e-6),
+                    4+(rgb[:,0]-rgb[:,1])/delta.clamp_min(1e-6)))*60
+    hue=hue.remainder(360);saturation=delta/maximum.clamp_min(1e-6)
+    skin=((hue<55)|(hue>345))&(saturation>.08)&(saturation<.75)&(maximum>.12)&(maximum<.95)
+    # A profile can put a cheek proxy over black background or a white shirt.
+    # Exclude those pixels instead of fitting their color to the face.
+    weights=cheeks(skin[:,None].float());coverage=weights.sum(-1,keepdim=True)
+    g,r=cheeks(gen),cheeks(ref)
+    gm=(g*weights).sum(-1)/coverage.squeeze(-1).clamp_min(1)
+    rm=(r*weights).sum(-1)/coverage.squeeze(-1).clamp_min(1)
+    gs=((g-gm[:,:,None]).square()*weights).sum(-1).div(coverage.squeeze(-1).clamp_min(1)).sqrt()
+    rs=((r-rm[:,:,None]).square()*weights).sum(-1).div(coverage.squeeze(-1).clamp_min(1)).sqrt()
+    gain=(rs/gs.clamp_min(.5)).clamp(.92,1.08)
+    bias=rm-gm*gain
+    limits=bias.new_tensor([4.,3.,3.]);bias=torch.maximum(torch.minimum(bias,limits),-limits)
+    reliable=coverage.squeeze(-1)>=80
+    gain=torch.where(reliable,gain,torch.ones_like(gain));bias=torch.where(reliable,bias,torch.zeros_like(bias))
+    # Preserve abrupt real exposure changes instead of smearing across them.
+    smooth_gain=[];smooth_bias=[]
+    for i in range(len(gain)):
+        left,right=max(0,i-2),min(len(gain),i+3)
+        close=(rm[left:right,0]-rm[i,0]).abs()<4
+        smooth_gain.append(gain[left:right][close].median(0).values)
+        smooth_bias.append(bias[left:right][close].median(0).values)
+    return torch.stack(smooth_gain)[:,:,None,None],torch.stack(smooth_bias)[:,:,None,None]
+
+
+def apply_color_parameters(generated,parameters):
+    gain,bias=parameters
+    return lab_to_rgb(rgb_to_lab(generated)*gain+bias)
+
+
+def composite_tracked(source,generated,rois):
+    import torch
+    if len(source)!=len(rois):raise ValueError('Missing frame crop metadata')
+    return torch.cat([composite(source[i:i+1],generated[i:i+1],roi) for i,roi in enumerate(rois)])
+
+
 def composite(source, generated, roi, feather=24):
     import torch
     import torch.nn.functional as F

@@ -281,6 +281,10 @@ def synthesize_span(span: Span, translation: dict, transcript: dict, reference_a
     word, segments at their original onsets, slot fitting), padded to the span."""
     segments = [_shift(translation["segments"][i], span.start) for i in span.segments]
     options = span_speech_options(span, translation, options)
+    from ..options import enhancement_options
+    enhanced = enhancement_options(options)
+    if enhanced: options['quality_enhancements']=enhanced
+    else: options.pop('quality_enhancements',None)
     raw = out.with_name(out.stem + "-raw.wav")
     approved = reviewed_timings(out, segments) if reuse_reviewed_speech else None
     if reuse_reviewed_speech and not options.get('speech_reviews'):
@@ -392,6 +396,10 @@ class StreamJob:
         self.reuse_reviewed_speech = reuse_reviewed_speech
         self.options = options or {}
         self.quality_overrides = quality_overrides or {}
+        from ..options import enhancement_options
+        self.enhancements = enhancement_options(self.options)
+        self.quality_overrides = {**self.quality_overrides,**{k:self.enhancements[k] for k in
+            ('color_mode','crop_mode','learned_video_checks') if k in self.enhancements}}
         self.audit_windows: list[dict] = []
         self.emit = emit
         self.cancel = cancel
@@ -526,6 +534,22 @@ class StreamJob:
         from .lipsync import prepare as prepare_window
 
         windows = render_windows(span, self.window, self.overlap, self.backend)
+        if self.backend=='tbdub' and getattr(self,'enhancements',{}).get('boundary_planning'):
+            from . import duration_gate,render_boundaries
+            from ._lipsync.tbdub_client import boundaries
+            activity = duration_gate.windowed_activity(self.root/'boundary-activity',span_audio,duration(span_audio))
+            if not hasattr(self,'shot_cuts'):
+                record=self.root/'source-boundaries.json'
+                try: evidence=json.loads(record.read_text())
+                except (OSError,ValueError): evidence={}
+                if evidence.get('source_sha256')!=self.input_hash:
+                    evidence=boundaries(self.input)
+                    if evidence.get('source_sha256')!=self.input_hash:raise RuntimeError('Unverified source boundaries')
+                    record.write_text(json.dumps(evidence,indent=2))
+                self.shot_cuts=evidence['cut_frames']
+            windows=render_boundaries.plan(span.start,span.end,self.window,self.overlap,activity,self.shot_cuts)
+            (self.root/f'boundary-plan-{span.index:03d}.json').write_text(json.dumps(
+                {'policy':render_boundaries.POLICY,'windows':windows,'cuts':self.shot_cuts},indent=2))
 
         def overrides(left: float) -> dict:
             merged: dict[str, Any] = {**self.quality_overrides, "preserve_texture": True, "face_track_source": str(self.input), "face_track_offset_frames": int(round(left * FPS))}
@@ -815,6 +839,9 @@ class StreamJob:
         audited = sum(w["frames"] for w in self.audit_windows)
         fallback = sum(w["source_mouth_frames"] for w in self.audit_windows)
         report = {"profile": self.options.get("translation_profile", "fast"),
+                  **({'quality_enhancements':self.enhancements,
+                      'clause_timing_assessed_lines':sum(bool(r.get('clause_timing',{}).get('assessed')) for r in rows),
+                      'clause_timing_review_lines':sum(bool(r.get('clause_timing',{}).get('review_required')) for r in rows)} if self.enhancements else {}),
                   "renderer": self.backend, "steps": 2 if self.backend == "tbdub" else self.steps,
                   "experimental": self.backend == "tbdub", "renderer_revision": settings.tbdub_render_revision if self.backend == "tbdub" else None, "audited_frames": audited,
                   "texture_preservation": self.backend == "latentsync", "source_mouth_frames": fallback, "source_mouth_percent": round(100 * fallback / audited, 2) if audited else None,

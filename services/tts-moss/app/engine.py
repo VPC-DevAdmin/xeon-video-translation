@@ -67,11 +67,15 @@ class Engine:
                 if len(self.references)>=32:self.references.pop(next(iter(self.references)))
                 self.references[reference_hash]=tokens
             torch.manual_seed(req.seed)
-            kwargs={'text':req.text,'reference':[self.references[reference_hash]],'language':LANGUAGES[req.language]}
-            if req.target_seconds is not None:kwargs['tokens']=max(1,round(req.target_seconds*self.token_rate))
-            if req.style=='conversational':kwargs['instruction']='Speak naturally, warmly and conversationally.'
-            batch=self.processor([[self.processor.build_user_message(**kwargs)]],mode='generation')
-            outputs=self.model.generate(input_ids=batch['input_ids'].to('cuda'),attention_mask=batch['attention_mask'].to('cuda'),max_new_tokens=512)
+            from .controls import conditioned_text,messages
+            model_text=conditioned_text(req.text,req.phonemes,req.pauses)
+            tokens=max(1,round(req.target_seconds*self.token_rate)) if req.target_seconds is not None else None
+            conversation=messages(self.processor,model_text,self.references[reference_hash],LANGUAGES[req.language],
+                style=req.style,tokens=tokens,mode=req.mode,reference_text=req.reference_text)
+            batch=self.processor([conversation],mode=req.mode)
+            decoding={} if req.decoding_profile=='baseline' else dict(audio_temperature=1.6 if req.decoding_profile=='steady' else 1.7,
+                audio_top_p=.8,audio_top_k=25,audio_repetition_penalty=1.)
+            outputs=self.model.generate(input_ids=batch['input_ids'].to('cuda'),attention_mask=batch['attention_mask'].to('cuda'),max_new_tokens=512,**decoding)
             messages=self.processor.decode(outputs)
             audio=messages[0].audio_codes_list[0]
             torch.cuda.synchronize()
@@ -85,7 +89,10 @@ class Engine:
         report={'policy':POLICY,'model_revision':MODEL_REVISION,'codec_revision':CODEC_REVISION,
                 'dtype':'bfloat16','codec_dtype':'float32','devices':self.audit(),'cpu_offload':False,'gpu':self.gpu,
                 'reference_sha256':reference_hash,'language':req.language,'text':req.text,'style':req.style,'seed':req.seed,
-                'target_seconds':req.target_seconds,'requested_tokens':kwargs.get('tokens'),'token_rate':self.token_rate,
+                'target_seconds':req.target_seconds,'requested_tokens':tokens,'token_rate':self.token_rate,
+                'mode':req.mode,'model_text':model_text,'phonemes':req.phonemes,'pauses':[p.model_dump() for p in req.pauses],
+                'decoding_profile':req.decoding_profile,'decoding_parameters':decoding,
+                'continuation_prefix_trim':'pinned processor start_length' if req.mode=='continuation' else None,
                 'sample_rate':rate,'audio_seconds':len(data)/rate,'generation_seconds':time.perf_counter()-started,
                 'pre_gain_peak':peak,'sha256':hashlib.sha256(output.read_bytes()).hexdigest()}
         output.with_suffix('.model.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
