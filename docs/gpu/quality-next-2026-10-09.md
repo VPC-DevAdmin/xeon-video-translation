@@ -138,3 +138,9 @@ Final SHA: `aa89a4be5afd98552b1fa9d13de5bd5eed2a198bb6da28d7eeb0a785096301c2`.
 The native full-resolution file is `outputs/quality-next-oct9/frozen-matte.mp4`.
 The comparison page links it separately from the unfrozen seed-42 experiment.
 Production remains untouched and the branch remains unmerged.
+
+Local FFmpeg also confirms exact decoded PCM parity between the user-approved
+master, V4 and the frozen-seed result:
+`05a070cf86c395a91164582ddd0af205fcf951458197bfb589a7839078a47428`.
+The local and GPU-host FFmpeg decoders produce different PCM hashes; comparisons
+above use the same decoder on each host.
