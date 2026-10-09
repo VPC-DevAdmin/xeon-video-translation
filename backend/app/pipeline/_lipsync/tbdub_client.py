@@ -12,6 +12,7 @@ from ..lipsync import LipsyncError, LipsyncResult
 
 SOURCE_REVISION = '19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3'
 CHECKPOINT_SHA256 = '4e86900f9744b3650bfe58451ae89b3afba758233a3edf5947516268c1ea11e6'
+COMPOSITING_POLICY = 'source-face-mask-cuda-v1'
 _local = threading.local()
 
 
@@ -38,7 +39,9 @@ def worker_count():
 def _valid_worker(ready):
     return (ready.get('source_revision') == SOURCE_REVISION and ready.get('steps') == 2
             and ready.get('variant') == 'student' and ready.get('cpu_offload') is False
-            and ready.get('checkpoint_sha256') == CHECKPOINT_SHA256)
+            and ready.get('checkpoint_sha256') == CHECKPOINT_SHA256
+            and ready.get('compositing_policy') == COMPOSITING_POLICY
+            and ready.get('face_parser',{}).get('device') == 'cuda')
 
 
 def wait_for_workers(timeout=60):
@@ -120,7 +123,9 @@ def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
         raise LipsyncError('TBDub did not produce a complete output file')
     report = result.get('report', {})
     if (report.get('checkpoint_sha256') != CHECKPOINT_SHA256 or report.get('steps') != 2
-            or report.get('source_revision') != SOURCE_REVISION or report.get('cpu_offload') is not False):
+            or report.get('source_revision') != SOURCE_REVISION or report.get('cpu_offload') is not False
+            or report.get('compositing_policy') != COMPOSITING_POLICY
+            or report.get('face_parser',{}).get('device') != 'cuda'):
         raise LipsyncError('TBDub output failed the frozen model contract')
     report['worker_url'] = url
     report['worker_queue_seconds'] = _local.queue_seconds

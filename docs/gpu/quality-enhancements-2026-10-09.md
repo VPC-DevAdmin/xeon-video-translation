@@ -3,6 +3,11 @@
 Branch: `quality/oct9-enhancements`. Accepted pipeline snapshot: `7042048`.
 No merge or production default promotion has occurred. New controls default to off.
 
+Follow-up: the tinted rectangle in `visual-v2` has a systemic compositing fix.
+The current comparison is `visual-v3-foreground`; see
+[the face-mask fix](foreground-compositing-2026-10-09.md). Source face masking
+is mandatory in the updated renderer, independently of the experiment switches.
+
 ## Implemented
 
 - [x] Score whole-word, single-speaker voice references with cached CUDA delivery analysis. Exclude overlapping speakers. Retain the established reference for content retries.

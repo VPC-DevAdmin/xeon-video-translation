@@ -16,7 +16,7 @@ def main():
     out=Path('/jobs/quality-enhancements-oct9')/args.name;out.mkdir(parents=True,exist_ok=True)
     settings.tbdub_service_urls=','.join('http://polyglot-quality-oct9-'+s+':8000' for s in ['render','render3','render4'])
     settings.tbdub_max_parallel_windows=3
-    settings.tbdub_render_revision+='-quality-color-v2'
+    settings.tbdub_render_revision+='-quality-color-v2-face-mask-v1'
     from app.pipeline._lipsync.tbdub_client import wait_for_workers
     wait_for_workers(90)
     for filename in ['input.mp4','audio.wav','voice_reference.wav','transcript.json','translation.json']:

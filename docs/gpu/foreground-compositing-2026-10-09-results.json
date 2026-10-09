@@ -1,0 +1,101 @@
+{
+  "date": "2026-10-09",
+  "branch": "quality/oct9-enhancements",
+  "merged": false,
+  "compositing_policy": "source-face-mask-cuda-v1",
+  "local_tests": {
+    "backend_passed": 124,
+    "tensor_and_serving_passed": 28,
+    "compile": "passed",
+    "diff_check": "passed"
+  },
+  "gpu_video": {
+    "policy": "delivery-review-speech-quality-v5",
+    "video": {
+      "frames": 3001,
+      "fps": 25.0,
+      "seconds": 120.04,
+      "uniform_pts": true,
+      "sequential_decode": "passed",
+      "decoder": "CUDA NVDEC"
+    },
+    "audio_seconds": 120.021,
+    "final_sha256": "ef2f4878a2a43e36a5f2af9a00448f5de7fd3fb1bb12ec421c934de79e7f2655",
+    "content_failed_lines": 0,
+    "review_required_lines": 2,
+    "timing_checked_lines": 19,
+    "timing_failed_lines": 0,
+    "automatic_quality_checked_lines": 19,
+    "automatic_quality_failed_lines": 0,
+    "automatic_quality_review_lines": 0,
+    "perceptual_quality_certified": false
+  },
+  "generation_parity": {
+    "unchanged_windows": 18,
+    "unchanged_settling_tails": 5,
+    "seeds_unchanged": true
+  },
+  "audio_parity": {
+    "accepted_pcm_sha256": "05a070cf86c395a91164582ddd0af205fcf951458197bfb589a7839078a47428",
+    "fixed_pcm_sha256": "05a070cf86c395a91164582ddd0af205fcf951458197bfb589a7839078a47428",
+    "identical_samples": true,
+    "bytes": 5761024
+  },
+  "background_check": [
+    {
+      "version": "previous",
+      "frames": 50,
+      "roi": [
+        190,
+        20,
+        90,
+        160
+      ],
+      "frame_35_8_mean_rgb": [
+        2.7017,
+        0.8928,
+        0.0731
+      ],
+      "max_frame_mean_rgb": [
+        3.52,
+        2.9703,
+        3.2619
+      ]
+    },
+    {
+      "version": "fixed",
+      "frames": 50,
+      "roi": [
+        190,
+        20,
+        90,
+        160
+      ],
+      "frame_35_8_mean_rgb": [
+        0.0,
+        0.0,
+        0.0011
+      ],
+      "max_frame_mean_rgb": [
+        0.0022,
+        0.0,
+        0.0244
+      ]
+    }
+  ],
+  "render_mux_review_seconds": 287.1341465273872,
+  "performance_scope": "replay with accepted audio; includes rendering, mux and delivery review; excludes new ASR/translation/TTS",
+  "performance_is_matched_benchmark": false,
+  "visual_inspection_seconds": [
+    35.8,
+    36.52,
+    104.76
+  ],
+  "viewing_approval": "pending",
+  "production_containers_changed": false,
+  "limitations": [
+    "Segmentation can misclassify pixels; unreliable face coverage fails with a review message.",
+    "Only this source video has received GPU validation of this fix.",
+    "Browser playback automation remains unavailable for local file URLs."
+  ]
+}

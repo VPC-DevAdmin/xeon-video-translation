@@ -36,7 +36,7 @@ def compatible(original, candidate):
     """Same tracked identity, crop and exported core; no texture regression."""
     appearance = lambda value: value.get("appearance_diagnostics", {})
     return (all(original.get(k) == candidate.get(k) for k in
-                ("roi", "face_identity", "frames", "output_start_frame", "output_end_frame", "checkpoint_sha256", "frame_rois", "color_mode", "crop_mode"))
+                ("roi", "face_identity", "frames", "output_start_frame", "output_end_frame", "checkpoint_sha256", "frame_rois", "color_mode", "crop_mode", "compositing_policy"))
             and candidate.get("audit_available") is True
             and len(appearance(candidate).get("chin_texture_review_frames", []))
                 <= len(appearance(original).get("chin_texture_review_frames", []))

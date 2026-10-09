@@ -55,6 +55,8 @@ def ready():
     return {'status':'ok','policy':POLICY,'source_revision':SOURCE_REVISION,'checkpoint_sha256':STUDENT_SHA256,
             'variant':'student','steps':2,'gpu':_engine.gpu,'cpu_offload':False,'load_seconds':_engine.load_seconds,
             'conditioning_cache':_engine.conditioning.audit(),
+            'compositing_policy':_engine.face_parser.audit()['policy'],
+            'face_parser':_engine.face_parser.audit(),
             'encoder':os.environ.get('TBDUB_ENCODER','legacy')}
 
 

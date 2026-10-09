@@ -76,13 +76,15 @@ def apply_color_parameters(generated,parameters):
     return lab_to_rgb(rgb_to_lab(generated)*gain+bias)
 
 
-def composite_tracked(source,generated,rois):
+def composite_tracked(source,generated,rois,face_masks=None,source_support=None):
     import torch
     if len(source)!=len(rois):raise ValueError('Missing frame crop metadata')
-    return torch.cat([composite(source[i:i+1],generated[i:i+1],roi) for i,roi in enumerate(rois)])
+    return torch.cat([composite(source[i:i+1],generated[i:i+1],roi,
+        face_mask=None if face_masks is None else face_masks[i:i+1],
+        source_support=None if source_support is None else source_support[i:i+1]) for i,roi in enumerate(rois)])
 
 
-def composite(source, generated, roi, feather=24):
+def composite(source, generated, roi, feather=24,face_mask=None,source_support=None):
     import torch
     import torch.nn.functional as F
     x,y,size=roi
@@ -93,6 +95,15 @@ def composite(source, generated, roi, feather=24):
     ramp=torch.arange(size,device=source.device,dtype=torch.float32)
     ramp=torch.minimum(ramp,size-1-ramp).div(feather).clamp(0,1)
     mask=torch.minimum(ramp[:,None],ramp[None,:])[None,None]
+    if face_mask is not None:
+        if (source_support is None or face_mask.shape != source_support.shape or face_mask.ndim != 4
+            or face_mask.shape[:2] != (len(source),1) or face_mask.device != source.device
+            or source_support.device != source.device):
+            raise ValueError('Expected face alpha and hard source support on the same device')
+        mask=mask*F.interpolate(face_mask.float(),(size,size),mode='bilinear',align_corners=False).clamp(0,1)
+        # Nearest hard support prevents interpolation from leaking into background.
+        support=F.interpolate(source_support.float(),(size,size),mode='nearest')>0
+        mask=mask*support
     resized=F.interpolate(generated.float(),size=(size,size),mode='bilinear',align_corners=False,antialias=True)
     output=source.clone()
     region=source[:,:,y:y+size,x:x+size].float()

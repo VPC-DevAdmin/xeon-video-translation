@@ -81,6 +81,8 @@ class Engine:
         if os.environ.get('TBDUB_ENCODER','legacy') not in ('legacy','cuda'):
             raise ValueError('TBDUB_ENCODER must be legacy or cuda')
         torch.cuda.set_device(0)
+        from .foreground import FaceParser
+        self.face_parser=FaceParser()
         tbdub_dit.FLASH_ATTN_3_AVAILABLE=False
         tbdub_dit.FLASH_ATTN_2_AVAILABLE=False
         tbdub_dit.SAGE_ATTN_AVAILABLE=False
@@ -218,13 +220,26 @@ class Engine:
             if getattr(req,'learned_video_checks',False):
                 from .learned_diagnostics import evaluate
                 learned=evaluate(generated,crops,audio,first,last)
+            from .foreground import masks, POLICY as compositing_policy, WEIGHTS_SHA256 as parser_sha
+            cached_parsing=self.conditioning.get(('face-parsing',parser_sha,self.source_key))
+            source_parse_seconds=0.
+            if cached_parsing is None:
+                source_parsing,source_parse_seconds=self.face_parser.parse(crops)
+                self.conditioning.put(('face-parsing',parser_sha,self.source_key),source_parsing)
+            else:source_parsing=cached_parsing
+            generated_parsing,generated_parse_seconds=self.face_parser.parse(generated)
+            face_masks,source_support=masks(source_parsing,generated_parsing)
+            from .foreground import FACE_CLASSES
+            face_coverage=torch.isin(source_parsing,source_parsing.new_tensor(FACE_CLASSES)).float().mean((1,2))
+            if bool((face_coverage[first:last]<.02).any()):
+                raise ValueError('Source face segmentation is unreliable; review this shot before rendering')
             color_parameters=None
             if getattr(req,'color_mode','baseline')=='stable_skin':
                 from .tensors import stable_color_parameters
                 color_parameters=stable_color_parameters(generated,crops)
             inferred=time.perf_counter()
             generated_sha256 = checksum_tensor(generated) if getattr(req,'verify_pixels',False) or os.environ.get('TBDUB_VERIFY_PIXELS','0') == '1' else None
-            compositing_decode=self._encode(decoder(),generated,crops,roi,first,last,output,video['width'],video['height'],frame_rois,color_parameters)
+            compositing_decode=self._encode(decoder(),generated,crops,roi,first,last,output,video['width'],video['height'],frame_rois,color_parameters,face_masks,source_support)
             devices=self.audit_devices()
             torch.cuda.synchronize()
         report={'decoder_audit':{'preprocessing':preprocessing_decode,'compositing':compositing_decode},'temporal_diagnostics':temporal,'appearance_diagnostics':appearance,'seed':req.seed,'audit_available':True,'renderer':'tbdub','variant':'student','steps':2,'experimental':True,
@@ -239,15 +254,18 @@ class Engine:
             'cache_hits_this_render':self.conditioning.hits-cache_before['hits'],
             'peak_torch_reserved_bytes':torch.cuda.max_memory_reserved()}
         report.update({'crop_mode':getattr(req,'crop_mode','fixed'),'color_mode':getattr(req,'color_mode','baseline'),
-            'frame_rois':frame_rois,'learned_diagnostics':learned})
+            'frame_rois':frame_rois,'learned_diagnostics':learned,'compositing_policy':compositing_policy,
+            'face_parser':{**self.face_parser.audit(),'source_seconds':source_parse_seconds,
+                'generated_seconds':generated_parse_seconds,'source_parse_reused':cached_parsing is not None,
+                'minimum_source_face_coverage':float(face_coverage[first:last].min())}})
         output.with_suffix('.quality.json').write_text(json.dumps(report,indent=2))
         progress_path.write_text(json.dumps({'phase':'completed','progress':1.0}))
         return report
 
 
-    def _encode(self, decoder, generated, crops, roi, first,last,output,width,height,frame_rois=None,color_parameters=None):
+    def _encode(self, decoder, generated, crops, roi, first,last,output,width,height,frame_rois=None,color_parameters=None,face_masks=None,source_support=None):
         if os.environ.get('TBDUB_ENCODER','legacy') == 'cuda':
-            return self._encode_cuda(decoder,generated,crops,roi,first,last,output,width,height,frame_rois,color_parameters)
+            return self._encode_cuda(decoder,generated,crops,roi,first,last,output,width,height,frame_rois,color_parameters,face_masks,source_support)
         import torch
         command=['ffmpeg','-nostdin','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{width}x{height}',
             '-r','25','-i','pipe:0','-an','-c:v','h264_nvenc','-preset','p7','-tune','hq','-rc','vbr','-cq','16','-b:v','0','-pix_fmt','yuv420p','-movflags','+faststart']
@@ -260,7 +278,7 @@ class Engine:
                 while count<last:
                     n=min(4,last-count)
                     source=decoder.read(n)
-                    full=self._composite_batch(source,generated,crops,roi,count,n,frame_rois,color_parameters)
+                    full=self._composite_batch(source,generated,crops,roi,count,n,frame_rois,color_parameters,face_masks,source_support)
                     lo=max(0,first-count)
                     if lo<n: process.stdin.write(full[lo:].permute(0,2,3,1).contiguous().cpu().numpy().tobytes())
                     count+=n
@@ -274,18 +292,20 @@ class Engine:
                 if process.poll() is None: process.kill(); process.wait(timeout=10)
                 tmp.unlink(missing_ok=True)
 
-    def _composite_batch(self,source,generated,crops,roi,count,n,frame_rois,color_parameters):
+    def _composite_batch(self,source,generated,crops,roi,count,n,frame_rois,color_parameters,face_masks=None,source_support=None):
         refs=crops[count:count+n].float()/255
         batch=generated[count:count+n].float()/255
         if color_parameters is None:corrected=(match_color(batch,refs)*255).byte()
         else:
             from .tensors import apply_color_parameters
             corrected=(apply_color_parameters(batch,tuple(p[count:count+n] for p in color_parameters))*255).byte()
-        if frame_rois is None:return composite(source,corrected,roi)
+        alpha=None if face_masks is None else face_masks[count:count+n]
+        support=None if source_support is None else source_support[count:count+n]
+        if frame_rois is None:return composite(source,corrected,roi,face_mask=alpha,source_support=support)
         from .tensors import composite_tracked
-        return composite_tracked(source,corrected,frame_rois[count:count+n])
+        return composite_tracked(source,corrected,frame_rois[count:count+n],alpha,support)
 
-    def _encode_cuda(self, decoder, generated, crops, roi, first,last,output,width,height,frame_rois=None,color_parameters=None):
+    def _encode_cuda(self, decoder, generated, crops, roi, first,last,output,width,height,frame_rois=None,color_parameters=None,face_masks=None,source_support=None):
         from .encoder import GpuEncoder
         writer = GpuEncoder(output,width,height)
         count = 0
@@ -293,7 +313,7 @@ class Engine:
             while count < last:
                 n = min(4,last-count)
                 source = decoder.read(n)
-                full = self._composite_batch(source,generated,crops,roi,count,n,frame_rois,color_parameters)
+                full = self._composite_batch(source,generated,crops,roi,count,n,frame_rois,color_parameters,face_masks,source_support)
                 lo = max(0,first-count)
                 if lo < n:
                     writer.write(full[lo:])

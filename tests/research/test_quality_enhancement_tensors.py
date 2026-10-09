@@ -6,7 +6,59 @@ ROOT=Path(__file__).resolve().parents[2]/'services/lipsync-tbdub/app'
 def load(name):
     spec=importlib.util.spec_from_file_location(name,ROOT/(name+'.py'))
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
-tensors=load('tensors');diagnostics=load('learned_diagnostics')
+tensors=load('tensors');diagnostics=load('learned_diagnostics');foreground=load('foreground')
+
+
+def test_semantic_composite_preserves_colored_background_inside_crop():
+    torch.manual_seed(9)
+    source=torch.randint(0,255,(2,3,160,200),dtype=torch.uint8)
+    labels=torch.zeros((2,128,128),dtype=torch.uint8)
+    labels[:,24:104,28:100]=1
+    alpha,support=foreground.masks(labels,labels)
+    generated=torch.full((2,3,128,128),190,dtype=torch.uint8)
+    output=tensors.composite(source,generated,[20,10,128],face_mask=alpha,source_support=support)
+    region=output[:,:,10:138,20:148];original=source[:,:,10:138,20:148]
+    outside=~support.expand_as(region)
+    assert torch.equal(region[outside],original[outside])
+    assert output[:,:,70,80].eq(190).all()
+    assert torch.equal(source[:,:,:10],output[:,:,:10])
+
+
+def test_mouth_union_stays_opaque_and_preserves_beard_away_from_lips():
+    labels=torch.ones((2,128,128),dtype=torch.uint8)
+    labels[:,70:110]=17  # source beard
+    labels[:,70:74,50:70]=12
+    generated=labels.clone();generated[:,74:82,48:72]=13
+    alpha,support=foreground.masks(labels,generated)
+    assert alpha[:,:,72:82,50:70].eq(1).all()
+    assert alpha[:,:,96:105,30:90].eq(0).all()
+    pixels=torch.stack([torch.full((3,128,128),30),torch.full((3,128,128),220)]).byte()
+    source=torch.zeros_like(pixels)
+    output=tensors.composite(source,pixels,[0,0,128],face_mask=alpha,source_support=support)
+    assert output[0,:,76:80,54:66].eq(30).all()
+    assert output[1,:,76:80,54:66].eq(220).all()  # no old mouth blended through
+
+
+def test_generated_face_hallucination_cannot_authorize_background_changes():
+    source=torch.zeros((2,128,128),dtype=torch.uint8)
+    source[:,30:100,30:100]=1
+    generated=torch.ones_like(source)
+    generated[:,0:20,0:20]=13
+    alpha,support=foreground.masks(source,generated)
+    assert alpha[:,:,0:20,0:20].eq(0).all()
+    assert not support[:,:,0:20,0:20].any()
+
+
+def test_tracked_semantic_masks_follow_rois_without_background_leakage():
+    source=torch.randint(0,255,(3,3,160,200),dtype=torch.uint8)
+    labels=torch.zeros((3,128,128),dtype=torch.uint8);labels[:,24:100,30:100]=1
+    alpha,support=foreground.masks(labels,labels)
+    generated=torch.full((3,3,128,128),155,dtype=torch.uint8)
+    rois=[[20,10,128],[30,10,128],[40,10,128]]
+    output=tensors.composite_tracked(source,generated,rois,alpha,support)
+    for i,(x,y,size) in enumerate(rois):
+        assert torch.equal(output[i,:,y:y+20,x:x+size],source[i,:,y:y+20,x:x+size])
+        assert output[i,:,y+60,x+60].eq(155).all()
 
 
 def test_stable_color_preserves_identical_texture():

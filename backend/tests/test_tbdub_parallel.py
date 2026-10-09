@@ -9,6 +9,15 @@ from app.pipeline import streaming
 from app.pipeline._lipsync import tbdub_client as client
 
 
+def test_worker_without_foreground_fix_is_rejected():
+    old={'source_revision':client.SOURCE_REVISION,'checkpoint_sha256':client.CHECKPOINT_SHA256,
+         'variant':'student','steps':2,'cpu_offload':False}
+    assert not client._valid_worker(old)
+    fixed={**old,'compositing_policy':client.COMPOSITING_POLICY,'face_parser':{'device':'cuda'}}
+    assert client._valid_worker(fixed)
+    assert not client._valid_worker({**fixed,'face_parser':{'device':'cpu'}})
+
+
 def test_renderer_lease_reuses_worker_for_retake_and_releases_on_failure(monkeypatch):
     monkeypatch.setattr(client.settings, 'tbdub_service_urls', 'http://one,http://two')
     class Response:
@@ -16,7 +25,8 @@ def test_renderer_lease_reuses_worker_for_retake_and_releases_on_failure(monkeyp
         def __exit__(self,*args): pass
         def read(self):
             return json.dumps({'source_revision':client.SOURCE_REVISION,'checkpoint_sha256':client.CHECKPOINT_SHA256,
-                'variant':'student','steps':2,'cpu_offload':False}).encode()
+                'variant':'student','steps':2,'cpu_offload':False,
+                'compositing_policy':client.COMPOSITING_POLICY,'face_parser':{'device':'cuda'}}).encode()
     monkeypatch.setattr(client.urllib.request, 'urlopen', lambda *a,**kw:Response())
     client._workers.cache_clear()
     with client.renderer_session() as first:
@@ -48,7 +58,8 @@ def test_deployment_readiness_waits_for_loading_replicas(monkeypatch):
         def __exit__(self,*args): pass
         def read(self):
             return json.dumps({'source_revision':client.SOURCE_REVISION,'checkpoint_sha256':client.CHECKPOINT_SHA256,
-                'variant':'student','steps':2,'cpu_offload':False}).encode()
+                'variant':'student','steps':2,'cpu_offload':False,
+                'compositing_policy':client.COMPOSITING_POLICY,'face_parser':{'device':'cuda'}}).encode()
     def ready(*args,**kwargs):
         calls.append(1)
         if len(calls)==1: raise client.urllib.error.URLError('warming')

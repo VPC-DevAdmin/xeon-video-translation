@@ -485,8 +485,10 @@ class StreamJob:
         have consumed it; this preparation can run on another GPU concurrently."""
         if end <= span.end:
             return None
+        from ._lipsync.tbdub_client import COMPOSITING_POLICY
         path = self.root / f'tail-{span.index:03d}.mp4'
         fingerprint = _fingerprint({'policy':'tbdub-face-settle-v1','input':self.input_hash,
+            'compositing_policy':COMPOSITING_POLICY,
             'speech':digest(audio),'left':left,'start':span.end,'end':end,
             'face':self.faces.get(span.speaker),'seed':self.quality_overrides.get('seed',42),
             'renderer_revision':settings.tbdub_render_revision})
@@ -532,6 +534,7 @@ class StreamJob:
         """Render the span in windows of `self.window` seconds with `self.overlap`
         context on both sides; publish each window's core as soon as it exists."""
         from .lipsync import prepare as prepare_window
+        from ._lipsync.tbdub_client import COMPOSITING_POLICY
 
         windows = render_windows(span, self.window, self.overlap, self.backend)
         if self.backend=='tbdub' and getattr(self,'enhancements',{}).get('boundary_planning'):
@@ -587,6 +590,7 @@ class StreamJob:
             "incoming_face_tail": {k:v for k,v in self.pending_tail.items() if k != "path"} if self.pending_tail and w[0] < self.pending_tail["end"] else None,
             "speech": digest(span_audio), "window": w, "overrides": cache_overrides(w[2]),
             "backend": self.backend, "revision": settings.model_revision,
+            "compositing_policy": COMPOSITING_POLICY if self.backend == "tbdub" else None,
             "service": settings.tbdub_service_url if self.backend == "tbdub" else settings.latentsync_service_url,
             "renderer_revision": settings.tbdub_render_revision if self.backend == "tbdub" else None}) for w in windows]
         parts = [self.root / f"part-{span.index:03d}-{i:03d}.mp4" for i in range(len(windows))]
