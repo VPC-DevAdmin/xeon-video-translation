@@ -7,10 +7,11 @@ const OPTIONS: {
   label: string;
   blurb: string;
 }[] = [
+  { code: "tbdub", label: "TBDub · temporal lip sync", blurb: "New GPU renderer. Consistent face motion; experimental, facial texture can soften." },
   { code: "none", label: "None (dub over)", blurb: "Instant, no lipsync. Mouth stays in source language." },
   { code: "wav2lip", label: "Wav2Lip", blurb: "2020. ~30–60s for a 3s clip on Xeon. Mediocre quality." },
   { code: "musetalk", label: "MuseTalk", blurb: "V1.5 on CPU. Better quality than Wav2Lip but slow — projected ~6–18 min per 3s clip." },
-  { code: "latentsync", label: "LatentSync", blurb: "Not yet wired up. Effectively unusable on CPU." },
+  { code: "latentsync", label: "LatentSync", blurb: "Legacy GPU renderer. Available for comparisons; difficult turns can retain the original mouth." },
 ];
 
 export function LipsyncPicker({

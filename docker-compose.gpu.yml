@@ -20,6 +20,37 @@
 #   docker run --rm --gpus all nvidia/cuda:12.8.1-base-ubuntu24.04 nvidia-smi
 
 services:
+  lipsync-tbdub:
+    build:
+      context: ./services/lipsync-tbdub
+      dockerfile: Dockerfile.gpu
+    image: polyglot-demo/lipsync-tbdub:gpu
+    container_name: polyglot-lipsync-tbdub
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      TBDUB_CHECKPOINT_DIR: /models/tbdub-oct8
+      FACE_TRACK_SERVICE_URL: http://lipsync-latentsync:8000
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - models:/models
+      - jobs:/jobs
+      - ./services/lipsync-tbdub/app:/app/app:ro
+    ports:
+      - "127.0.0.1:${TBDUB_PORT:-8097}:8000"
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${TBDUB_GPU:-3}"]
+              capabilities: [gpu]
   audio-quality:
     profiles: [quality-audio]
     build: ./services/audio-quality
@@ -80,6 +111,8 @@ services:
       WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-float16}
       NLLB_MODEL: ${NLLB_MODEL:-facebook/nllb-200-3.3B}
       # One fast lane and one batch lane; speech inference is serialized.
+      TBDUB_SERVICE_URL: http://lipsync-tbdub:8000
+      TBDUB_REALTIME_FACTOR: ${TBDUB_REALTIME_FACTOR:-4.0}
       LATENTSYNC_REALTIME_FACTOR: ${LATENTSYNC_REALTIME_FACTOR:-5.0}
       MAX_PENDING_JOBS: ${MAX_PENDING_JOBS:-32}
       MUSETALK_FRAME_BUDGET_MB: ${MUSETALK_FRAME_BUDGET_MB:-4096}

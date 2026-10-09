@@ -66,7 +66,7 @@ def run(
         # (LATENTSYNC_STEPS / LATENTSYNC_GUIDANCE).
         for key in (
             "num_inference_steps", "guidance_scale", "seed",
-            "face_track_source", "face_track_offset_frames", "face_track_identity",
+            "face_track_source", "face_track_offset_frames", "face_track_identity", "preserve_texture", "output_start_frame", "output_end_frame",
         ):
             val = quality_overrides.get(key)
             if val is not None:

@@ -9,6 +9,7 @@
  * an uploaded file. See docs/gpu/README.md.
  */
 
+import { translationModes, mouthFallbackNotice } from "../lib/translationModes";
 import { useEffect, useRef, useState } from "react";
 import { PipelineView } from "../components/PipelineView";
 import { ResultPlayer } from "../components/ResultPlayer";
@@ -21,9 +22,9 @@ const INGEST_BASE_URL =
 type Mode = "fast" | "quality" | "dub";
 
 const MODE_LABELS: Record<Mode, string> = {
-  fast: "Real-time (minutes, some quality traded for speed)",
-  quality: "Batch (best quality, takes as long as it takes)",
-  dub: "Fastest (translated audio, original video)",
+  fast: translationModes.fast.label,
+  quality: translationModes.quality.label,
+  dub: translationModes.dub.label,
 };
 
 export default function LivePage() {
@@ -197,6 +198,7 @@ export default function LivePage() {
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium">Mode</span>
           <select
+            aria-describedby="capture-tradeoffs"
             className="rounded border p-2"
             value={mode}
             disabled={busy}
@@ -211,6 +213,7 @@ export default function LivePage() {
         </label>
       </div>
 
+      <p id="capture-tradeoffs" className="text-xs text-ink-400">{translationModes[mode].description} {mode !== "dub" && mouthFallbackNotice} {mode === "quality" ? "Capture requests 1280 × 720 when the webcam supports it." : "Capture requests 640 × 360 in this mode; choose Quality to request 1280 × 720."}</p>
       <div className="flex gap-3">
         <button
           className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"

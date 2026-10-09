@@ -116,7 +116,7 @@ def _warmup() -> None:
     steps = [
         ("whisper", transcribe._get_model),
         ("nllb", translate._get_nllb_pipeline) if settings.translate_backend == "nllb" else None,
-        ("xtts", tts._get_xtts) if settings.tts_backend == "xtts" else ("f5tts", tts._get_f5tts),
+        ("xtts", tts._get_xtts) if settings.tts_backend in {"xtts", "cosyvoice3", "moss"} else ("f5tts", tts._get_f5tts),
         ("avatar_inference", _warmup_avatar_inference)
         if os.getenv("AVATAR_WARMUP_INFERENCE", "0") == "1" else None,
     ]

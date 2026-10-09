@@ -243,3 +243,14 @@ def test_numbers_are_compared_as_words():
 def test_near_match_is_ambiguous_not_different():
     assert tts._near_match("estoesunafrasecompletaylarga", "estoesunafrasecompletaylargas") is None
     assert tts._near_match("estoesunafrase", "otracosadistinta") is False
+
+
+def test_ambiguous_rewrite_cannot_replace_verified_speech(fitting, monkeypatch):
+    monkeypatch.setattr(quality, 'rewrite', lambda *a: 'Buen día.')
+    decisions = iter([True, True, True, None])
+    monkeypatch.setattr(tts, '_trim_tail_via_whisper', lambda *a: next(decisions))
+    segments, reference, out = fitting
+    with pytest.raises(tts.TTSError, match='No speech was discarded'):
+        tts._synthesize_per_segment(segments, segments, reference, 'es', out,
+                                    options={'rewrite_overruns': True})
+    assert segments[0]['text'] == 'Buenos días.' and not out.exists()

@@ -112,6 +112,46 @@ def test_revision_preserves_edit_and_parent():
         )
 
 
+def test_tbdub_lipsync_revision_runs_the_shared_stream_stage():
+    original = job(status="completed", failed="mux")
+    original.lipsync_backend = "tbdub"
+    state_store.save(original.job_id, original.to_dict())
+    with TestClient(app) as client:
+        response = client.post('/jobs/' + original.job_id + '/revise',
+                               json={'from_stage': 'lipsync'})
+        assert response.status_code == 201, response.text
+        revised = o.get_job(response.json()['job_id'])
+        assert revised.stages[o.STAGE_NAMES.index('translate')].status == o.StageStatus.DONE
+        assert revised.stages[o.STAGE_NAMES.index('tts')].status == o.StageStatus.PENDING
+        assert revised.stages[o.STAGE_NAMES.index('lipsync')].status == o.StageStatus.PENDING
+        assert revised.reuse_reviewed_speech is True
+
+
+def test_pronunciation_change_invalidates_speech_before_render():
+    original = job(status="completed", failed="mux")
+    original.lipsync_backend = "tbdub"
+    state_store.save(original.job_id, original.to_dict())
+    with TestClient(app) as client:
+        response = client.post('/jobs/' + original.job_id + '/revise',
+            json={'from_stage':'lipsync','options':{'pronunciations':{'VectorPath':'Vector Path'}}})
+        assert response.status_code == 201, response.text
+        revised = o.get_job(response.json()['job_id'])
+        assert revised.stages[o.STAGE_NAMES.index('tts')].status == o.StageStatus.PENDING
+        assert revised.reuse_reviewed_speech is False
+        assert revised.options['pronunciations'] == {'VectorPath':'Vector Path'}
+
+
+def test_voice_change_during_render_revision_does_not_reuse_reviewed_speech():
+    original = job(status="completed", failed="mux")
+    original.lipsync_backend = "tbdub"
+    state_store.save(original.job_id, original.to_dict())
+    with TestClient(app) as client:
+        response = client.post('/jobs/' + original.job_id + '/revise',
+                               json={'from_stage': 'lipsync', 'tts_backend': 'moss'})
+        assert response.status_code == 201, response.text
+        assert o.get_job(response.json()['job_id']).reuse_reviewed_speech is False
+
+
 def test_ownership_all_download_and_mutation_routes(monkeypatch):
     job(owner="alice")
     monkeypatch.setattr(
@@ -216,3 +256,32 @@ def test_quality_rules_and_subtitle_injection():
     assert len(issues("12 Xeon", "13 server", {"Xeon": "Xeon"})) == 2
     text = studio.subtitles([dict(start=0, end=1.25, text="a\n\n00 --> b")], "vtt")
     assert text.startswith("WEBVTT") and text.count("-->") == 1 and "00:00:01.250" in text
+
+
+def test_change_renderer_preserves_source_and_invalidates_generated_media():
+    original=job(status='completed',failed='mux')
+    original.lipsync_backend='latentsync';original.lipsync_quality={'num_inference_steps':40}
+    original.stages[-1].status=o.StageStatus.DONE
+    o.register_job(original)
+    response=TestClient(app).post('/jobs/'+original.job_id+'/revise',json={'lipsync_backend':'tbdub','from_stage':'tts'})
+    assert response.status_code==201,response.text
+    state=o.get_job(response.json()['job_id'])
+    assert state.lipsync_backend=='tbdub' and state.lipsync_quality=={'seed':42}
+    root=storage.job_dir(state.job_id)
+    assert (root/'translation.json').exists() and (root/'transcript.json').exists()
+    assert not (root/'final.mp4').exists() and not (root/'lipsynced.mp4').exists()
+    assert o.get_job(original.job_id).lipsync_backend=='latentsync'
+
+
+@pytest.mark.parametrize("engine", ["cosyvoice3", "moss"])
+def test_voice_engine_revision_invalidates_speech_and_preserves_parent(engine):
+    parent=job(status='completed',failed='mux')
+    parent.tts_backend='xtts'
+    o._persist(parent)
+    response=TestClient(app).post(f'/jobs/{parent.job_id}/revise',json={'tts_backend':engine})
+    assert response.status_code==201,response.text
+    child=o.get_job(response.json()['job_id'])
+    assert child.tts_backend==engine and o.get_job(parent.job_id).tts_backend=='xtts'
+    assert child.stages[o.STAGE_NAMES.index('tts')].status==o.StageStatus.PENDING
+    assert checkpoints.valid(storage.job_dir(child.job_id),'translate')
+    assert not checkpoints.valid(storage.job_dir(child.job_id),'tts')

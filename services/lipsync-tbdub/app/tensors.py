@@ -1,0 +1,73 @@
+"""GPU color matching and fixed-border paste-back; functions also support CPU parity tests."""
+
+def rgb_to_lab(rgb):
+    import torch
+    # Same D65 / 2-degree matrices as scikit-image's upstream reference.
+    rgb = rgb.float()
+    linear = torch.where(rgb > .04045, ((rgb+.055)/1.055).pow(2.4), rgb/12.92)
+    matrix = rgb.new_tensor([[.412453,.357580,.180423],[.212671,.715160,.072169],[.019334,.119193,.950227]])
+    xyz = torch.einsum('ij,njhw->nihw', matrix, linear) / rgb.new_tensor([.95047,1,1.08883])[None,:,None,None]
+    f = torch.where(xyz > .008856, xyz.clamp_min(0).pow(1/3), 7.787*xyz+16/116)
+    return torch.stack([116*f[:,1]-16,500*(f[:,0]-f[:,1]),200*(f[:,1]-f[:,2])],dim=1)
+
+
+def lab_to_rgb(lab):
+    import torch
+    y=(lab[:,0]+16)/116
+    f=torch.stack([lab[:,1]/500+y,y,y-lab[:,2]/200],dim=1)
+    # scikit-image clips negative Z before conversion.
+    f[:,2].clamp_min_(0)
+    xyz=torch.where(f > .2068966,f.pow(3),(f-16/116)/7.787)
+    xyz=xyz*lab.new_tensor([.95047,1,1.08883])[None,:,None,None]
+    matrix=lab.new_tensor([[3.24048134,-1.53715152,-.49853633],[-.96925495,1.87599,.04155593],[.05564664,-.20404134,1.05731107]])
+    linear=torch.einsum('ij,njhw->nihw',matrix,xyz)
+    return torch.where(linear > .0031308,1.055*linear.clamp_min(0).pow(1/2.4)-.055,12.92*linear).clamp(0,1)
+
+
+def match_color(generated, reference):
+    gen,ref=rgb_to_lab(generated),rgb_to_lab(reference)
+    gm,rm=gen.mean((-2,-1),keepdim=True),ref.mean((-2,-1),keepdim=True)
+    gs,rs=gen.std((-2,-1),correction=0,keepdim=True),ref.std((-2,-1),correction=0,keepdim=True)
+    import torch
+    corrected=torch.where(gs > 1e-6,(gen-gm)*(rs/gs.clamp_min(1e-6))+rm,rm)
+    return lab_to_rgb(corrected)
+
+
+def composite(source, generated, roi, feather=24):
+    import torch
+    import torch.nn.functional as F
+    x,y,size=roi
+    if source.ndim!=4 or generated.ndim!=4 or source.shape[1]!=3 or generated.shape[1]!=3 or source.shape[0]!=generated.shape[0] or source.device!=generated.device:
+        raise ValueError('Expected matching NCHW RGB batches on the same device')
+    if min(x,y)<0 or size<2 or x+size>source.shape[-1] or y+size>source.shape[-2] or not 0<feather<size/2:
+        raise ValueError('Invalid square crop or feather')
+    ramp=torch.arange(size,device=source.device,dtype=torch.float32)
+    ramp=torch.minimum(ramp,size-1-ramp).div(feather).clamp(0,1)
+    mask=torch.minimum(ramp[:,None],ramp[None,:])[None,None]
+    resized=F.interpolate(generated.float(),size=(size,size),mode='bilinear',align_corners=False,antialias=True)
+    output=source.clone()
+    region=source[:,:,y:y+size,x:x+size].float()
+    output[:,:,y:y+size,x:x+size]=(resized*mask+region*(1-mask)).round().clamp(0,255).to(source.dtype)
+    return output
+
+
+def preprocess_video(video, torch_dtype, device, min_value=-1, max_value=1, pattern='B C T H W'):
+    """Batch the upstream image normalization without PIL or host transfers."""
+    if video.ndim!=4 or video.shape[1]!=3 or pattern!='B C T H W':
+        raise ValueError('Expected TCHW video and B C T H W output')
+    converted=video.to(dtype=torch_dtype,device=device)
+    # Cast before scaling, matching upstream BF16 normalization exactly.
+    return (converted*((max_value-min_value)/255)+min_value).permute(1,0,2,3).unsqueeze(0)
+
+
+def copy_face_patch(source, patch, roi):
+    """Copy an already feathered face region without blending two mouths."""
+    x, y, size = roi
+    if (source.ndim != 4 or source.shape != patch.shape or source.shape[1] != 3
+            or source.device != patch.device or source.dtype != patch.dtype):
+        raise ValueError('Expected matching full-scene RGB batches')
+    if min(x, y) < 0 or size < 2 or x + size > source.shape[-1] or y + size > source.shape[-2]:
+        raise ValueError('Patch crop is outside the video')
+    result = source.clone()
+    result[:, :, y:y+size, x:x+size] = patch[:, :, y:y+size, x:x+size]
+    return result

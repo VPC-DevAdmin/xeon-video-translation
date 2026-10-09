@@ -97,6 +97,7 @@ def realtime_factor(backend: str) -> float:
             "wav2lip": 1.5,
             "musetalk": 2.0,
             "latentsync": settings.latentsync_realtime_factor,
+            "tbdub": settings.tbdub_realtime_factor,
         }.get(backend, 0.0)
     return {
         "none": 0.0,
@@ -139,6 +140,10 @@ def run(
             progress=progress,
             quality_overrides=quality_overrides,
         )
+
+    if backend == "tbdub":
+        from ._lipsync.tbdub_client import run as tbdub_run
+        return tbdub_run(video_in, audio_in, output_path, progress=progress, quality_overrides=quality_overrides)
 
     if backend == "latentsync":
         from ._lipsync.latentsync_client import run as latentsync_run

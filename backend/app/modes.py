@@ -2,21 +2,18 @@
 
 MODES = {
     "fast": {
-        "lipsync_backend": "latentsync",
-        "latentsync_steps": 10,
+        "lipsync_backend": "tbdub",
         "tts_backend": "auto",
         "enable_output_stabilization": "false",
     },
     "quality": {
-        "lipsync_backend": "latentsync",
-        "latentsync_steps": 40,
+        "lipsync_backend": "tbdub",
         "tts_backend": "auto",
         "enable_output_stabilization": "false",
     },
     "stream": {
         # Streaming translation: per speech span, published while the rest renders.
-        "lipsync_backend": "latentsync",
-        "latentsync_steps": 10,
+        "lipsync_backend": "tbdub",
         "tts_backend": "auto",
         "enable_output_stabilization": "false",
     },

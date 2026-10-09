@@ -1,40 +1,9 @@
-"""Stage 4 — voice cloning / TTS.
+"""Timed dubbing with XTTS/F5/IndicF5 and isolated CUDA quality voice services.
 
-Two backends are supported, selected per-request via ``tts_backend`` on the
-job submission (form field) or the ``TTS_BACKEND`` env default:
-
-- ``xtts``  — Coqui XTTS-v2 (default). 16 languages. CPML-licensed weights;
-              ~1.8 GB; ~0.3–0.7× realtime on a 16-core Xeon.
-
-- ``f5tts`` — F5-TTS. Newer flow-matching-on-DiT architecture. Base
-              checkpoint is trained on EN + ZH only; anything else falls
-              through to community fine-tunes or raises a clear error.
-              Typically cleaner prosody than XTTS for its supported
-              languages; comparable wall-clock on CPU.
-
-XTTS processing pipeline (per request):
-
-1. Pick the cleanest contiguous span of source speech (via Whisper word
-   timestamps) as the XTTS voice reference. Fall back to the whole audio
-   when word timestamps aren't available or no ≥3 s clean span exists.
-2. Per-segment synthesis when the transcript has multiple segments —
-   preserves the source clip's pause structure. Single-shot otherwise.
-3. Lines that must be faster are re-spoken at XTTS's own speed; what is
-   left is sped up with ffmpeg atempo.
-4. Prepend silence to align the first spoken frame with the source.
-5. Loudness normalization (EBU R128 / −16 LUFS) so dialog lands at a
-   consistent broadcast level regardless of the XTTS take.
-
-F5-TTS processing pipeline (per request):
-
-1. Single-shot generation on the full translated text, conditioned on the
-   source reference audio and its Whisper transcript (F5-TTS needs both).
-2. Silence trim on the generated output.
-3. Same steps 3–5 as XTTS (time-stretch, silence prepend, loudnorm).
-
-F5-TTS does NOT currently use per-segment synthesis or smart reference
-selection — that's a follow-up once the base backend proves out. For now,
-when pause-structure preservation matters, stick with XTTS.
+CosyVoice3 RL and MOSS-TTS v1.5 remain explicit experimental selections.
+Both use bounded per-speaker references and report content uncertainty.
+MOSS can request native audio-token duration; fitting preserves source pauses.
+ASR-verified faithful rewrites may improve timing. No speech is truncated to fit.
 """
 
 from __future__ import annotations
@@ -285,8 +254,8 @@ def synthesize(
     translated text. F5-TTS currently only runs single-shot regardless.
     """
     chosen = (backend or settings.tts_backend).lower()
-    if chosen not in ("xtts", "f5tts", "indicf5", "auto"):
-        raise TTSError(f"unknown tts backend: {chosen!r}. Supported: xtts, f5tts, indicf5, auto")
+    if chosen not in ("xtts", "f5tts", "indicf5", "cosyvoice3", "moss", "auto"):
+        raise TTSError(f"unknown tts backend: {chosen!r}. Supported: xtts, f5tts, indicf5, cosyvoice3, moss, auto")
 
     tgt = translation.get("target_language", "").lower()
 
@@ -327,6 +296,12 @@ def synthesize(
             f"tts_backend=auto for automatic per-language selection."
         )
 
+    if chosen in {"cosyvoice3", "moss"}:
+        from . import tts_cosyvoice, tts_moss
+        LANGUAGES = (tts_moss if chosen == "moss" else tts_cosyvoice).LANGUAGES
+        if tgt not in LANGUAGES:
+            raise TTSError(f"{chosen} does not support {tgt!r}")
+
     text = (translation.get("text") or "").strip()
     if not text:
         raise TTSError("translation is empty — nothing to synthesize")
@@ -358,7 +333,9 @@ def synthesize(
             per_segment=True,
             segments_synthesized=count,
         )
-        first_speech_seconds = float(segments[0]["start"])
+        first_speech_seconds = float(segments[0].get("spoken_start", segments[0]["start"]))
+    elif chosen in {"cosyvoice3", "moss"}:
+        raise TTSError(f"{chosen} requires timed transcript segments for a clean speaker reference")
     elif chosen == "xtts":
         result = _synthesize_xtts_full(
             translation,
@@ -1164,6 +1141,26 @@ def _longest_contiguous_word_span(
 _MIN_SEG_TEXT_LEN = 3  # chars; skip segments shorter than this (filler, noise)
 
 
+def _moss_duration_target(segment: dict, text: str, match_timing: bool) -> float | None:
+    """Avoid elongating a short retained phrase to fill a longer source sentence.
+
+    Names and company names can survive translation with very few words. A
+    duration target for the whole original introduction stretches those words.
+    Such phrases use the model's natural pace; complete sentences keep native
+    duration control. This does not change the utterance's original onset.
+    """
+    if not match_timing:
+        return None
+    words = text.split()
+    source = segment.get("source_text", "")
+    if words and len(words) <= 4 and (
+        len(source.split()) >= 2 * len(words)
+        or (source and source.casefold().strip() == text.casefold().strip())
+    ):
+        return None
+    return min(35., float(segment["end"]) - float(segment["start"]))
+
+
 def _synthesize_per_segment(
     translation_segments: list[dict],
     transcript_segments: list[dict],
@@ -1185,6 +1182,18 @@ def _synthesize_per_segment(
     import tempfile
 
     options = options or {}
+    quality_profile = options.get("translation_profile") == "quality"
+    bank_enabled = backend == "moss" and settings.tts_speech_qc_enabled
+    if options.get("speech_reviews") and not bank_enabled:
+        raise TTSError("Listening feedback requires verified MOSS candidate banks")
+    from . import speech_candidates
+    match_timing = quality_profile and options.get("match_timing", True)
+    activity_enabled = bank_enabled and match_timing and settings.tts_activity_timing_enabled
+    automatic_quality = bank_enabled and quality_profile and settings.tts_automatic_quality_enabled
+    if automatic_quality and not settings.tts_activity_timing_enabled:
+        raise TTSError('Automatic speech screening requires the GPU source activity service')
+    from . import duration_gate
+    from . import speech_quality
     target_language = target_language or language
     reference_segments = reference_segments or transcript_segments
     if not translation_segments:
@@ -1206,12 +1215,27 @@ def _synthesize_per_segment(
             if selected is not None:
                 ref = selected[0]
         paths = []
+        speaker_embeddings = {}
         retakes = []  # per segment: (re-speak at a given XTTS speed, speed of the kept take)
         for i, segment in enumerate(translation_segments):
             text = str(segment.get("text", "")).strip()
             if not text:
                 raise TTSError(f"segment {i + 1} has no translation")
             import hashlib
+
+            start = float(segment["start"])
+            end = (float(translation_segments[i + 1]["start"]) if i + 1 < len(translation_segments)
+                   else float(source_duration_seconds) if source_duration_seconds is not None else float(segment["end"]))
+            available = end - start
+            source_seconds = min(available, float(segment["end"]) - start)
+            segment_match_timing = match_timing and (
+                backend != "moss" or _moss_duration_target(segment, text, match_timing) is not None)
+            if available <= 0 or source_seconds <= 0:
+                raise TTSError(f"segment {i + 1} has invalid timestamps")
+            bank_reports = {}
+            from ..options import speech_review
+            review = speech_review(options, text, start + float(options.get("source_offset_seconds", 0.)))
+            speech_style = review.get("style") or options.get("speech_style", "neutral")
 
             voice = options.get("speaker_voices", {}).get(segment.get("speaker")) or options.get(
                 "voice"
@@ -1228,7 +1252,12 @@ def _synthesize_per_segment(
                         "reference_segments": reference_segments,
                         "revision": settings.model_revision,
                         "tts_model": settings.f5tts_model,
-                        "cache_format": "raw-take-v2",
+                        "cache_format": speech_candidates.POLICY if bank_enabled else "raw-take-v4",
+                        "pronunciations": options.get("pronunciations", {}),
+                        "target_seconds": _moss_duration_target(segment, text, match_timing) if backend == "moss" else None,
+                        "voice_revision": settings.tts_moss_revision if backend == "moss" else settings.tts_cosyvoice_revision if backend == "cosyvoice3" else None,
+                        "speech_style": speech_style,
+                        "voice_conditioning": options.get("voice_conditioning", "cross_lingual"),
                     },
                     sort_keys=True,
                 ).encode()
@@ -1240,26 +1269,123 @@ def _synthesize_per_segment(
                 for s in reference_segments
                 if not segment.get("speaker") or s.get("speaker") == segment.get("speaker")
             ]
+            speaker_work = work / ("speaker-" + hashlib.sha256(str(segment.get("speaker")).encode()).hexdigest()[:16])
+            speaker_work.mkdir(exist_ok=True)
             selected = (
-                _select_reference(reference_audio, speaker_segments, work)
+                _select_reference(reference_audio, speaker_segments, speaker_work)
                 if backend == "xtts" and segment.get("speaker") and not voice
                 else None
             )
             segment_ref = selected[0] if selected else ref
+            if backend in {"cosyvoice3", "moss"}:
+                # One content-addressed reference per source speaker, shared by
+                # all utterances and span workers. Never mix two speakers.
+                profile_key = hashlib.sha256(json.dumps([reference_hash, speaker_segments], sort_keys=True).encode()).hexdigest()
+                profile = cache / "speaker-profiles" / profile_key
+                profile.mkdir(parents=True, exist_ok=True)
+                profile_record = profile / "profile.json"
+                picked = None
+                try:
+                    record = json.loads(profile_record.read_text())
+                    profile_audio = profile / "reference.wav"
+                    if record["sha256"] == digest(profile_audio):
+                        picked = (profile_audio, record["text"])
+                except (OSError, ValueError, KeyError):
+                    pass
+                if picked is None:
+                    picked = _select_f5_reference(reference_audio, speaker_segments, speaker_work)
+                    if picked is not None:
+                        import shutil
+                        shutil.copyfile(picked[0], profile / "reference.wav")
+                        picked = (profile / "reference.wav", picked[1])
+                        profile_record.write_text(json.dumps({"sha256": digest(picked[0]), "text": picked[1],
+                            "source_sha256": reference_hash, "speaker": segment.get("speaker")}))
+                if picked is None:
+                    raise TTSError(f"{backend} needs at least 3 seconds of aligned clean speaker reference")
+                segment_ref, segment_ref_text = picked
+            speaker_embedding = None
+            if quality_profile and backend in {"xtts", "cosyvoice3", "moss"} and not voice and settings.resolved_device == "cuda":
+                if segment_ref not in speaker_embeddings:
+                    speaker_embeddings[segment_ref] = _speaker_embedding(segment_ref)
+                speaker_embedding = speaker_embeddings[segment_ref]
+
+            source_activity = None
+            source_quality = None
+            if activity_enabled or automatic_quality:
+                offset = float(options.get('source_offset_seconds', 0.))
+                source_activity = duration_gate.activity(cache/'speech-activity', reference_audio,
+                    offset+start, offset+start+source_seconds)
+                if not source_activity['intervals']:
+                    raise TTSError(f'segment {i + 1}: no source speech detected; review source timestamps')
+                if automatic_quality:
+                    source_quality = speech_quality.measure(cache/'speech-quality', reference_audio,
+                        offset+start, offset+start+source_seconds)
+
+            def measure_activity(path):
+                return duration_gate.activity(cache/'speech-activity', path)
+
+            def evaluate_quality(path):
+                target = speech_quality.measure(cache/'speech-quality', path)
+                activity = measure_activity(path)
+                return {'source':source_quality,'target':target,
+                    'assessment':speech_quality.assess(source_quality,target,source_activity,activity,target_language),
+                    'timing_passed':not activity_enabled or duration_gate.assess(source_activity,activity)['passed']}
+
+            def score_take(path, seconds, available, speed):
+                score = take_score(path, seconds, available, speed)
+                if segment_match_timing:
+                    ratio = seconds / max(source_seconds, .01)
+                    score += 3 * max(0, settings.tts_min_duration_ratio - ratio)
+                    score += 6 * max(0, ratio - 1.05)
+                if speaker_embedding is not None:
+                    score += 1.5 * (1.0 - _speaker_similarity(path, speaker_embedding))
+                if activity_enabled:
+                    score += 20 * duration_gate.assess(source_activity, measure_activity(path))['penalty']
+                return score
 
             # XTTS native speed for retries of an overrunning segment; "take"
             # and "best" are the speeds the current and the best take were made at.
             take_speed = {"value": None, "take": 1.0, "best": 1.0}
 
-            def generate_take(value):
+            def generate_take(value, destination=None, *, natural_duration=False):
+                destination = destination or path
+                spoken = speech_candidates.spoken_text(value, options.get("pronunciations", {}))
                 if backend == "xtts":
                     extra = {"voice": voice} if voice else {}
                     if take_speed["value"]:
                         extra["speed"] = take_speed["value"]
-                    _xtts_to_file(value, segment_ref, language, path, **extra)
+                    _xtts_to_file(spoken, segment_ref, language, destination, **extra)
                     take_speed["take"] = take_speed["value"] or 1.0
+                elif backend == "cosyvoice3":
+                    from .tts_cosyvoice import synthesize as generate_cosy
+                    generate_cosy(spoken, target_language, segment_ref, destination,
+                                  style=speech_style,
+                                  conditioning=options.get("voice_conditioning", "cross_lingual"), reference_text=segment_ref_text)
+                elif backend == "moss":
+                    from .tts_moss import synthesize as generate_moss
+                    if bank_enabled:
+                        target = None if natural_duration else _moss_duration_target(segment, spoken, match_timing)
+                        key = hashlib.sha256(json.dumps([cache_key, spoken, target, speech_candidates.ASR_REVISION,
+                            speech_candidates.ALIGN_REVISION], sort_keys=True).encode()).hexdigest()
+                        def candidate(value, out, seed, *, index, repair_delivery=False):
+                            retry = index >= (settings.tts_quality_candidates if quality_profile else 1)
+                            delivery = speech_candidates.articulated_text(value) if retry and not repair_delivery else value
+                            retry_target = target if repair_delivery else None if retry else target
+                            return generate_moss(delivery, target_language, segment_ref, out,
+                                style='conversational' if repair_delivery else speech_style, target_seconds=retry_target, seed=seed)
+                        try:
+                            report = speech_candidates.select(cache / "speech-candidates", key, destination, spoken, target_language,
+                                segment_ref, candidate, lambda p: score_take(p, _probe_duration(p), available, 1.), quality=quality_profile, review=review,
+                                evaluate=evaluate_quality if automatic_quality else None)
+                        except RuntimeError as exc:
+                            raise TTSError(str(exc)) from exc
+                        bank_reports[digest(destination)] = report
+                    else:
+                        generate_moss(spoken, target_language, segment_ref, destination,
+                                      style=speech_style,
+                                      target_seconds=_moss_duration_target(segment, spoken, match_timing))
                 else:
-                    generate(value, target_language, reference_audio, path, reference_segments)
+                    generate(spoken, target_language, reference_audio, destination, reference_segments)
 
             cached = cache / (cache_key + ".wav")
             checksum = cached.with_suffix(".sha256")
@@ -1269,11 +1395,12 @@ def _synthesize_per_segment(
                 cached.unlink()
                 checksum.unlink(missing_ok=True)
             path = work / f"segment-{i}.wav"
-            if cached.exists():
+            if cached.exists() and not bank_enabled:
                 import shutil
 
                 shutil.copyfile(cached, path)
-            for attempt in range(settings.tts_segment_retries + 1):
+            initial_attempts = 1 if bank_enabled else settings.tts_segment_retries + 1
+            for attempt in range(initial_attempts):
                 try:
                     if path.exists():
                         break
@@ -1283,11 +1410,11 @@ def _synthesize_per_segment(
                     break
                 except Exception as exc:
                     path.unlink(missing_ok=True)
-                    if attempt == settings.tts_segment_retries:
+                    if attempt == initial_attempts - 1:
                         raise TTSError(
                             f"segment {i + 1} failed after {attempt + 1} attempts: {exc}"
                         ) from exc
-            if not cached.exists():
+            if not cached.exists() and not bank_enabled:
                 import shutil
 
                 shutil.copyfile(path, cached)
@@ -1307,6 +1434,11 @@ def _synthesize_per_segment(
             available = end - start
             if available <= 0:
                 raise TTSError(f"segment {i + 1} has invalid or overlapping timestamps")
+            # Match the original utterance, not the following natural pause.
+            source_seconds = min(available, float(segment["end"]) - start)
+            segment_match_timing = match_timing and (
+                backend != "moss" or _moss_duration_target(segment, text, match_timing) is not None
+            )
             # Short slots get a higher ceiling: at a conversational turn there is
             # no pause to borrow, and Spanish runs longer than English.
             ceiling = (settings.tts_max_speed_short if available < settings.tts_short_slot_seconds
@@ -1320,27 +1452,34 @@ def _synthesize_per_segment(
 
             best_take = work / f"segment-{i}.take.wav"
             best_take_duration = None
-            attempts = settings.tts_segment_retries + 1
+            best_take_verification = None
+            best_score = float("inf")
+            attempts = max(2 if quality_profile else 1, settings.tts_segment_retries + 1)
             cleanup_attempt = 0
             while True:
                 verified = (
-                    _trim_tail_via_whisper(path, target_language, text)
-                    if backend == "xtts" or _probe_duration(path) > available
+                    True if bank_enabled else _trim_tail_via_whisper(path, target_language, speech_candidates.spoken_text(text, options.get("pronunciations", {})))
+                    if backend in {"xtts", "cosyvoice3", "moss"} or _probe_duration(path) > available
                     else None
                 )
-                if verified is not False:
+                if verified is not False and not bank_enabled:
                     # Also for whisper-verified takes: XTTS leaves up to a second
                     # of silence after the last word, and fitting the take to
                     # its slot would stretch that silence too, so the speech
                     # ended early and the source mouth showed through at the end.
                     _trim_to_speech(path)
-                    _compress_pauses(path)
+                    if backend != "moss" or not match_timing:
+                        _compress_pauses(path)
                 duration = _probe_duration(path)
-                if verified is not False and (best_take_duration is None or duration < best_take_duration):
+                candidate_score = score_take(path, duration, available, take_speed["take"]) if quality_profile and verified is not False else duration
+                if verified is not False and (best_take_duration is None or candidate_score < best_score):
                     shutil.copyfile(path, best_take)
                     best_take_duration = duration
+                    best_take_verification = verified
+                    best_score = candidate_score
                     take_speed["best"] = take_speed["take"]
-                if verified is not False and duration <= available * settings.tts_max_speed:
+                timing_matched = not segment_match_timing or duration >= source_seconds * settings.tts_min_duration_ratio
+                if bank_enabled or (verified is not False and duration <= available * settings.tts_max_speed and (not quality_profile or cleanup_attempt >= 1) and (timing_matched or cleanup_attempt >= attempts - 1)):
                     break
                 if verified is not False and duration > available * settings.tts_max_speed:
                     # Best of N: XTTS take lengths for one sentence ranged from
@@ -1348,9 +1487,9 @@ def _synthesize_per_segment(
                     # shortest of five always fitted. Extra attempts, granted
                     # once; the loop stops as soon as a take fits.
                     attempts = max(attempts, settings.tts_segment_retries + 1 + settings.tts_overrun_retries)
-                    # Retries speak faster inside the model (more natural than
-                    # stretching the waveform afterwards).
-                    if backend == "xtts" and settings.tts_retry_speed > 1.0:
+                    # XTTS speed interpolates its latent sequence. Quality mode
+                    # tries another normal-rate take before accepting that trade-off.
+                    if backend == "xtts" and settings.tts_retry_speed > 1.0 and not quality_profile:
                         take_speed["value"] = settings.tts_retry_speed
                 cleanup_attempt += 1
                 if cleanup_attempt >= attempts:
@@ -1361,17 +1500,75 @@ def _synthesize_per_segment(
                     break
                 # Retry the same words before asking an LLM to shorten them.
                 generate_take(text)
-            if best_take_duration is not None and best_take_duration < duration:
+            if best_take_duration is not None and (quality_profile or best_take_duration < duration):
                 shutil.copyfile(best_take, path)
                 duration = best_take_duration
+                verified = best_take_verification
                 take_speed["take"] = take_speed["best"]
             best_take.unlink(missing_ok=True)
+            adaptation = []
+            activity_fit = None
+            if activity_enabled:
+                def natural_take(value, out):
+                    generate_take(value, out, natural_duration=True)
+                    return _probe_duration(out)
+                text, activity_fit, activity_attempts = duration_gate.fit(path, text,
+                    segment.get('source_text', text), target_language, source_activity,
+                    measure_activity, natural_take, glossary=options.get('glossary'))
+                duration = _probe_duration(path)
+                adaptation.extend(activity_attempts)
+                if text != segment['text']:
+                    segment['original_text'] = segment.get('original_text', segment['text'])
+                    segment['text'] = text
+                if not activity_fit['passed']:
+                    # Preserve evidence even if final placement cannot satisfy
+                    # the gate. Temporal fitting may still fix a small overrun.
+                    (cache/f'segment-{i}.timing-review.json').write_text(json.dumps({
+                        'text':text,'source_text':segment.get('source_text'),
+                        'assessment':activity_fit,'attempts':activity_attempts},ensure_ascii=False,indent=2))
+            if not activity_enabled and match_timing and backend in {"xtts", "cosyvoice3", "moss"} and source_seconds >= 2 and len(text.split()) >= 5:
+                def duration_take(value, out, speed=1.0):
+                    if bank_enabled:
+                        generate_take(value, out)
+                        return _probe_duration(out)
+                    if backend == "cosyvoice3":
+                        from .tts_cosyvoice import synthesize as generate_cosy
+                        generate_cosy(value, target_language, segment_ref, out,
+                                      style=speech_style,
+                                      conditioning=options.get("voice_conditioning", "cross_lingual"), reference_text=segment_ref_text)
+                    elif backend == "moss":
+                        from .tts_moss import synthesize as generate_moss
+                        generate_moss(value, target_language, segment_ref, out,
+                                      style=speech_style, target_seconds=_moss_duration_target(segment, value, match_timing))
+                    else:
+                        _xtts_to_file(value, segment_ref, language, out, speed=speed,
+                                      **({"voice": voice} if voice else {}))
+                    # An ambiguous transcript is acceptable for retaining the
+                    # original take, but never for accepting new wording.
+                    if _verify_duration_take(out, target_language, value) is not True:
+                        return None
+                    _trim_to_speech(out)
+                    if backend != "moss":
+                        _compress_pauses(out)
+                    return _probe_duration(out)
+
+                text, duration, native, adaptation = _match_short_take(
+                    path, text, segment.get("source_text", text), target_language,
+                    source_seconds, duration, duration_take, options.get("glossary"),
+                    score_take, available, allow_native_pace=backend == "xtts")
+                if any(row.get("accepted") for row in adaptation):
+                    verified = True
+                if native is not None:
+                    take_speed["take"] = native
+                if text != segment["text"]:
+                    segment["original_text"] = segment.get("original_text", segment["text"])
+                    segment["text"] = text
             if duration > available:
                 speed = duration / available
                 if speed > settings.tts_max_speed and (
                     options.get("rewrite_overruns", settings.rewrite_overruns)
                 ):
-                    from .quality import rewrite
+                    from .quality import rewrite, rewrite_for_duration
 
                     # Rewrites are a gamble: the LLM may not shorten the text, and a
                     # shorter text can still come back as a slower take. Keep the
@@ -1379,19 +1576,21 @@ def _synthesize_per_segment(
                     # usable one with a worse one.
                     best = work / f"segment-{i}.best.wav"
                     best_duration, best_text = duration, text
+                    best_verification = verified
+                    best_score = score_take(path, duration, available, take_speed["take"]) if quality_profile else duration
                     take_speed["best"] = take_speed["take"]
                     import shutil
 
                     shutil.copyfile(path, best)
                     for fit_attempt in range(settings.tts_fit_retries):
                         try:
-                            text = rewrite(
-                                text,
-                                segment.get("source_text", text),
-                                target_language,
-                                available,
-                                options.get("glossary"),
-                            )
+                            if match_timing:
+                                text = rewrite_for_duration(text, segment.get("source_text", text),
+                                                            target_language, available, duration,
+                                                            options.get("glossary"))
+                            else:
+                                text = rewrite(text, segment.get("source_text", text),
+                                               target_language, available, options.get("glossary"))
                         except ValueError as exc:
                             log.warning(
                                 "segment %d: no faithful rewrite for its %.2fs slot (%s); "
@@ -1402,21 +1601,32 @@ def _synthesize_per_segment(
                                 best_duration,
                             )
                             break
-                        generate_take(text)
-                        verified = (
-                            _trim_tail_via_whisper(path, target_language, text)
-                            if backend == "xtts" or _probe_duration(path) > available
-                            else None
-                        )
-                        if verified is False:
+                        try:
+                            generate_take(text)
+                        except TTSError as exc:
+                            adaptation.append({"kind": "shorter_wording", "text": text,
+                                               "accepted": False, "reason": str(exc)})
                             continue
-                        _trim_to_speech(path)
-                        _compress_pauses(path)
+                        # Changed wording always needs content verification, for every engine.
+                        verified = True if bank_enabled else _trim_tail_via_whisper(path, target_language, speech_candidates.spoken_text(text, options.get("pronunciations", {})))
+                        if verified is not True:
+                            adaptation.append({"kind": "shorter_wording", "text": text,
+                                               "accepted": False, "reason": "content_unverified"})
+                            continue
+                        if not bank_enabled:
+                            _trim_to_speech(path)
+                        if backend != "moss" or not match_timing:
+                            _compress_pauses(path)
                         duration = _probe_duration(path)
                         speed = duration / available
-                        if duration < best_duration:
+                        candidate_score = score_take(path, duration, available, take_speed["take"]) if quality_profile else duration
+                        adaptation.append({"kind": "shorter_wording", "text": text,
+                                           "seconds": duration, "accepted": candidate_score < best_score})
+                        if candidate_score < best_score:
                             shutil.copyfile(path, best)
                             best_duration, best_text = duration, text
+                            best_verification = verified
+                            best_score = candidate_score
                             take_speed["best"] = take_speed["take"]
                         if speed <= settings.tts_max_speed:
                             break
@@ -1425,6 +1635,7 @@ def _synthesize_per_segment(
                     shutil.copyfile(best, path)
                     best.unlink()
                     duration, text = best_duration, best_text
+                    verified = best_verification
                     take_speed["take"] = take_speed["best"]
                     speed = duration / available
                     if text != segment["text"]:
@@ -1451,34 +1662,62 @@ def _synthesize_per_segment(
             timings.append(
                 {
                     "segment": i,
+                    "tts_backend": backend,
+                    "tts_model_revision": settings.tts_moss_revision if backend == "moss" else settings.tts_cosyvoice_revision if backend == "cosyvoice3" else settings.model_revision,
+                    "speech_style": speech_style,
+                    "voice_conditioning": options.get("voice_conditioning", "cross_lingual"),
+                    "content_verification": "verified" if verified is True else "ambiguous",
                     "start": start,
+                    # Use only the existing leading span padding, bounded by
+                    # timing tolerance, before compressing a complete take.
+                    # No timestamp-guided word trimming or internal edits.
+                    "fit_start": max(0., start-min(start, settings.tts_timing_tolerance))
+                        if bank_enabled and quality_profile and i == 0 and duration > available else start,
                     "slot_end": end,
                     "speech_seconds": duration,
                     "natural_seconds": duration,
+                    "native_speed": take_speed["take"],
+                    "speaker_similarity": _speaker_similarity(path, speaker_embedding) if speaker_embedding is not None else None,
                     "ceiling": ceiling,
                     "text": text,
+                    "spoken_text": speech_candidates.spoken_text(text, options.get("pronunciations", {})),
+                    "speech_bank": bank_reports.get(digest(path)) if bank_enabled else None,
+                    "source_seconds": source_seconds,
+                    "native_duration_target_seconds": _moss_duration_target(segment, text, match_timing) if backend == "moss" else None,
+                    "duration_adaptation": adaptation,
+                    **({'source_activity':source_activity,'timing_gate':activity_fit} if activity_enabled else {}),
+                    **({'source_quality':source_quality,'source_activity':source_activity} if automatic_quality else {}),
                 }
             )
+        # A take can pass in isolation and still finish late after an earlier
+        # line borrows its slot. Give the planner the same measured deadline;
+        # following silence is no longer an unlimited timing allowance.
+        # Reserve two 32 ms VAD frames for resampling/codec boundary variation.
+        timing_margin = min(.064, settings.tts_spoken_finish_tolerance_seconds/4)
+        plan_ends = [min(t['slot_end'], t['start'] + duration_gate.metrics(t['source_activity'])['last']
+                        + settings.tts_spoken_finish_tolerance_seconds - timing_margin)
+                     if activity_enabled else t['slot_end'] for t in timings]
+        max_drift = min(settings.tts_max_drift_seconds, settings.tts_spoken_finish_tolerance_seconds) if activity_enabled else settings.tts_max_drift_seconds
         plan_args = (
-            [t["start"] for t in timings],
+            [t.get("fit_start", t["start"]) for t in timings],
             [t["natural_seconds"] for t in timings],
-            [t["slot_end"] for t in timings],
+            plan_ends,
         )
         plan = _plan_timeline(*plan_args, [t["ceiling"] for t in timings], timings[-1]["slot_end"],
-                              max_drift=settings.tts_max_drift_seconds)
+                              max_drift=max_drift, hard_deadlines=activity_enabled)
         tail = float(options.get("tail_overlap_seconds") or 0.0)
         if plan is None and tail > 0:
             # At a turn the next speaker starts at once. Let this one finish
             # over the next span's first moments, as people do in conversation.
             plan = _plan_timeline(*plan_args, [t["ceiling"] for t in timings], timings[-1]["slot_end"] + tail,
-                                  max_drift=settings.tts_max_drift_seconds)
+                                  max_drift=max_drift, hard_deadlines=activity_enabled)
             if plan is not None:
                 timings[-1]["tail_overlap"] = True
         if plan is None and settings.tts_max_speed_last_resort > max(t["ceiling"] for t in timings):
             # Faster than we like, but one line must not fail an hour-long job.
             # Every line above its ceiling is marked in the timing file.
             plan = _plan_timeline(*plan_args, [settings.tts_max_speed_last_resort] * len(timings),
-                                  timings[-1]["slot_end"] + tail, max_drift=settings.tts_max_drift_seconds)
+                                  timings[-1]["slot_end"] + tail, max_drift=max_drift, hard_deadlines=activity_enabled)
             if plan is not None:
                 for t in timings:
                     t["normal_ceiling"], t["ceiling"] = t["ceiling"], settings.tts_max_speed_last_resort
@@ -1505,11 +1744,45 @@ def _synthesize_per_segment(
                 _maybe_time_stretch(path, target_duration=target, max_speed=t["ceiling"])
                 t["speech_seconds"] = _probe_duration(path)
             t["placed_start"] = round(placed, 3)
+            if activity_enabled:
+                t['speech_activity'] = measure_activity(path)
+                t['timing_gate'] = duration_gate.assess(t['source_activity'], t['speech_activity'],
+                    onset_shift=placed-t['start'])
+                if not t['timing_gate']['passed']:
+                    (cache/f"segment-{t['segment']}.timing-review.json").write_text(json.dumps(t,ensure_ascii=False,indent=2))
+                    raise TTSError(f"segment {t['segment'] + 1}: spoken timing failed after bounded retries "
+                        f"(ending error {t['timing_gate']['finish_error_seconds']:+.2f}s, added pauses "
+                        f"{t['timing_gate']['added_pause_seconds']:.2f}s); review timing evidence or revise translation")
+            if bank_enabled:
+                # Fit can change articulation. Check the complete fitted waveform
+                # again, without changing any word or trusting aligner boundaries.
+                final_verification = speech_candidates.verify(path, target_language, t["spoken_text"])
+                if final_verification["passed"] is not True:
+                    raise TTSError(f"segment {t['segment'] + 1}: final fitted speech failed content verification")
+                t["final_verification"] = final_verification
+                t["final_audio_sha256"] = digest(path)
+            if automatic_quality:
+                if not activity_enabled:
+                    t['speech_activity'] = measure_activity(path)
+                measured_quality = speech_quality.measure(cache/'speech-quality',path)
+                t['automatic_quality'] = {'source':t['source_quality'],'target':measured_quality,
+                    'assessment':speech_quality.assess(t['source_quality'],measured_quality,
+                        t['source_activity'],t['speech_activity'],target_language)}
+                if not t['automatic_quality']['assessment']['passed']:
+                    (cache/f"segment-{t['segment']}.quality-review.json").write_text(json.dumps(t,ensure_ascii=False,indent=2))
+                    raise TTSError(f"segment {t['segment'] + 1}: fitted speech fails automatic screening; see quality-review.json")
             t["speed"] = round(factor, 3)
             if factor > t.get("normal_ceiling", t["ceiling"]) + 1e-6:
                 t["last_resort"] = True
                 log.warning("segment %d spoken at %.2fx (last resort): %s", t["segment"] + 1, factor, t["text"][:80])
             t["drift_seconds"] = round(placed - t["start"], 3)
+            t["onset_advance_seconds"] = round(max(0., t["start"]-placed),3)
+            t["duration_ratio"] = round(t["speech_seconds"] / max(t["source_seconds"], .01), 3)
+            t["early_finish_seconds"] = round(max(0, t["start"] + t["source_seconds"] - placed - t["speech_seconds"]), 3)
+            if activity_enabled:
+                t['early_finish_seconds'] = round(max(0., -t['timing_gate']['finish_error_seconds']),3)
+            segment["spoken_start"] = round(placed, 3)
+            segment["spoken_end"] = round(placed + t["speech_seconds"], 3)
             placed_segments.append({**segment, "start": placed})
         drifted = [t for t in timings if t["drift_seconds"] > 0.05]
         if drifted:
@@ -1522,6 +1795,132 @@ def _synthesize_per_segment(
     return len(paths)
 
 
+def _verify_duration_take(path, language, text):
+    decision = _trim_tail_via_whisper(path, language, text)
+    if decision is None:
+        # Quality adaptations get a wider ASR search when the first pass is
+        # uncertain. Keep the same exact-word and confidence requirements.
+        decision = _trim_tail_via_whisper(path, language, text, beam_size=5)
+    return decision
+
+
+def _match_short_take(path, text, source, language, target, seconds, generate, glossary, score, available, *, allow_native_pace=True):
+    """Bounded duration adaptation; keep a verified take unless timing improves.
+
+    Never fill source pauses or elongate audio indefinitely. Full wording gets
+    a meaning review and complete ASR verification before it can replace audio.
+    """
+    import shutil
+    from .quality import rewrite_for_duration
+
+    audit = []
+    native = None
+    if target - seconds < .5 or seconds >= target * settings.tts_min_duration_ratio:
+        return text, seconds, native, audit
+    original_score = score(path, seconds, available, 1.0)
+    feedback_text, feedback_seconds = text, seconds
+    for attempt in range(settings.tts_duration_retries):
+        candidate = path.with_name(f"{path.stem}.duration-{attempt}.wav")
+        try:
+            value = rewrite_for_duration(feedback_text, source, language, target, feedback_seconds, glossary)
+            measured = generate(value, candidate)
+            observed = measured
+            if observed is None and candidate.is_file():
+                observed = _probe_duration(candidate)
+            if observed is not None and observed > 0:
+                # Even a rejected overlong take provides useful timing feedback.
+                # The next pass revises that measured draft; the best audio is
+                # retained separately until a verified improvement is accepted.
+                feedback_text, feedback_seconds = value, observed
+            accepted = (measured is not None and seconds < measured <= target * 1.05
+                        and abs(target - measured) < abs(target - seconds)
+                        and score(candidate, measured, available, 1.0) <= original_score + .15)
+            audit.append({"text": value, "seconds": measured, "observed_seconds": observed, "accepted": bool(accepted), "kind": "wording"})
+            if accepted:
+                shutil.copyfile(candidate, path)
+                text, seconds, native = value, measured, 1.0
+                original_score = score(path, seconds, available, 1.0)
+        except (ValueError, TTSError) as exc:
+            audit.append({"accepted": False, "reason": str(exc), "kind": "wording"})
+            break
+        finally:
+            candidate.unlink(missing_ok=True)
+            candidate.with_suffix(".speech.json").unlink(missing_ok=True)
+        if seconds >= target * settings.tts_min_duration_ratio:
+            break
+    # A small native pace change can cover the residual mismatch without
+    # adding content. Do not turn a very short translation into a slow drawl.
+    if allow_native_pace and .81 <= seconds / target < settings.tts_min_duration_ratio:
+        candidate = path.with_name(f"{path.stem}.slower.wav")
+        speed = max(.9, seconds / (target * .95))
+        try:
+            measured = generate(text, candidate, speed)
+            accepted = (measured is not None and seconds < measured <= target * 1.05
+                        and abs(target - measured) < abs(target - seconds)
+                        and score(candidate, measured, available, speed) <= original_score + .15)
+            audit.append({"text": text, "seconds": measured, "accepted": bool(accepted), "kind": "native_pace", "speed": speed})
+            if accepted:
+                shutil.copyfile(candidate, path)
+                seconds, native = measured, speed
+        except (ValueError, TTSError) as exc:
+            audit.append({"accepted": False, "reason": str(exc), "kind": "native_pace"})
+        finally:
+            candidate.unlink(missing_ok=True)
+            candidate.with_suffix(".speech.json").unlink(missing_ok=True)
+    return text, seconds, native, audit
+
+
+def _speaker_embedding(path: Path):
+    """Reuse XTTS's resident CUDA speaker encoder; never load a CPU model."""
+    import torch
+    import soundfile as sf
+
+    model = _get_xtts().synthesizer.tts_model
+    if model.device.type != "cuda":
+        raise TTSError("Quality voice ranking requires the resident CUDA speaker encoder")
+    data, rate = sf.read(path, dtype="float32", always_2d=True)
+    audio = torch.from_numpy(data.mean(1)).to(model.device).unsqueeze(0)
+    with torch.inference_mode():
+        return model.get_speaker_embedding(audio, rate).flatten()
+
+
+def _speaker_similarity(path: Path, reference) -> float:
+    import torch
+
+    return float(torch.nn.functional.cosine_similarity(_speaker_embedding(path), reference, dim=0).item())
+
+
+def take_score(path: Path, seconds: float, available: float, native_speed: float = 1.0) -> float:
+    """Lower is better. Diagnostic artifacts and rate pressure, not a MOS score.
+
+    Content verification is a separate mandatory check. Once a take fits,
+    shorter speech gets no reward. Prefer undistorted takes at normal speed.
+    """
+    import numpy as np
+    import soundfile as sf
+
+    data, rate = sf.read(path, dtype="float32", always_2d=True)
+    if settings.resolved_device == "cuda":
+        import torch
+        wave = torch.as_tensor(data, device="cuda")
+        if not len(wave) or not torch.isfinite(wave).all():
+            return float("inf")
+        mono = wave.mean(1)
+        clipping = float((wave.abs() >= .999).float().mean())
+        clicks = float((mono.diff().abs() > .5).float().mean()) if len(mono)>1 else 0.
+        pressure = max(0., seconds / max(available, .01)-1.15)
+        return 20*pressure + 50*clipping + 20*clicks + abs(native_speed-1.)
+    if not len(data) or not np.isfinite(data).all():
+        return float("inf")
+    mono = data.mean(1)
+    clipping = float((np.abs(data) >= 0.999).mean())
+    # Isolated discontinuities are clicks; high-frequency speech alone is not.
+    delta = np.abs(np.diff(mono))
+    clicks = float((delta > 0.5).mean()) if len(delta) else 0.0
+    pressure = max(0.0, seconds / max(available, 0.01) - 1.15)
+    return 20 * pressure + 50 * clipping + 20 * clicks + abs(native_speed - 1.0)
+
+
 def _respeak_faster(path: Path, target: float, factor: float, retake, base_speed: float) -> float | None:
     """Re-speak a line at XTTS's own speed instead of stretching the waveform.
 
@@ -1531,7 +1930,7 @@ def _respeak_faster(path: Path, target: float, factor: float, retake, base_speed
     takes; the shortest one that beats the current take replaces it, and the
     caller's stretch covers whatever is still over `target`. Returns the
     XTTS speed of the take kept, or None when the original take stays."""
-    speed = min(2.0, round(base_speed * factor, 3))
+    speed = min(1.5, round(base_speed * factor, 3))
     current = _probe_duration(path)
     kept = None
     for n in range(settings.tts_native_speed_takes):
@@ -1552,7 +1951,7 @@ def _respeak_faster(path: Path, target: float, factor: float, retake, base_speed
 
 
 def _plan_timeline(starts, durations, slot_ends, ceilings, end_limit, *, max_drift=1.5,
-                   preferred=None, tolerance=1e-6):
+                   preferred=None, tolerance=1e-6, hard_deadlines=False):
     """Where each utterance starts and how much it is sped up, decided for the
     whole run of segments instead of one slot at a time.
 
@@ -1574,14 +1973,16 @@ def _plan_timeline(starts, durations, slot_ends, ceilings, end_limit, *, max_dri
     def layout(g):
         placements, factors, cursor = [], [], None
         for s, d, e, cap in zip(starts, durations, slot_ends, ceilings):
-            own = d / max(e - s, 1e-3)
-            f = min(cap, max(1.0, min(own, g)))
             p = s if cursor is None else max(s, cursor)
+            own = d / max(e - (p if hard_deadlines else s), 1e-3)
+            f = min(cap, max(1.0, min(own, g)))
             if p - s > max_drift + 1e-9:
                 return None
             placements.append(p)
             factors.append(f)
             cursor = p + d / f
+            if hard_deadlines and cursor > e + tolerance:
+                return None
         if cursor > end_limit + tolerance:
             return None
         return placements, factors
@@ -1624,7 +2025,7 @@ def _assemble_timeline(seg_paths, transcript_segments, output_path):
             raise TTSError("segments must be in chronological order")
         cmd.extend(["-i", str(path)])
         filters.append(
-            f"[{i}:a]aresample=24000,aformat=channel_layouts=mono,adelay={delay}:all=1[a{i}]"
+            f"[{i}:a]aresample=24000,aformat=sample_fmts=fltp:channel_layouts=mono,afade=t=in:d=0.004,areverse,afade=t=in:d=0.004,areverse,adelay={delay}:all=1[a{i}]"
         )
     labels = "".join(f"[a{i}]" for i in range(len(seg_paths)))
     duration = float(transcript_segments[-1]["end"]) - origin
@@ -1632,7 +2033,7 @@ def _assemble_timeline(seg_paths, transcript_segments, output_path):
         f"{labels}amix=inputs={len(seg_paths)}:normalize=0:duration=longest,"
         f"apad=whole_dur={duration:.6f}[out]"
     )
-    cmd.extend(["-filter_complex", ";".join(filters), "-map", "[out]", str(output_path)])
+    cmd.extend(["-filter_complex", ";".join(filters), "-map", "[out]", "-c:a", "pcm_f32le", str(output_path)])
     proc = subprocess.run(cmd, capture_output=True, timeout=300)
     if proc.returncode:
         raise TTSError(f"timeline assembly failed: {proc.stderr.decode(errors='replace')[-1000:]}")
@@ -1684,6 +2085,37 @@ _HEADROOM_SECONDS = 0.10  # pad on either side of the kept span
 _MIN_SPEECH_SECONDS = 0.30  # below this, assume detection failed and skip
 
 
+def _protected_speech(audio_path: Path) -> list[tuple[float, float]]:
+    """Recognized word intervals, valid only for these exact audio bytes."""
+    import hashlib
+    marker = audio_path.with_suffix(".speech.json")
+    try:
+        document = json.loads(marker.read_text())
+        if document["sha256"] != hashlib.sha256(audio_path.read_bytes()).hexdigest():
+            return []
+        return [(float(a), float(b)) for a, b in document["spans"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def _protect_speech(audio_path: Path, spans) -> None:
+    import hashlib
+    audio_path.with_suffix(".speech.json").write_text(json.dumps({
+        "sha256": hashlib.sha256(audio_path.read_bytes()).hexdigest(), "spans": spans}))
+
+
+def _merge_speech_spans(spans):
+    merged = []
+    for start, end in sorted(spans):
+        if end <= start:
+            continue
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(end, merged[-1][1]))
+        else:
+            merged.append((start, end))
+    return merged
+
+
 def _trim_to_speech(audio_path: Path) -> None:
     """Trim `audio_path` in place to [first speech span, last speech span].
 
@@ -1700,7 +2132,8 @@ def _trim_to_speech(audio_path: Path) -> None:
     longer than the silence threshold — F5-TTS produced 4.5 s of audio for
     nine sentences on the XE7740 before this was caught.
     """
-    spans = _non_silent_spans(audio_path)
+    protected = _protected_speech(audio_path)
+    spans = _merge_speech_spans(_non_silent_spans(audio_path) + protected)
     speech = [(s, e) for s, e in spans if e > s]  # Preserve short edge words too.
     if not speech:
         log.info("no speech span detected; leaving %s untouched", audio_path.name)
@@ -1713,6 +2146,8 @@ def _trim_to_speech(audio_path: Path) -> None:
     end = min(total, end + _HEADROOM_SECONDS)
 
     _ffmpeg_atrim(audio_path, audio_path, start, end)
+    if protected:
+        _protect_speech(audio_path, [(max(0, a-start), min(end-start, b-start)) for a, b in protected])
     log.info(
         "trimmed %s: %.2fs -> %.2fs (kept %.2f-%.2f)",
         audio_path.name,
@@ -1737,7 +2172,7 @@ def _compress_pauses(audio_path: Path, max_gap: float | None = None) -> float:
     max_gap = settings.tts_max_pause_seconds if max_gap is None else max_gap
     if max_gap <= 0:
         return 0.0
-    spans = _non_silent_spans(audio_path)
+    spans = _merge_speech_spans(_non_silent_spans(audio_path) + _protected_speech(audio_path))
     if len(spans) < 2:
         return 0.0
     data, rate = sf.read(str(audio_path), dtype="float32", always_2d=False)
@@ -1756,7 +2191,16 @@ def _compress_pauses(audio_path: Path, max_gap: float | None = None) -> float:
             removed += (cut1 - cut0) / rate
     if removed <= 0.0:
         return 0.0
-    sf.write(str(audio_path), data[keep], rate)
+    boundaries = np.flatnonzero(np.diff(keep.astype(np.int8)))
+    fade = max(1, round(rate * 0.004))
+    for boundary in boundaries:
+        if keep[boundary]:
+            start = max(0, boundary + 1 - fade)
+            data[start:boundary + 1] *= np.linspace(1, 0, boundary + 1 - start)
+        else:
+            end = min(len(data), boundary + 1 + fade)
+            data[boundary + 1:end] *= np.linspace(0, 1, end - boundary - 1)
+    sf.write(str(audio_path), data[keep], rate, subtype="FLOAT")
     log.info("compressed pauses in %s: removed %.2fs (gaps capped at %.2fs)", audio_path.name, removed, max_gap)
     return removed
 
@@ -1962,6 +2406,7 @@ def _trim_tail_via_whisper(
     target_language: str,
     expected_text: str,
     source_duration_seconds: float | None = None,
+    *, beam_size: int = 1,
 ) -> bool | None:
     """Trim only after complete, confident text alignment.
 
@@ -1971,6 +2416,8 @@ def _trim_tail_via_whisper(
     must match exactly. This intentionally declines fuzzy ASR matches.
     """
     import unicodedata
+
+    audio_path.with_suffix(".speech.json").unlink(missing_ok=True)
 
     def normalize(text):
         text = _spell_numbers(unicodedata.normalize("NFKC", text), target_language)
@@ -1985,7 +2432,7 @@ def _trim_tail_via_whisper(
         segments, _ = _get_model().transcribe(
             str(audio_path),
             language=target_language or None,
-            beam_size=1,
+            beam_size=beam_size,
             word_timestamps=True,
             vad_filter=False,
             condition_on_previous_text=False,
@@ -2032,6 +2479,7 @@ def _trim_tail_via_whisper(
             return False  # resynthesize rather than cutting overlapping words
     if start > 0 or total - end >= 0.1:
         _ffmpeg_atrim(audio_path, audio_path, start, end)
+    _protect_speech(audio_path, [(max(0.0, float(w.start)-start-.02), min(end-start, float(w.end)-start+.02)) for w in words[:last+1]])
     return True
 
 
@@ -2089,7 +2537,7 @@ def _maybe_time_stretch(
 def _prepend_silence(audio_path: Path, seconds: float) -> None:
     """Prepend `seconds` of silence to `audio_path` (in place) via ffmpeg.
 
-    Keeps the input's sample rate, channels and 16-bit depth. The result is an
+    Keeps the input sample rate, channels and supported PCM sample format. The result is an
     audio file whose first spoken frame sits at `seconds` — aligning the
     TTS with the source clip's pre-speech silence.
     """
@@ -2104,7 +2552,7 @@ def _prepend_silence(audio_path: Path, seconds: float) -> None:
             "-select_streams",
             "a:0",
             "-show_entries",
-            "stream=sample_rate",
+            "stream=sample_rate,codec_name",
             "-of",
             "default=nw=1",
             str(audio_path),
@@ -2113,15 +2561,20 @@ def _prepend_silence(audio_path: Path, seconds: float) -> None:
         timeout=30,
     )
     sr = 24000
+    codec = "pcm_f32le"
     for line in probe.stdout.decode(errors="replace").splitlines():
         if line.startswith("sample_rate="):
             sr = int(line.split("=", 1)[1])
+        if line.startswith("codec_name="):
+            candidate = line.split("=", 1)[1]
+            if candidate in {"pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le", "pcm_f64le"}:
+                codec = candidate
 
     tmp = audio_path.parent / f"{audio_path.stem}.pad{audio_path.suffix}"
     # adelay on the speech itself. This used to concat an anullsrc lead in
     # front of it, and ffmpeg negotiated that graph to unsigned 8-bit: every
     # span with a pause before its first word was quantized to 256 levels,
-    # heard as static (PESQ 3.86 -> 3.26, found 8 Oct 2026).
+    # heard as static (SQUIM predicted PESQ 3.86 -> 3.26, 8 Oct 2026).
     cmd = [
         "ffmpeg",
         "-v",
@@ -2132,7 +2585,7 @@ def _prepend_silence(audio_path: Path, seconds: float) -> None:
         "-af",
         f"adelay=delays={round(seconds * sr)}S:all=1",
         "-c:a",
-        "pcm_s16le",
+        codec,
         str(tmp),
     ]
     proc = subprocess.run(cmd, capture_output=True, timeout=120)
@@ -2170,7 +2623,7 @@ def _loudnorm(audio_path: Path) -> None:
         str(audio_path),
         "-af",
         f"loudnorm=I={_LOUDNORM_TARGET_I}:TP={_LOUDNORM_TARGET_TP}:LRA={_LOUDNORM_TARGET_LRA}",
-        str(tmp),
+        "-ar", "24000", "-c:a", "pcm_s24le", str(tmp),
     ]
     proc = subprocess.run(cmd, capture_output=True, timeout=120)
     if proc.returncode != 0:

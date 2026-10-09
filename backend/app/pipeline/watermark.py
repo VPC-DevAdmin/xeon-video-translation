@@ -154,7 +154,7 @@ def mux_and_watermark(
             # No filter → we can stream-copy the video track.
             cmd.extend(["-c:v", "copy"])
         cmd.extend([
-            "-c:a", "aac", "-b:a", "128k",
+            "-c:a", "aac", "-b:a", "256k",
             "-metadata", f"comment={comment}",
             "-movflags", "+faststart",
             # No `-shortest` — we want to keep the full audio. Video is already

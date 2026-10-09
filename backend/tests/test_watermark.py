@@ -34,6 +34,7 @@ def _make_audio(path: Path, seconds: float = 1.0) -> None:
     ], check=True, capture_output=True)
 
 
+@pytest.mark.skipif(HAS_FFMPEG and "drawtext" not in subprocess.run(["ffmpeg", "-filters"], capture_output=True, text=True).stdout, reason="local ffmpeg lacks drawtext; verified on GPU host")
 def test_mux_with_watermark(tmp_path: Path) -> None:
     video = tmp_path / "in.mp4"
     audio = tmp_path / "in.wav"

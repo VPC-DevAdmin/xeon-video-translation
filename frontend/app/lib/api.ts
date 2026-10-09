@@ -18,7 +18,9 @@ export type StageStatus =
   | "failed"
   | "skipped";
 
-export type LipsyncBackend = "none" | "wav2lip" | "musetalk" | "latentsync";
+export type TtsBackend = "auto" | "xtts" | "cosyvoice3" | "moss";
+
+export type LipsyncBackend = "none" | "wav2lip" | "musetalk" | "latentsync" | "tbdub";
 
 export interface StageRecord {
   name: StageName;
@@ -37,7 +39,9 @@ export interface JobRecord {
   current_stage: StageName | null;
   target_language: string;
   source_language: string | null;
+  tts_backend?: string | null;
   lipsync_backend: LipsyncBackend | null;
+  lipsync_quality?: Record<string, unknown> | null;
   source_duration_seconds: number | null;
   input_filename: string;
   created_at: string;
@@ -50,11 +54,24 @@ export interface JobRecord {
 export async function createJob(
   video: File,
   target_language: string,
-  opts: { source_language?: string; lipsync_backend?: LipsyncBackend; mode?: "stream" | "fast" | "quality" | "dub" } = {}
+  opts: { pronunciations?: Record<string,string>; tts_backend?: TtsBackend; speech_style?: "neutral" | "conversational"; voice_conditioning?: "cross_lingual" | "in_context"; source_language?: string; lipsync_backend?: LipsyncBackend; mode?: "stream" | "fast" | "quality" | "dub" } = {}
 ): Promise<{ job_id: string; status: string; created_at: string }> {
   const fd = new FormData();
   fd.append("video", video);
   fd.append("target_language", target_language);
+  if (opts.tts_backend) fd.append("tts_backend", opts.tts_backend);
+  let pronunciations = opts.pronunciations;
+  if (pronunciations === undefined && typeof window !== "undefined") {
+    const saved = localStorage.getItem("translation-pronunciations-v1");
+    if (saved) {
+      try {
+        const value = JSON.parse(saved);
+        if (!value || Array.isArray(value) || typeof value !== "object" || Object.entries(value).some(([k,v])=>!k.trim()||typeof v!=="string"||!v.trim())) throw new Error("invalid");
+        pronunciations = value;
+      } catch { throw new Error("The saved pronunciation profile is invalid. Update it in Translation studio."); }
+    }
+  }
+  fd.append("options_json", JSON.stringify({ pronunciations: pronunciations || {}, speech_style: opts.speech_style || "neutral", voice_conditioning: opts.voice_conditioning || "cross_lingual", translation_profile: opts.mode === "quality" ? "quality" : "fast" }));
   if (opts.mode) fd.append("mode", opts.mode);
   if (opts.source_language) fd.append("source_language", opts.source_language);
   if (opts.lipsync_backend) fd.append("lipsync_backend", opts.lipsync_backend);

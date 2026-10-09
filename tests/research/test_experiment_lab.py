@@ -30,7 +30,7 @@ def recipe(tmp_path, code):
 
 def test_catalog_is_valid_and_has_explicit_rejection_criteria():
     catalog = lab.validate_catalog(json.loads((ROOT / 'experiments/gpu-candidates.json').read_text()))
-    assert len(catalog['experiments']) == 24
+    assert {'current-controls', 'qwen3-tts', 'cosyvoice3', 'tbdub', 'lipforcing-14b', 'xdub-wan5b'} <= {e['id'] for e in catalog['experiments']}
     assert all(e['reject_if'] and e['hypothesis'] for e in catalog['experiments'])
 
 

@@ -67,6 +67,7 @@ class JobState:
     # Per-job TTS backend override ("xtts" | "f5tts"). None means "use
     # settings.tts_backend" (env default, currently xtts).
     tts_backend: str | None = None
+    reuse_reviewed_speech: bool = False
     # Per-job pre-stabilization toggle. True runs vidstab (or deshake
     # fallback) before transcribe/lipsync see the video. None means
     # "use settings.enable_video_stabilization" (env default, False).
@@ -101,6 +102,7 @@ class JobState:
             "lipsync_backend": self.lipsync_backend,
             "lipsync_quality": self.lipsync_quality,
             "tts_backend": self.tts_backend,
+            "reuse_reviewed_speech": self.reuse_reviewed_speech,
             "enable_stabilization": self.enable_stabilization,
             "enable_output_stabilization": self.enable_output_stabilization,
             "source_duration_seconds": self.source_duration_seconds,
@@ -174,6 +176,7 @@ def get_job(job_id: str) -> JobState | None:
         lipsync_backend=meta.get("lipsync_backend"),
         lipsync_quality=meta.get("lipsync_quality"),
         tts_backend=meta.get("tts_backend"),
+        reuse_reviewed_speech=meta.get("reuse_reviewed_speech", False),
         source_duration_seconds=meta.get("source_duration_seconds"),
         input_filename=meta.get("input_filename", ""),
         created_at=meta.get("created_at", storage.now_iso()),
@@ -338,7 +341,7 @@ async def run_pipeline(state: JobState, input_path: Path) -> None:
         and (state.lipsync_quality or {}).get("service_tier") == "fast"
         and bool(settings.latentsync_fast_service_url)
     )
-    lane = "batch" if backend == "latentsync" and not dedicated_fast else "fast"
+    lane = "batch" if (backend == "latentsync" and not dedicated_fast) or (backend == "tbdub" and state.mode == "quality") else "fast"
     sem = _lanes.setdefault(lane, asyncio.Semaphore(1))
     _tasks[state.job_id] = asyncio.current_task()
     _cancel_signals[state.job_id] = threading.Event()
@@ -404,7 +407,7 @@ async def run_pipeline(state: JobState, input_path: Path) -> None:
                 input_path = stabilized
             async with speech_lock(20 if lane == "batch" else 10):
                 await execute("transcribe", _run_stage_transcribe, input_path)
-            if state.mode == "stream" or _needs_span_render(state):
+            if state.mode == "stream" or lipsync.backend_in_use(state.lipsync_backend) == "tbdub" or _needs_span_render(state):
                 # Streaming translation: translate once, then per speech span synthesize,
                 # render only its frames and publish each piece as it lands.
                 async with speech_lock(10):
@@ -551,10 +554,12 @@ def _progress_emitter(
         if p - last_emit[0] < 0.02 and p < 1.0:
             return
         last_emit[0] = p
-        loop.call_soon_threadsafe(
-            queue.put_nowait,
-            {"event": "stage_progress", "data": {"stage": stage_name, "percent": p}},
-        )
+        def publish_progress():
+            # Polling Studio clients and reconnecting SSE clients see the same
+            # progress as the active stream, even during long render stages.
+            _persist(state)
+            queue.put_nowait({"event": "stage_progress", "data": {"stage": stage_name, "percent": p}})
+        loop.call_soon_threadsafe(publish_progress)
 
     return cb
 
@@ -774,7 +779,7 @@ def _analyze_speakers(state: JobState, result: dict, audio_path: Path, input_pat
         return result
     if state.options.get("speakers", "auto") == "one":
         return result
-    if lipsync.backend_in_use(state.lipsync_backend) != "latentsync":
+    if lipsync.backend_in_use(state.lipsync_backend) not in ("latentsync", "tbdub"):
         return result
     from . import speakers
     from ._lipsync import latentsync_client
@@ -783,6 +788,8 @@ def _analyze_speakers(state: JobState, result: dict, audio_path: Path, input_pat
     try:
         people = latentsync_client.identities(input_path)
     except Exception as exc:  # voices still separate; renders use the largest face
+        if lipsync.backend_in_use(state.lipsync_backend) == "tbdub":
+            raise RuntimeError("GPU speaker tracking is unavailable; cannot safely choose a presenter") from exc
         log.warning("face identities unavailable for %s: %s", state.job_id, str(exc)[-300:])
     return speakers.analyze(audio_path, result, input_path, people)
 
@@ -885,7 +892,7 @@ async def _run_stage_tts(state: JobState, queue: EventLog) -> None:
             source_duration_seconds=state.source_duration_seconds,
             transcript_segments=transcript_segments,
             backend=state.tts_backend,
-            options=state.options,
+            options={"translation_profile": "quality" if state.mode == "quality" else "fast", **state.options},
         ).to_dict()
 
     try:
@@ -1151,8 +1158,9 @@ async def _run_stage_stream(state: JobState, queue: EventLog, input_path: Path) 
         job = streaming.StreamJob(
             storage.job_dir(state.job_id), input_path, translation, transcript,
             backend=backend, steps=(state.lipsync_quality or {}).get("num_inference_steps"),
-            tts_backend=state.tts_backend, options=state.options, emit=emit,
-            cancel=_cancel_signals.get(state.job_id))
+            tts_backend=state.tts_backend, options={"translation_profile": "quality" if state.mode == "quality" else "fast", **state.options}, emit=emit,
+            cancel=_cancel_signals.get(state.job_id), quality_overrides=state.lipsync_quality,
+            reuse_reviewed_speech=state.reuse_reviewed_speech)
         return job.run(reference_audio=_voice_reference(state.job_id),
                        original_audio=_voice_reference(state.job_id))
 
@@ -1168,6 +1176,13 @@ async def _run_stage_stream(state: JobState, queue: EventLog, input_path: Path) 
                                 "playlist": "stream.m3u8"}
         lipsync_stage.progress = 1.0
         lipsync_stage.status = StageStatus.DONE
+        # Speech fitting can adapt wording and caption times. Seal the actual
+        # spoken translation so downstream retries keep a valid checkpoint.
+        spoken = json.loads(storage.job_artifact_path(state.job_id, "translation.json").read_text())
+        translated_stage = _stage(state, "translate")
+        if translated_stage.output is not None:
+            translated_stage.output["text"] = spoken["text"]
+        checkpoints.record(storage.job_dir(state.job_id), "translate")
         checkpoints.record(storage.job_dir(state.job_id), "lipsync")
         _persist(state)
         await _emit(queue, "stage_completed", {"stage": "tts", "output": tts_stage.output, "duration_ms": tts_stage.duration_ms})
@@ -1388,11 +1403,16 @@ async def _run_stage_mux(
 
     try:
         result = await blocking_call(_do)
+        if state.tts_backend == "moss" and settings.tts_speech_qc_enabled:
+            from . import delivery_review
+            delivery = await blocking_call(lambda: delivery_review.review(out_path.parent, out_path))
+            result["delivery_review"] = {k:v for k,v in delivery.items() if k != "lines"}
         stage.duration_ms = int((time.perf_counter() - started) * 1000)
         stage.output = {
             "path": out_path.name,
             "watermark": result["watermark"],
             "source_video": video_in.name,
+            "delivery_review": result.get("delivery_review"),
         }
         stage.progress = 1.0
         stage.status = StageStatus.DONE

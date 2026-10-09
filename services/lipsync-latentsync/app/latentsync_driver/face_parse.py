@@ -206,6 +206,23 @@ def lip_mask_from_parsing(parsing, dilate: int = 15, feather_size: int = 15):
     return feather(mask, feather_size)
 
 
+def mouth_edit_mask(source, generated, allowed):
+    """GPU source/generated mouth union, clipped to source visibility.
+
+    Temporal maximum stabilizes support without mixing frames' face pixels.
+    Empty segmentation keeps the source, rather than replacing a whole beard.
+    """
+    import torch
+    import torch.nn.functional as F
+
+    generated = F.interpolate(generated.to(source), size=source.shape[-2:], mode="bilinear", align_corners=False)
+    union = torch.maximum(source, generated)
+    if len(union) > 1:
+        padded = torch.cat([union[:1], union, union[-1:]])
+        union = torch.maximum(torch.maximum(padded[:-2], padded[1:-1]), padded[2:])
+    return torch.minimum(union, allowed.to(union)).clamp(0, 1)
+
+
 def occluder_masks(crops, visible, size: int = 128, window: int = 30, threshold: float = 22.0,
                    min_area: float = 0.02, dilate: int = 3, min_reference: int = 5):
     """(N,3,H,W) uint8 aligned crops + per-frame visibility -> (N,1,size,size)
@@ -276,6 +293,17 @@ def occluder_masks(crops, visible, size: int = 128, window: int = 30, threshold:
     spread[1:] |= masks[:-1]
     spread[:-1] |= masks[1:]
     return torch.from_numpy(spread.astype(np.float32)).unsqueeze(1)
+
+
+def index_ranges(indices) -> list[list[int]]:
+    """Inclusive numeric frame ranges for machine-readable render audits."""
+    out = []
+    for i in sorted(set(int(i) for i in indices)):
+        if out and i == out[-1][1] + 1:
+            out[-1][1] = i
+        else:
+            out.append([i, i])
+    return out
 
 
 def ranges(indices) -> str:
@@ -497,6 +525,21 @@ class FaceParser:
                         self._failed = True
                         log.warning("face parsing unavailable, occluders will not be masked: %s", exc)
         return self._net is not None
+
+    def generated_lips(self, faces):
+        """Parse decoded [-1,1] crops on CUDA using the resident parser."""
+        import torch
+        import torch.nn.functional as F
+
+        if not self.available():
+            raise RuntimeError("texture preservation requires the GPU face parser")
+        with torch.no_grad():
+            x = F.interpolate(faces.to(self.device).float().add(1).mul(0.5).clamp(0, 1),
+                              size=(512, 512), mode="bilinear", align_corners=False)
+            mean = x.new_tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
+            std = x.new_tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
+            parsing = self._net((x - mean) / std)[0].argmax(1)
+            return lip_mask_from_parsing(parsing, dilate=19)
 
     def masks(self, crops, out_size: tuple[int, int], batch_size: int = 32, visible=None,
               frames=None, affines=None):

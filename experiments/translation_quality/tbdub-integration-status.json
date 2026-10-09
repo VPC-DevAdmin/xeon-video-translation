@@ -1,0 +1,51 @@
+{
+  "updated": "2026-10-08",
+  "todos": [
+    {
+      "task": "Integrate TBDub into upload, webcam modes and Studio revisions",
+      "status": "done"
+    },
+    {
+      "task": "Build pinned GPU-only service with warm resident models",
+      "status": "done"
+    },
+    {
+      "task": "GPU crop/normalization, Lab matching and direct full-scene NVENC",
+      "status": "done"
+    },
+    {
+      "task": "Speaker track safety and near-edge movement regression",
+      "status": "done"
+    },
+    {
+      "task": "Protect quiet recognized words and invalidate old speech caches",
+      "status": "done"
+    },
+    {
+      "task": "Revision cache reuse and live polling progress",
+      "status": "done"
+    },
+    {
+      "task": "Local API, tensor and media regression checks",
+      "status": "done"
+    },
+    {
+      "task": "Two-minute application render and visual/media audit",
+      "status": "done"
+    },
+    {
+      "task": "Deploy final adapter and GPU normalization parity probe",
+      "status": "done"
+    }
+  ],
+  "delivery": {
+    "job_id": "6d7ca6f2eea144df8743a8f50ff1a54a",
+    "video_seconds": 120.04,
+    "frames": 3001,
+    "target_language": "es",
+    "renderer_policy": "tbdub-student-gpu-v2",
+    "gpu_probe_seconds": 19.31,
+    "tests_passed": 143,
+    "tests_skipped": 2
+  }
+}

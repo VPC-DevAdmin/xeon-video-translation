@@ -1,0 +1,78 @@
+{
+  "date": "2026-10-08",
+  "fixture": "two presenters, 19 Spanish lines from the two-minute translation",
+  "trials": [
+    {
+      "trial": "moss-duration-full",
+      "utterances": 19,
+      "content_checks": {
+        "verified": 6,
+        "uncertain": 13
+      },
+      "median_rtf": 0.43337797578118864,
+      "mean_speaker_embedding_similarity": 0.650559624559001,
+      "max_raw_duration_error_seconds": 0.1200000000000001,
+      "peak_reserved_gb": 23.51171875,
+      "perceptual_quality_approved": false
+    },
+    {
+      "trial": "cosy-full-context",
+      "utterances": 19,
+      "content_checks": {
+        "uncertain": 15,
+        "verified": 4
+      },
+      "median_rtf": 0.31507065536831425,
+      "mean_speaker_embedding_similarity": 0.734788113518765,
+      "max_raw_duration_error_seconds": 3.18,
+      "peak_reserved_gb": null,
+      "perceptual_quality_approved": false
+    },
+    {
+      "trial": "moss-duration-three-line",
+      "utterances": 3,
+      "content_checks": {
+        "verified": 3
+      },
+      "median_rtf": 0.36754763138014823,
+      "mean_speaker_embedding_similarity": 0.6402353346347809,
+      "max_raw_duration_error_seconds": 0.10000000000000009,
+      "peak_reserved_gb": 23.37890625,
+      "perceptual_quality_approved": false
+    },
+    {
+      "trial": "cosy-context",
+      "utterances": 9,
+      "content_checks": {
+        "uncertain": 7,
+        "verified": 2
+      },
+      "median_rtf": 0.35096263603376665,
+      "mean_speaker_embedding_similarity": 0.7431920104556613,
+      "max_raw_duration_error_seconds": 0.8200000000000001,
+      "peak_reserved_gb": null,
+      "perceptual_quality_approved": false
+    },
+    {
+      "trial": "fish-three-line",
+      "utterances": 3,
+      "content_checks": {
+        "verified": 2,
+        "uncertain": 1
+      },
+      "median_rtf": 1.0899638901364375,
+      "mean_speaker_embedding_similarity": 0.5585633714993795,
+      "max_raw_duration_error_seconds": 2.207891156462585,
+      "peak_reserved_gb": 18.685546875,
+      "perceptual_quality_approved": false
+    }
+  ],
+  "limitations": [
+    "ASR uncertainty is not proof of correct pronunciation or wrong speech.",
+    "Raw duration includes leading/trailing silence; actual speech timing needs app integration.",
+    "Speaker embedding similarity is cross-language and does not rate naturalness.",
+    "Three-line slots include the next pause; full-script slots use utterance lengths.",
+    "No native-speaker listening acceptance has been completed.",
+    "Neutral cross-language Cosy trial excluded because an earlier verifier modified its WAVs."
+  ]
+}

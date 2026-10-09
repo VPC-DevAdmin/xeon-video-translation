@@ -1,8 +1,9 @@
 """Streaming translation: span planning, the head-start rule and the growing playlist."""
 
 from pathlib import Path
+import pytest
 
-from app.pipeline.streaming import Playlist, head_start_ready, speech_spans
+from app.pipeline.streaming import Playlist, Span, head_start_ready, speech_spans, render_windows
 
 
 def test_speech_spans_merge_short_pauses_pad_and_snap_to_frames():
@@ -30,3 +31,107 @@ def test_playlist_grows_and_ends(tmp_path: Path):
     playlist.write(ended=True)
     text = (tmp_path / "stream.m3u8").read_text()
     assert text.count("#EXTINF") == 2 and text.rstrip().endswith("#EXT-X-ENDLIST") and "#EXT-X-TARGETDURATION:8" in text
+
+
+def test_tbdub_tail_keeps_motion_history_through_chris_head_turn():
+    windows=render_windows(Span(3,39.52,105.2,[0],'S1'),8,.4,'tbdub')
+    assert len(windows)==8
+    assert windows[-1]==pytest.approx((95.52,105.2,95.12,105.2))
+    assert all(a[1]==b[0] for a,b in zip(windows,windows[1:]))
+    assert sum(round((e-s)*25) for s,e,_,_ in windows)==1642
+    assert len(render_windows(Span(3,39.52,105.2,[0],'S1'),8,.4,'latentsync'))==9
+
+
+def test_tbdub_tail_join_respects_service_frame_limit_with_context():
+    for size in (8.,14.,16.):
+        windows=render_windows(Span(0,0,2*size+2.8,[0],'S0'),size,.4,'tbdub')
+        assert all(round((right-left)*25)<=450 for _,_,left,right in windows)
+        assert windows[0][0]==0 and windows[-1][1]==2*size+2.8
+
+
+def test_face_tail_layering_uses_global_time_and_protects_next_presenter(tmp_path,monkeypatch):
+    from app.pipeline.streaming import StreamJob
+    from app.pipeline._lipsync import tbdub_client
+    job=StreamJob.__new__(StreamJob)
+    tail=tmp_path/'tail.mp4';tail.write_bytes(b'tail')
+    job.pending_tail={'path':str(tail),'start':3.76,'end':4.12,'roi':[1370,133,462]}
+    source=tmp_path/'part.mp4';source.write_bytes(b'incoming-speaker')
+    calls=[]
+    def apply(video,patch,output,roi,start_frame,patch_start_frame,frames,primary_roi):
+        calls.append((video,patch,roi,start_frame,patch_start_frame,frames,primary_roi))
+        output.write_bytes(b'both-faces');return {'patched_frames':frames}
+    monkeypatch.setattr(tbdub_client,'apply_face_tail',apply)
+    assert job._layer_tail(source,3.84,5.0,[80,130,460])=={'patched_frames':7}
+    assert calls[0][3:]==(0,2,7,[80,130,460])
+    assert source.read_bytes()==b'both-faces'
+    assert job._layer_tail(source,4.12,5.0) is None
+    assert len(calls)==1
+
+
+def test_settling_tail_exports_only_silence_preserving_existing_speech_core(tmp_path,monkeypatch):
+    import json
+    from app.pipeline import streaming
+    from app.pipeline.streaming import StreamJob
+    job=StreamJob.__new__(StreamJob)
+    job.root=tmp_path;job.input=tmp_path/'input.mp4';job.input.write_bytes(b'source')
+    job.input_hash='source-hash';job.faces={'S1':1};job.quality_overrides={'seed':42}
+    job.total=120.;job.face_tails=[];job.render_wall=0.
+    audio=tmp_path/'span.wav';audio.write_bytes(b'reviewed-speech')
+    calls=[]
+    monkeypatch.setattr(streaming,'_cut_frames',lambda *a,**kw:None)
+    monkeypatch.setattr(streaming,'_cut_audio',lambda *a,**kw:None)
+    monkeypatch.setattr(streaming,'duration',lambda *a:.36)
+    def render(backend,source,sound,output,quality_overrides):
+        calls.append(quality_overrides)
+        output.write_bytes(b'nine-silent-frames')
+        output.with_suffix('.quality.json').write_text(json.dumps({'roi':[1370,133,462]}))
+    monkeypatch.setattr(streaming.lipsync,'run',render)
+    job._settle_tail(Span(1,1.8,3.76,[1],'S1'),audio,1.8,4.12)
+    assert calls[0]['output_start_frame']==49 and calls[0]['output_end_frame']==58
+    assert job.pending_tail['start']==3.76 and job.pending_tail['end']==4.12
+    assert audio.read_bytes()==b'reviewed-speech'
+    job._settle_tail(Span(1,1.8,3.76,[1],'S1'),audio,1.8,4.12)
+    assert len(calls)==1 and job.face_tails[-1]['reused']
+    job.pending_tail=None
+    (tmp_path/'tail-001.mp4').write_bytes(b'corrupt')
+    job._settle_tail(Span(1,1.8,3.76,[1],'S1'),audio,1.8,4.12)
+    assert len(calls)==2
+
+
+def test_failed_speech_does_not_start_the_next_span(tmp_path,monkeypatch):
+    from app.pipeline import streaming
+    job=streaming.StreamJob.__new__(streaming.StreamJob)
+    job.transcript={'segments':[]};job.total=2.;job.backend='tbdub';job.faces={};job.window=16.
+    job.root=tmp_path;job.translation={};job.tts_backend='moss';job.options={};job.reuse_reviewed_speech=False
+    job.cancel=None;job.emit=lambda *a:None
+    source=tmp_path/'ref.wav';source.write_bytes(b'wave')
+    spans=[Span(0,0.,1.,[0],'A'),Span(1,1.,2.,[1],'B')]
+    monkeypatch.setattr(streaming,'speech_spans',lambda *a:spans)
+    called=[]
+    def fail(span,*a,**kw):
+        called.append(span.index);raise RuntimeError('failed content')
+    monkeypatch.setattr(streaming,'synthesize_span',fail)
+    with pytest.raises(RuntimeError,match='failed content'):job.run(source,source)
+    assert called==[0]
+
+
+def test_outgoing_tail_preparation_cannot_replace_incoming_tail(tmp_path,monkeypatch):
+    from app.pipeline import streaming
+    job=streaming.StreamJob.__new__(streaming.StreamJob)
+    job.root=tmp_path;job.input=tmp_path/'input.mp4';job.input.write_bytes(b'source')
+    job.input_hash='hash';job.faces={'S1':1};job.quality_overrides={'seed':42}
+    job.total=120.;job.face_tails=[];job.render_wall=0.
+    incoming={'path':'previous-speaker.mp4','start':1.8,'end':2.16,'roi':[1,2,3]}
+    job.pending_tail=incoming
+    audio=tmp_path/'span.wav';audio.write_bytes(b'speech')
+    monkeypatch.setattr(streaming,'_cut_frames',lambda *a,**kw:None)
+    monkeypatch.setattr(streaming,'_cut_audio',lambda *a,**kw:None)
+    monkeypatch.setattr(streaming,'duration',lambda p:.36)
+    def render(backend,source,sound,output,**kw):
+        output.write_bytes(b'tail')
+        output.with_suffix('.quality.json').write_text('{"roi":[10,20,30]}')
+    monkeypatch.setattr(streaming.lipsync,'run',render)
+    result=job._prepare_settle_tail(Span(1,1.8,3.76,[1],'S1'),audio,1.8,4.12)
+    assert job.pending_tail is incoming and job.face_tails==[] and job.render_wall==0
+    job._commit_settle_tail(result)
+    assert job.pending_tail['start']==3.76 and len(job.face_tails)==1

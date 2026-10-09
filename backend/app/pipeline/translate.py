@@ -196,7 +196,8 @@ def _translate_segment_nllb(text: str, src: str, tgt: str) -> str:
 _LLM_SYSTEM = (
     "You are a professional translator for dubbed video. Translate from "
     "{src_name} to {tgt_name}. Preserve the speaker's tone, register, names, "
-    "numbers and meaning. Match the approximate length of the original so the "
+    "numbers and meaning. Preserve complete self introductions, including the "
+    "speaker's identity and company affiliation. Match the approximate length of the original so the "
     "translated speech fits in roughly the same time. Do not add greetings, "
     "notes or explanations. Output only the translation."
 )

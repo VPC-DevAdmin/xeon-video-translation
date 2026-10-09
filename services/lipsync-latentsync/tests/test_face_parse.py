@@ -201,3 +201,24 @@ def test_lip_mask_covers_the_lips_and_not_the_chin():
     lips = fp.lip_mask_from_parsing(parsing, dilate=5, feather_size=1)
     assert lips[0, 0, 32, 32] == 1.0 and lips[0, 0, 36, 22] == 1.0
     assert lips[0, 0, 50, 32] == 0.0 and lips[0, 0, 10, 32] == 0.0
+
+
+def test_numeric_audit_ranges_are_inclusive_and_sorted():
+    assert fp.index_ranges([7,3,4,4,6,10]) == [[3,4],[6,7],[10,10]]
+    assert fp.index_ranges([]) == []
+
+
+def test_mouth_union_keeps_generated_opening_and_preserves_beard_and_occluder():
+    torch = pytest.importorskip("torch")
+    source = torch.zeros(3,1,32,32)
+    generated = source.clone()
+    allowed = torch.ones_like(source)
+    source[:,:,14:16,12:20] = 1
+    generated[1,:,14:20,12:20] = 1  # a wider opening than the source
+    allowed[:,:,14:20,18:20] = 0  # a finger over the mouth
+    mask = fp.mouth_edit_mask(source,generated,allowed)
+    assert mask[1,0,18,14] == 1
+    assert mask[0,0,18,14] == 1  # stable support through adjacent frames
+    assert mask[:,:,14:20,18:20].sum() == 0
+    assert mask[:,:,24:32,:].sum() == 0  # beard outside the lips stays original
+    assert fp.mouth_edit_mask(source*0,generated*0,allowed).sum() == 0

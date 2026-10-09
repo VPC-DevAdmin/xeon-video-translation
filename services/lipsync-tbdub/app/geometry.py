@@ -1,0 +1,52 @@
+"""Stable single-speaker crops from the GPU identity tracker, on a 25 fps grid."""
+import math
+import numpy as np
+
+
+def select_roi(tracks, identity, offset, count, width, height):
+    people = tracks.get('people', [])
+    if identity is None:
+        present = [p['id'] for p in people if p['presence'] >= .15]
+        if len(present) != 1:
+            raise ValueError('Select a speaker identity for a video containing multiple people')
+        identity = present[0]
+    if tracks.get('fps') != 25 or not 0 <= identity < len(people):
+        raise ValueError('Invalid face identity or tracking frame rate')
+    if offset < 0 or count < 1 or offset + count > tracks['frames'] + 1:
+        raise ValueError('Face track does not cover the complete render window')
+    def window(values):
+        # ffmpeg's CFR export may repeat one final frame where the tracker
+        # rounded the source duration down. Extend only that grid endpoint.
+        values = np.asarray(values)
+        if offset + count == tracks['frames'] + 1:
+            values = np.concatenate([values, values[-1:]], axis=0)
+        return values[offset:offset+count]
+    points = window(tracks['landmarks'][identity]).astype(np.float64)
+    visible = window(tracks['visible'][identity]) > .5
+    if visible.mean() < .85 or not np.isfinite(points).all():
+        raise ValueError('Speaker is not reliably visible; review the speaker assignment or use audio-only translation')
+    eyes = points[visible, :2].mean(axis=1)
+    eye_distance = np.linalg.norm(points[visible, 0] - points[visible, 1], axis=1)
+    distance = float(np.quantile(eye_distance, .95))
+    if distance < 8:
+        raise ValueError('Face is too small for reliable rendering')
+    centers = eyes + np.array([0, .55 * distance])
+    center = (centers.min(axis=0) + centers.max(axis=0)) / 2
+    size = int(math.ceil(max(128, 6 * distance, np.ptp(centers, axis=0).max() + 5 * distance) / 2) * 2)
+    if size > min(width, height):
+        raise ValueError('Face movement cannot fit a stable crop; split this shot into shorter windows')
+    x = int(np.clip(round(center[0] - size/2), 0, width-size))
+    y = int(np.clip(round(center[1] - size/2), 0, height-size))
+    # All mouth/eye motion must stay well inside the fixed outer blend border.
+    margin = 32  # fixed 24px feather plus an 8px safety margin
+    if (points[visible] < np.array([x+margin, y+margin])).any() or (points[visible] > np.array([x+size-margin, y+size-margin])).any():
+        raise ValueError('Face reaches the crop border; split the shot or use audio-only translation')
+    for other in range(len(people)):
+        if other == identity:
+            continue
+        other_points = window(tracks['landmarks'][other])[:, 2]
+        other_visible = window(tracks['visible'][other]) > .5
+        inside = ((other_points > [x, y]).all(axis=1) & (other_points < [x+size,y+size]).all(axis=1))
+        if (inside & other_visible).any():
+            raise ValueError('Crop contains another presenter; review the shot before rendering')
+    return [x, y, size], identity, float(visible.mean())

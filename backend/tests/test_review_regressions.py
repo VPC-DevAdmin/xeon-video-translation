@@ -176,7 +176,9 @@ def test_small_clip_keeps_single_render(tmp_path):
 @pytest.mark.parametrize("backend", ["f5tts", "indicf5"])
 def test_first_segment_cache_hit_can_rewrite_and_regenerate(tmp_path, monkeypatch, backend):
     monkeypatch.setattr(settings, "tts_segment_retries", 0)
+    monkeypatch.setattr(settings, "tts_overrun_retries", 0)
     monkeypatch.setattr(tts, "_trim_to_speech", lambda *a: None)
+    monkeypatch.setattr(tts, "_trim_tail_via_whisper", lambda *a: True)
     monkeypatch.setattr(tts, "_assemble_timeline", lambda *a: None)
     monkeypatch.setattr(
         tts, "_probe_duration", lambda p: 2 if p.read_text() == "Long phrase" else 0.5
@@ -477,9 +479,10 @@ def test_quiet_recognized_first_word_survives_segment_cleanup(tmp_path, monkeypa
     segments = [dict(start=0, end=2, text="Sí amigo")]
     output = tmp_path / "out.wav"
     tts._synthesize_per_segment(segments, segments, reference, "es", output)
-    with wave.open(str(output), "rb") as audio:
-        first_word = array.array("h", audio.readframes(1200))
-    assert max(map(abs, first_word)) > 50
+    import soundfile as sf
+    samples, rate = sf.read(output, dtype="float32")
+    assert rate == 24000
+    assert max(abs(samples[:1200])) > 50 / 32768
 
 
 def test_periodic_accounting_skips_immutable_history(monkeypatch):

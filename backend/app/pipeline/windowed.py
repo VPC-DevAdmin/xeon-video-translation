@@ -26,7 +26,7 @@ def _encoder_args(hardware: bool) -> list[str]:
     return ["-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p"]
 
 
-def encode(args, output):
+def encode(args, output, *, lossless=False):
     """Use the requested encoder; a failure remains an actionable job error."""
     from ..config import settings
     from gpu_runtime import span
@@ -43,7 +43,11 @@ def encode(args, output):
         else:
             args += ["-vf", prefix]
     with span("window.encode", encoder=settings.video_encoder):
-        return run_ffmpeg([*args, *_encoder_args(settings.video_encoder == "h264_nvenc"), output])
+        codec = _encoder_args(settings.video_encoder == "h264_nvenc")
+        if lossless:
+            codec = (["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "lossless", "-rc", "constqp", "-qp", "0", "-pix_fmt", "yuv420p"]
+                     if settings.video_encoder == "h264_nvenc" else ["-c:v", "libx264", "-qp", "0", "-pix_fmt", "yuv420p"])
+        return run_ffmpeg([*args, *codec, output])
 
 
 def _call_renderer(renderer, source, sound, rendered, offset_frames):

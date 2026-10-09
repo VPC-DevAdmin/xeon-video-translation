@@ -1,0 +1,11 @@
+FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime@sha256:c16f4c749e2d9e96878875cdf6cc45cddda1d1a36fddd371dd6f2360f1b6e2a2
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
+RUN apt-get update && apt-get install -y --no-install-recommends git ffmpeg libsndfile1 g++ && rm -rf /var/lib/apt/lists/*
+ARG COSYVOICE_REVISION=074ca6dc9e80a2f424f1f74b48bdd7d3fea531cc
+RUN git init /opt/CosyVoice && cd /opt/CosyVoice && git remote add origin https://github.com/QwenAudio/CosyVoice.git && git fetch --depth=1 origin ${COSYVOICE_REVISION} && git checkout --detach FETCH_HEAD && git submodule update --init --recursive && printf '%s' "${COSYVOICE_REVISION}" > SOURCE_REVISION
+COPY requirements.txt /tmp/voice-requirements.txt
+RUN pip install setuptools==75.8.0 cython==3.3.0 && pip install --no-build-isolation -r /tmp/voice-requirements.txt
+ENV PYTHONPATH=/opt/CosyVoice:/opt/CosyVoice/third_party/Matcha-TTS COSYVOICE_MODEL_DIR=/models/cosyvoice3-oct8 JOB_ARTIFACTS_DIR=/jobs HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+WORKDIR /app
+COPY app /app/app
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -107,6 +107,9 @@ def _log_startup() -> None:
 
 
 class LipsyncRequest(BaseModel):
+    preserve_texture: bool = False
+    output_start_frame: int = Field(0, ge=0)
+    output_end_frame: int | None = Field(None, ge=1)
     video_path: str = Field(
         ..., description="Absolute path to the source video (shared /jobs volume).",
     )
@@ -122,8 +125,8 @@ class LipsyncRequest(BaseModel):
     num_inference_steps: int | None = Field(
         None, ge=1, le=100,
         description=(
-            "Number of latent-diffusion steps per frame. Higher = better "
-            "quality, linearly slower. LatentSync default is 20; 10 is a "
+            "Number of latent-diffusion steps per frame. More steps usually improve detail "
+            "and take longer; pose and identity errors may persist. LatentSync default is 20; 10 is a "
             "common 'draft' setting. Omit to use LATENTSYNC_STEPS env."
         ),
     )
@@ -516,6 +519,9 @@ def _lipsync_locked(req: LipsyncRequest) -> LipsyncResponse:
             face_track_offset_frames=req.face_track_offset_frames or 0,
             face_track_identity=req.face_track_identity,
             persona_key=req.persona_key,
+            preserve_texture=req.preserve_texture,
+            output_start_frame=req.output_start_frame,
+            output_end_frame=req.output_end_frame,
         )
     except FileNotFoundError as e:
         # Raised by the driver when an expected weight/config isn't on

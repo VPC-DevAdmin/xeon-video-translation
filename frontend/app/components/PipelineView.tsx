@@ -14,7 +14,7 @@ const STAGES: StageMeta[] = [
   { key: "audio", title: "Audio extract", blurb: "ffmpeg → 16 kHz mono WAV" },
   { key: "transcribe", title: "Transcribe", blurb: "whisper large-v3" },
   { key: "translate", title: "Translate", blurb: "LLM, per segment" },
-  { key: "tts", title: "Voice clone", blurb: "XTTS, verified per sentence" },
+  { key: "tts", title: "Voice clone", blurb: "Cloned voice, checked per sentence" },
   { key: "lipsync", title: "Lip sync", blurb: "LatentSync; streaming renders speech spans only" },
   { key: "mux", title: "Mux & watermark", blurb: "ffmpeg + overlay" },
 ];

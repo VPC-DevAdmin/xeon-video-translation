@@ -1,5 +1,9 @@
 # GPU experiment lab
 
+Quality voice integration, native duration control and GPU speech comparisons: [8 October voice plan and results](../docs/gpu/quality-voice-upgrade-2026-10-08.md).
+
+Latest translation fixes, GPU trials and remaining gates: [8 October implementation](../docs/gpu/translation-quality-2026-10-08.md).
+
 Latest quality trials and measured allocation: [quality update](../docs/gpu/quality-v2-2026-10-03.md), [InfiniteTalk trial](infinitetalk/README.md).
 
 > Hardware update: the project has now been deployed and tested on XE7740. See the [measured results and remaining acceptance gates](../docs/gpu/xe7740-validation-2026-10-03.md). Earlier local-only status below describes the pre-deployment snapshot.
@@ -80,6 +84,12 @@ Comparator groups preserve fixture, language, cache phase, mode, hardware label,
 P95 is withheld below 20 completed runs. Use a larger representative set for qualification. Unsuccessful runs remain in the denominator and are reported separately; success-only latency must not hide a high failure rate. Quality review fields must be filled and inspected—there is no automatic quality pass.
 
 ## Local checks
+
+The new [TBDub comparison and remaining promotion gates](../docs/gpu/tbdub-evaluation-2026-10-08.md)
+cover the two-step and 30-step GPU models on the bearded and turned-head presenters.
+The CUDA trial adapter is in `experiments/translation_quality/tbdub_trial.py`;
+`tbdub_composite.py` creates full-scene review previews. These are isolated
+experiments and do not select the application's serving renderer.
 
 ```bash
 python -m pytest tests/research -q

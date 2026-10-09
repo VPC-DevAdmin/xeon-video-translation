@@ -724,6 +724,7 @@ class LipsyncPipeline(DiffusionPipeline):
         progress_callback=None,  # CPU patch: per-frame progress reporting
         face_masks=None,  # (N,1,fh,fw) source-face masks, see latentsync_driver.face_parse
         alpha=None,  # (N,) per-frame paste weight; 0 keeps the source frame
+        source_lips=None,
     ):
         video_frames = video_frames[: len(faces)]
         out_frames = []
@@ -741,6 +742,14 @@ class LipsyncPipeline(DiffusionPipeline):
                 device=restorer.device, dtype=restorer.dtype, non_blocking=True
             ).permute(0, 3, 1, 2)
             composited = []
+            if source_lips is not None and face_masks is not None:
+                from latentsync_driver.face_parse import mouth_edit_mask
+                generated = self.face_parser().generated_lips(faces[start:stop])
+                source = source_lips[start:stop].to(device)
+                allowed = face_masks[start:stop].to(device)
+                edit_masks = mouth_edit_mask(source, generated, allowed)
+            else:
+                edit_masks = None
             for index in range(start, stop):
                 x1, y1, x2, y2 = boxes[index]
                 height = int(y2 - y1)
@@ -755,7 +764,8 @@ class LipsyncPipeline(DiffusionPipeline):
                     continue
                 mask = None
                 if face_masks is not None:
-                    mask = face_masks[index].to(device=restorer.device, dtype=restorer.dtype, non_blocking=True).unsqueeze(0)
+                    chosen_mask = face_masks[index] if edit_masks is None else edit_masks[index - start]
+                    mask = chosen_mask.to(device=restorer.device, dtype=restorer.dtype, non_blocking=True).unsqueeze(0)
                 composited.append(
                     restorer.restore_on_device(
                         frames_t[index - start], face, affine_matrices[index], debug=debug,
@@ -957,7 +967,9 @@ class LipsyncPipeline(DiffusionPipeline):
         return {
             "whisper_chunks": whisper_chunks, "audio_samples": audio_samples, "video_frames": video_frames,
             "faces": faces, "boxes": boxes, "affine_matrices": affine_matrices,
-            "face_masks": face_masks, "alpha": alpha,
+            "face_masks": face_masks, "source_lips": lips, "alpha": alpha,
+            "audit": {"frames": len(faces), "fallback_ranges": face_parse.index_ranges(np.flatnonzero(alpha <= 0)),
+                      "turned_frames": int(turned.sum()), "silent_frames": int(silent.sum()), "parser_available": face_masks is not None},
             "silent_frames": silent if closed_reference is not None else None, "closed_reference": closed_reference,
             "seconds": time.perf_counter() - started,
         }
@@ -1101,7 +1113,7 @@ class LipsyncPipeline(DiffusionPipeline):
         affine_matrices = None
         audio_samples = None
 
-        if denoise_checkpoint_path and os.path.exists(denoise_checkpoint_path):
+        if denoise_checkpoint_path and os.path.exists(denoise_checkpoint_path) and not kwargs.get("preserve_texture"):
             try:
                 print(f"Loading denoise checkpoint: {denoise_checkpoint_path}")
                 cache = torch.load(
@@ -1125,6 +1137,8 @@ class LipsyncPipeline(DiffusionPipeline):
         restored_frames = None
         face_masks, alpha = None, None
         silent_frames, closed_reference, closed_ref_pixels = None, None, None
+        source_lips = None
+        audit = {"frames": 0, "fallback_ranges": [], "parser_available": False, "audit_available": False}
         if synced_video_frames_tensor is not None:
             affine_matrices, boxes = self._smooth_affines(affine_matrices, boxes)
 
@@ -1153,6 +1167,16 @@ class LipsyncPipeline(DiffusionPipeline):
             video_frames = inputs["video_frames"]
             faces, boxes, affine_matrices = inputs["faces"], inputs["boxes"], inputs["affine_matrices"]
             face_masks, alpha = inputs.get("face_masks"), inputs.get("alpha")
+            source_lips = inputs.get("source_lips")
+            if kwargs.get("preserve_texture"):
+                if face_masks is None or source_lips is None:
+                    raise RuntimeError("Translation texture preservation needs the GPU face parser; check its weights and CUDA device")
+                # A partial paste shows two different mouths. Keep a whole source
+                # mouth when confidence is insufficient, and report those frames.
+                from latentsync_driver.face_parse import index_ranges
+                alpha = (np.asarray(alpha) >= 0.99).astype(np.float32)
+                inputs["audit"]["fallback_ranges"] = index_ranges(np.flatnonzero(alpha <= 0))
+            audit = {**inputs.get("audit", {}), "audit_available": True, "preserve_texture": bool(kwargs.get("preserve_texture"))}
             silent_frames, closed_reference = inputs.get("silent_frames"), inputs.get("closed_reference")
             closed_ref_pixels = None
             if silent_frames is not None and closed_reference is not None:
@@ -1316,6 +1340,7 @@ class LipsyncPipeline(DiffusionPipeline):
                     decoded[: b - a], video_frames[a:b], boxes[a:b], affine_matrices[a:b],
                     face_masks=None if face_masks is None else face_masks[a:b],
                     alpha=None if alpha is None else alpha[a:b],
+                    source_lips=None if source_lips is None or not kwargs.get("preserve_texture") else source_lips[a:b],
                 )
                 restore_seconds[0] += time.perf_counter() - started_at
                 chunk_times.setdefault(index, {})["restored"] = round(time.perf_counter() - call_t0, 3)
@@ -1542,6 +1567,7 @@ class LipsyncPipeline(DiffusionPipeline):
             synced_video_frames = self.restore_video(
                 synced_video_frames_tensor, video_frames, boxes, affine_matrices,
                 face_masks=face_masks, alpha=alpha,
+                source_lips=source_lips if kwargs.get("preserve_texture") else None,
                 progress_callback=(
                     lambda frame_pct: _emit_progress(
                         "restore", 0.90 + 0.08 * frame_pct,
@@ -1551,6 +1577,14 @@ class LipsyncPipeline(DiffusionPipeline):
 
         audio_samples_remain_length = int(synced_video_frames.shape[0] / video_fps * audio_sample_rate)
         audio_samples = audio_samples[:audio_samples_remain_length].cpu().numpy()
+        core_start = int(kwargs.get("output_start_frame", 0))
+        core_end = kwargs.get("output_end_frame")
+        core_end = len(synced_video_frames) if core_end is None else int(core_end)
+        if not 0 <= core_start < core_end <= len(synced_video_frames):
+            raise ValueError(f"Invalid render core [{core_start}, {core_end}) for {len(synced_video_frames)} frames")
+        synced_video_frames = synced_video_frames[core_start:core_end]
+        audio_samples = audio_samples[round(core_start * audio_sample_rate / video_fps):round(core_end * audio_sample_rate / video_fps)]
+        audit["output_range"] = [core_start, core_end]
 
         if is_train:
             self.unet.train()
@@ -1571,4 +1605,6 @@ class LipsyncPipeline(DiffusionPipeline):
         print(json.dumps({"event": "latentsync_finish", "frames": int(synced_video_frames.shape[0]),
                           "restore_seconds": round(write_started - restore_started, 2),
                           "write_seconds": round(time.perf_counter() - write_started, 2)}), flush=True)
+        from pathlib import Path
+        Path(video_out_path).with_suffix(".quality.json").write_text(json.dumps(audit))
         _emit_progress("done", 1.0)

@@ -55,12 +55,12 @@ _uploading: set[str] = set()
 _ALLOWED_EXTENSIONS = {".mp4", ".mov", ".webm", ".mkv", ".m4v"}
 
 
-_ALLOWED_LIPSYNC = {"none", "wav2lip", "musetalk", "latentsync"}
+_ALLOWED_LIPSYNC = {"none", "wav2lip", "musetalk", "latentsync", "tbdub"}
 
 
 _ALLOWED_BLEND_MODES = {"raw", "jaw", "mouth", "neck"}
 _ALLOWED_FACE_RESTORE = {"codeformer", "none"}
-_ALLOWED_TTS_BACKENDS = {"xtts", "f5tts", "indicf5", "auto"}
+_ALLOWED_TTS_BACKENDS = {"xtts", "f5tts", "indicf5", "cosyvoice3", "moss", "auto"}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -106,8 +106,11 @@ async def create_job(
     if mode is not None and mode not in MODES:
         raise HTTPException(400, "unsupported mode")
     preset = MODES.get(mode, {})
+    options["translation_profile"] = "quality" if mode == "quality" else "fast"
     lipsync_backend = lipsync_backend or preset.get("lipsync_backend")
     tts_backend = tts_backend or preset.get("tts_backend")
+    from ..options import quality_voice
+    tts_backend = quality_voice(tts_backend, target_language, options)
     musetalk_face_restore = musetalk_face_restore or preset.get("musetalk_face_restore")
     musetalk_blend_mode = musetalk_blend_mode or preset.get("musetalk_blend_mode")
     if enable_output_stabilization is None:
@@ -188,11 +191,16 @@ async def create_job(
                 "the job will share the batch renderer and lane"
             )
         q.update({
-            "num_inference_steps": latentsync_steps if latentsync_steps is not None else preset.get("latentsync_steps"),
+            "num_inference_steps": latentsync_steps if latentsync_steps is not None else (40 if mode == "quality" else 10),
             "guidance_scale": latentsync_guidance,
+            "preserve_texture": True,
             "seed": latentsync_seed,
             "service_tier": preset.get("latentsync_service_tier"),
         })
+    if lipsync_backend_norm == "tbdub":
+        if any(v is not None for v in (latentsync_steps, latentsync_guidance, latentsync_seed)):
+            raise HTTPException(400, "LatentSync controls require lipsync_backend=latentsync; TBDub uses the validated two-step configuration")
+        q = {"seed": 42}
     if any(v is not None for v in q.values()):
         lipsync_quality = {k: v for k, v in q.items() if v is not None}
 

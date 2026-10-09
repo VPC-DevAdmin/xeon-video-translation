@@ -279,6 +279,9 @@ def _run_impl(
     face_track_identity: int | None = None,
     prepare_only: bool = False,
     persona_key: str | None = None,
+    preserve_texture: bool = False,
+    output_start_frame: int = 0,
+    output_end_frame: int | None = None,
 ) -> InferenceResult:
     """Run LatentSync inference. All tensor ops are CPU float32.
 
@@ -691,6 +694,9 @@ def _run_impl(
             # Resident persona conditioning on the workers (video assistant
             # replies redraw the same footage every turn).
             persona_key=persona_key,
+            preserve_texture=preserve_texture,
+            output_start_frame=output_start_frame,
+            output_end_frame=output_end_frame,
         )
     elapsed = time.perf_counter() - started
     log.info("latentsync inference finished in %.1fs", elapsed)
@@ -857,4 +863,5 @@ def identities(video_path, weight_paths) -> dict:
 
     return {"fps": people.fps, "frames": people.frames, "people": people.summary(),
             "mouth": [clean(m) for m in people.mouth], "visible": [clean(v) for v in people.visible],
+            "landmarks": [m.round(3).tolist() for m in people.landmarks],
             "build": people.meta, "seconds": round(time.perf_counter() - started, 1)}

@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import zipfile
 from pathlib import Path
+from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
@@ -38,11 +39,27 @@ def owned(identifier):
 
 
 class Revision(BaseModel):
+    tts_backend: Literal["xtts", "f5tts", "indicf5", "cosyvoice3", "moss", "auto"] | None = None
+    lipsync_backend: Literal["none", "wav2lip", "musetalk", "latentsync", "tbdub"] | None = None
     from_stage: str | None = None
     translation: list[str] | None = Field(None, max_length=10000)
     transcript: list[str] | None = Field(None, max_length=10000)
     speakers: list[str] | None = Field(None, max_length=10000)
     options: JobOptions | None = None
+
+
+def listening_only_revision(parent, body):
+    """A listening revision can retain verified audio for unreviewed lines."""
+    if (body.options is None or not body.options.speech_reviews
+        or body.from_stage not in {None, "tts"}
+        or any(value is not None for value in (body.translation, body.transcript, body.speakers))
+        or body.tts_backend not in {None, parent.tts_backend}
+        or body.lipsync_backend not in {None, parent.lipsync_backend}):
+        return False
+    old = JobOptions.model_validate(parent.options).model_dump()
+    new = body.options.model_dump()
+    old.pop("speech_reviews", None); new.pop("speech_reviews", None)
+    return old == new
 
 
 @router.post("/{identifier}/revise", status_code=201)
@@ -105,6 +122,13 @@ async def revise(identifier: str, body: Revision, background: BackgroundTasks):
             earliest = max(earliest, STAGE_NAMES.index("translate"))
         if body.translation is not None:
             earliest = max(earliest, STAGE_NAMES.index("tts"))
+        if body.lipsync_backend is not None and body.lipsync_backend != parent.lipsync_backend:
+            earliest = min(earliest, STAGE_NAMES.index("tts"))
+        from ..options import quality_voice
+        body.tts_backend = quality_voice(body.tts_backend or parent.tts_backend, parent.target_language,
+            body.options.model_dump() if body.options is not None else parent.options)
+        if body.tts_backend is not None and body.tts_backend != parent.tts_backend:
+            earliest = min(earliest, STAGE_NAMES.index("tts"))
         if body.options is not None:
             updated = body.options.model_dump()
             old = JobOptions.model_validate(parent.options).model_dump()
@@ -112,7 +136,7 @@ async def revise(identifier: str, body: Revision, background: BackgroundTasks):
                 earliest = min(earliest, STAGE_NAMES.index("translate"))
             if any(
                 updated.get(k) != old.get(k)
-                for k in ("voice", "speaker_voices", "rewrite_overruns")
+                for k in ("voice", "speaker_voices", "rewrite_overruns", "translation_profile", "match_timing", "speech_style", "speech_reviews", "voice_conditioning", "pronunciations")
             ):
                 earliest = min(earliest, STAGE_NAMES.index("tts"))
             if any(updated.get(k) != old.get(k) for k in ("diarization", "alignment")):
@@ -133,7 +157,23 @@ async def revise(identifier: str, body: Revision, background: BackgroundTasks):
             body.transcript is not None or body.speakers is not None
         ) and earliest <= STAGE_NAMES.index("transcribe"):
             raise HTTPException(400, "apply audio options before editing the transcript")
-        for name in ("segments", "render-windows"):
+        # These modes run TTS and lip rendering together. Invalidating only
+        # lipsync would skip their shared runner because TTS is still complete.
+        from ..pipeline.orchestrator import _needs_span_render
+        from ..pipeline.lipsync import backend_in_use
+        reuse_reviewed_speech = (body.from_stage == "lipsync"
+            and earliest == STAGE_NAMES.index("lipsync")
+            and await blocking_call(lambda: checkpoints.valid(source, "tts")))
+        if (earliest == STAGE_NAMES.index("tts") and listening_only_revision(parent, body)
+            and await blocking_call(lambda: checkpoints.valid(source, "tts"))):
+            reuse_reviewed_speech = True
+        effective_backend = body.lipsync_backend or parent.lipsync_backend
+        if earliest == STAGE_NAMES.index("lipsync") and (
+            parent.mode == "stream" or backend_in_use(effective_backend) == "tbdub"
+            or _needs_span_render(parent)
+        ):
+            earliest = STAGE_NAMES.index("tts")
+        for name in ("segments", "render-windows", "stream-pieces"):
             if (source / name).exists():
                 await blocking_call(lambda: shutil.copytree(source / name, destination / name))
         for file in source.iterdir():
@@ -142,6 +182,12 @@ async def revise(identifier: str, body: Revision, background: BackgroundTasks):
         state = copy.deepcopy(parent)
         state.job_id = new_id
         state.parent_job_id = identifier
+        state.reuse_reviewed_speech = reuse_reviewed_speech
+        if body.lipsync_backend is not None and body.lipsync_backend != parent.lipsync_backend:
+            state.lipsync_backend = body.lipsync_backend
+            state.lipsync_quality = {"seed": 42} if body.lipsync_backend == "tbdub" else ({"num_inference_steps": 40 if state.mode == "quality" else 10, "preserve_texture": True} if body.lipsync_backend == "latentsync" else None)
+        if body.tts_backend is not None:
+            state.tts_backend = body.tts_backend
         state.status = "queued"
         state.created_at = storage.now_iso()
         state.started_at = None
@@ -166,6 +212,8 @@ async def revise(identifier: str, body: Revision, background: BackgroundTasks):
                 for segment, text in zip(segments, texts):
                     segment["text"] = text.strip()
                     segment.pop("words", None)
+                    for key in ("spoken_start", "spoken_end", "original_text"):
+                        segment.pop(key, None)
                 document["text"] = " ".join(texts)
             if kind == "transcript" and body.speakers is not None:
                 if len(body.speakers) != len(segments) or any(
@@ -225,7 +273,7 @@ def subtitles(segments, kind):
     for i, segment in enumerate(segments, 1):
         text = segment["text"].replace("-->", "→").replace("\r", "").replace("\n", " ")
         lines.append(
-            f"{i}\n{timestamp(segment['start'], sep)} --> {timestamp(segment['end'], sep)}\n{text}\n"
+            f"{i}\n{timestamp(segment.get('spoken_start', segment['start']), sep)} --> {timestamp(segment.get('spoken_end', segment['end']), sep)}\n{text}\n"
         )
     return "\n".join(lines)
 

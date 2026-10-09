@@ -76,6 +76,14 @@ class Settings(BaseSettings):
     latentsync_realtime_factor: float = Field(5.0, gt=0)
     rewrite_overruns: bool = False
     tts_fit_retries: int = Field(2, ge=0, le=3)
+    tts_duration_retries: int = Field(2, ge=0, le=3)
+    tts_min_duration_ratio: float = Field(0.9, ge=0.7, le=1.0)
+    tts_activity_timing_enabled: bool = False
+    tts_spoken_timing_retries: int = Field(3, ge=0, le=5)
+    tts_spoken_finish_tolerance_seconds: float = Field(.5, ge=.1, le=1.5)
+    tts_pause_tolerance_seconds: float = Field(.6, ge=.1, le=2.)
+    tbdub_settle_seconds: float = Field(.36, ge=0, le=1.5)
+    tbdub_continuity_gap_seconds: float = Field(3.0, ge=0, le=5)
     enable_diarization: bool = False
     # Per-speaker voices and faces (pipeline/speakers.py): runs after
     # transcription for LatentSync jobs unless the job sets speakers=one.
@@ -136,7 +144,7 @@ class Settings(BaseSettings):
     #   wav2lip     — Wav2Lip (2020); ~30-60s for a 3s clip on a 16-core Xeon
     #   musetalk    — microservice; minutes per clip on CPU (see docs/lipsync.md)
     #   latentsync  — microservice; hours per clip on CPU (see docs/lipsync.md)
-    lipsync_backend: Literal["none", "wav2lip", "musetalk", "latentsync"] = "none"
+    lipsync_backend: Literal["none", "wav2lip", "musetalk", "latentsync", "tbdub"] = "none"
     # GitHub release mirror of the Wav2Lip checkpoint (CC-BY-NC 4.0 weights).
     # Release assets are immutable, so this URL is stable. If it ever 404s,
     # see docs/lipsync.md for alternate HuggingFace mirrors.
@@ -153,6 +161,13 @@ class Settings(BaseSettings):
     # the service returns 501 until PR-LS-1c lands. The timeout is sized
     # for the eventual inference path — LatentSync on CPU is a batch
     # workflow (~10 min per second of source video), not a live one.
+    tbdub_service_url: str = "http://lipsync-tbdub:8000"
+    # Comma-separated identical replicas. Empty retains the single service.
+    tbdub_service_urls: str = ""
+    tbdub_max_parallel_windows: int = Field(3, ge=1, le=8)
+    tbdub_timeout_seconds: int = Field(1800, ge=60)
+    tbdub_realtime_factor: float = Field(4.0, gt=0)
+    tbdub_render_revision: str = "tbdub-student-gpu-v3"
     latentsync_service_url: str = "http://lipsync-latentsync:8000"
     # Optional independent fast renderer. Empty shares the batch service.
     latentsync_fast_service_url: str = ""
@@ -172,7 +187,20 @@ class Settings(BaseSettings):
     #   f5tts   — F5-TTS. Strong on EN/ZH; other languages supported via
     #             community fine-tunes (see docs/models.md for the honest
     #             language support matrix — experimental outside EN/ZH).
-    tts_backend: Literal["xtts", "f5tts"] = "xtts"
+    tts_backend: Literal["xtts", "f5tts", "cosyvoice3", "moss"] = "xtts"
+    tts_cosyvoice_url: str = "http://tts-cosyvoice:8000"
+    tts_cosyvoice_timeout_seconds: int = Field(600, ge=30)
+    tts_cosyvoice_revision: str = "29e01c4e8d000f4bcd70751be16fa94bf3d85a18"
+    tts_moss_url: str = "http://tts-moss:8000"
+    # Opt in only on hosts with the separately deployed CUDA verifier.
+    tts_speech_qc_enabled: bool = False
+    tts_automatic_quality_enabled: bool = False
+    tts_speech_qc_url: str = "http://speech-qc:8000"
+    tts_speech_qc_timeout_seconds: int = Field(180, ge=10)
+    tts_quality_candidates: int = Field(3, ge=2, le=5)
+    tts_candidate_retry_budget: int = Field(3, ge=0, le=6)
+    tts_moss_timeout_seconds: int = Field(600, ge=30)
+    tts_moss_revision: str = "cdd3b911b1585e3f2dbc7775ef10f9926f58850a"
     # F5-TTS checkpoint to use. The default multilingual base supports EN/ZH
     # out of the box; community fine-tunes for other languages can be pointed
     # at here once we pre-download them in scripts/download_models.sh.
