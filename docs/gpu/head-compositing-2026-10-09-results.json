@@ -1,0 +1,175 @@
+{
+  "date": "2026-10-09",
+  "branch": "quality/oct9-enhancements",
+  "merged": false,
+  "replaces": "source-face-mask-cuda-v1 rejected in user viewing review",
+  "compositing_policy": "head-union-exterior-cuda-v2",
+  "local_tests": {
+    "backend_passed": 124,
+    "tensor_and_serving_passed": 29,
+    "compile": "passed",
+    "diff_check": "passed"
+  },
+  "gpu_video": {
+    "policy": "delivery-review-speech-quality-v5",
+    "video": {
+      "frames": 3001,
+      "fps": 25.0,
+      "seconds": 120.04,
+      "uniform_pts": true,
+      "sequential_decode": "passed",
+      "decoder": "CUDA NVDEC"
+    },
+    "audio_seconds": 120.021,
+    "final_sha256": "7e762c9ff0fbe1400f70b2b885b7f25ab4716fec166c962ba0887c80e93cc195",
+    "content_failed_lines": 0,
+    "review_required_lines": 2,
+    "timing_checked_lines": 19,
+    "timing_failed_lines": 0,
+    "automatic_quality_checked_lines": 19,
+    "automatic_quality_failed_lines": 0,
+    "automatic_quality_review_lines": 0,
+    "perceptual_quality_certified": false
+  },
+  "generation_parity": {
+    "unchanged_windows": 18,
+    "unchanged_settling_tails": 5,
+    "all_passed": true,
+    "scope": "raw-generation parity plus lip-alpha safeguard; final-composite parity tested separately"
+  },
+  "mouth_alpha_audit": {
+    "windows_checked": 18,
+    "tails_checked": 5,
+    "partially_blended_lip_pixels": 0,
+    "minimum_lip_alpha": 1.0
+  },
+  "cuda_final_composite_test": {
+    "policy": "head-union-exterior-cuda-v2",
+    "device": "cuda:0",
+    "post_resize_mouth_and_beard_checks": [
+      {
+        "frame": 0,
+        "roi_size": 480,
+        "maximum_pixel_delta": 0,
+        "region": "profile_mouth"
+      },
+      {
+        "frame": 0,
+        "roi_size": 480,
+        "maximum_pixel_delta": 0,
+        "region": "beard"
+      },
+      {
+        "frame": 1,
+        "roi_size": 480,
+        "maximum_pixel_delta": 0,
+        "region": "profile_mouth"
+      },
+      {
+        "frame": 1,
+        "roi_size": 480,
+        "maximum_pixel_delta": 0,
+        "region": "beard"
+      },
+      {
+        "frame": 2,
+        "roi_size": 480,
+        "maximum_pixel_delta": 0,
+        "region": "profile_mouth"
+      },
+      {
+        "frame": 2,
+        "roi_size": 480,
+        "maximum_pixel_delta": 0,
+        "region": "beard"
+      }
+    ],
+    "scope": "Synthetic profile, source-label holes and tracked 480px ROI; final composite compared before encoding",
+    "all_passed": true
+  },
+  "decoded_mouth_sample": {
+    "roi": [
+      1340,
+      370,
+      110,
+      75
+    ],
+    "start": 103.8,
+    "seconds": 1.4,
+    "units": "mean absolute decoded RGB byte difference from earlier candidate",
+    "regressing_mask": 1.6556043056043057,
+    "new_head_mask": 1.3766081666081667,
+    "scope": "localized visual sample; not perceptual certification"
+  },
+  "audio_parity": {
+    "accepted_pcm_sha256": "05a070cf86c395a91164582ddd0af205fcf951458197bfb589a7839078a47428",
+    "candidate_pcm_sha256": "05a070cf86c395a91164582ddd0af205fcf951458197bfb589a7839078a47428",
+    "identical_samples": true,
+    "bytes": 5761024
+  },
+  "background_check": [
+    {
+      "version": "Earlier square-tint candidate",
+      "frames": 50,
+      "roi": [
+        190,
+        20,
+        90,
+        160
+      ],
+      "max_frame_mean_rgb": [
+        3.52,
+        2.9703,
+        3.2619
+      ]
+    },
+    {
+      "version": "Regressing tight face mask",
+      "frames": 50,
+      "roi": [
+        190,
+        20,
+        90,
+        160
+      ],
+      "max_frame_mean_rgb": [
+        0.0022,
+        0.0,
+        0.0244
+      ]
+    },
+    {
+      "version": "New broad head mask",
+      "frames": 50,
+      "roi": [
+        190,
+        20,
+        90,
+        160
+      ],
+      "max_frame_mean_rgb": [
+        0.0086,
+        0.0086,
+        0.0244
+      ]
+    }
+  ],
+  "render_mux_review_seconds": 296.7670463081449,
+  "performance_scope": "Replay with accepted speech; includes render/mux/delivery review; excludes fresh transcription, translation and TTS",
+  "performance_is_matched_benchmark": false,
+  "visual_inspection_seconds": [
+    35.8,
+    36.2,
+    36.52,
+    103.96,
+    104.36,
+    104.76
+  ],
+  "viewing_approval": "pending",
+  "production_containers_changed": false,
+  "limitations": [
+    "GPU validation covers this two-presenter source, not a representative multi-video suite.",
+    "Mask opacity safeguards do not certify the underlying generated mouth shape or perceptual quality.",
+    "Exterior feather can change pixels close to the silhouette; background measurements cover the reported rectangle region."
+  ]
+}

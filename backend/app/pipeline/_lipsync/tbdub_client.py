@@ -12,7 +12,7 @@ from ..lipsync import LipsyncError, LipsyncResult
 
 SOURCE_REVISION = '19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3'
 CHECKPOINT_SHA256 = '4e86900f9744b3650bfe58451ae89b3afba758233a3edf5947516268c1ea11e6'
-COMPOSITING_POLICY = 'source-face-mask-cuda-v1'
+COMPOSITING_POLICY = 'head-union-exterior-cuda-v2'
 _local = threading.local()
 
 

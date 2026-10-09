@@ -1,5 +1,11 @@
 # Remove the tinted face rectangle
 
+**Superseded after viewing review.** The v1 mask removed the rectangle but
+introduced mouth/beard artifacts on head turns. Raw generated-frame parity did
+not verify the final composite. See `head-compositing-2026-10-09.md` for the
+replacement and broader mouth protection checks. The measurements below describe
+the rejected v1 candidate.
+
 The branch comparison had a faint red rectangle around the presenter near
 35.8–36.5 seconds. The renderer color-corrected an entire square crop, including
 the backdrop, and pasted it through a square feather. Skin-based fitting alone

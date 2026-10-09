@@ -1,20 +1,26 @@
-"""Source-defined face support, with CUDA inference and no rectangular fallback."""
+"""Broad head support with exterior-only feathering on CUDA."""
 import hashlib
 import os
 from pathlib import Path
 import time
 
-POLICY = 'source-face-mask-cuda-v1'
+POLICY = 'head-union-exterior-cuda-v2'
 WEIGHTS_SHA256 = '468e13ca13a9b43cc0881a9f99083a430e9c0a38abd935431d1c28ee94b26567'
 FACE_CLASSES = (1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13)
 LIP_CLASSES = (11, 12, 13)
 
 
-def masks(source, generated, feather=17):
-    """Inward feather on source face; opaque source/generated lip union.
+HEAD_CLASSES = (*FACE_CLASSES, 9, 14, 17, 18)
 
-    Keep source hair/beard except immediately around edited lips. Background,
-    neck and clothes never enter the support. No temporal image blending.
+
+def masks(source, generated, feather=17):
+    """Keep the rendered head opaque; feather only outside its silhouette.
+
+    Skin, lips, beard/hair, ears and neck belong to one continuous edit region.
+    A source-only skin mask can cut through the translated mouth on a turn.
+    Union both silhouettes, bounded by a source-head neighborhood, and close
+    small segmentation holes. No internal lip/beard feather or temporal image
+    blending. The exterior margin accommodates changed mouth silhouettes.
     """
     import torch
     import torch.nn.functional as F
@@ -22,15 +28,19 @@ def masks(source, generated, feather=17):
         raise ValueError('Expected matching source/generated segmentation maps')
     if feather < 1 or feather % 2 == 0:
         raise ValueError('Use an odd mask feather width')
-    face = torch.isin(source, source.new_tensor(FACE_CLASSES))[:, None]
-    foreground = torch.isin(source, source.new_tensor((*FACE_CLASSES, 17)))[:, None]
-    lip = torch.isin(source, source.new_tensor(LIP_CLASSES)) | torch.isin(generated, generated.new_tensor(LIP_CLASSES))
-    # The lip union prevents blending an old mouth through a new mouth shape.
-    lip = F.max_pool2d(lip[:, None].float(), 9, stride=1, padding=4) > 0
-    lip &= foreground
-    coverage = F.avg_pool2d(face.float(), feather, stride=1, padding=feather//2)
-    alpha = ((coverage-.5)*2).clamp(0, 1)*face
-    return torch.where(lip, torch.ones_like(alpha), alpha), foreground
+    source_head = torch.isin(source, source.new_tensor(HEAD_CLASSES))[:, None]
+    generated_head = torch.isin(generated, generated.new_tensor(HEAD_CLASSES))[:, None]
+    neighborhood = F.max_pool2d(source_head.float(), 33, stride=1, padding=16) > 0
+    head = source_head | (generated_head & neighborhood)
+    # Close small false background holes, including mouth interiors and beard.
+    # Replicate padding prevents erosion at a crop edge.
+    dilated = F.max_pool2d(head.float(), 17, stride=1, padding=8)
+    closed = -F.max_pool2d(F.pad(-dilated, (8,8,8,8), mode='replicate'), 17, stride=1)
+    head = head | (closed > 0)
+    expanded = F.max_pool2d(head.float(), feather, stride=1, padding=feather//2)
+    exterior = F.avg_pool2d(expanded, feather, stride=1, padding=feather//2)
+    alpha = torch.where(head, torch.ones_like(exterior), exterior)
+    return alpha, alpha > 0
 
 
 class FaceParser:

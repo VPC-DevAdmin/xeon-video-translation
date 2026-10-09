@@ -229,7 +229,17 @@ class Engine:
             else:source_parsing=cached_parsing
             generated_parsing,generated_parse_seconds=self.face_parser.parse(generated)
             face_masks,source_support=masks(source_parsing,generated_parsing)
-            from .foreground import FACE_CLASSES
+            from .foreground import FACE_CLASSES, LIP_CLASSES
+            lip_pixels=torch.isin(source_parsing,source_parsing.new_tensor(LIP_CLASSES)) | torch.isin(generated_parsing,generated_parsing.new_tensor(LIP_CLASSES))
+            core_lips=lip_pixels[first:last]
+            core_alpha=face_masks[first:last,0]
+            partial_lips=int(((core_alpha < 1) & core_lips).sum())
+            if partial_lips:
+                raise ValueError('Head matte cuts through rendered lips; review this shot before rendering')
+            mouth_compositing={'lip_pixels':int(core_lips.sum()),
+                'partially_blended_lip_pixels':partial_lips,
+                'minimum_lip_alpha':float(core_alpha[core_lips].min()) if bool(core_lips.any()) else None,
+                'internal_beard_feather':False,'exterior_only_feather':True}
             face_coverage=torch.isin(source_parsing,source_parsing.new_tensor(FACE_CLASSES)).float().mean((1,2))
             if bool((face_coverage[first:last]<.02).any()):
                 raise ValueError('Source face segmentation is unreliable; review this shot before rendering')
@@ -255,6 +265,7 @@ class Engine:
             'peak_torch_reserved_bytes':torch.cuda.max_memory_reserved()}
         report.update({'crop_mode':getattr(req,'crop_mode','fixed'),'color_mode':getattr(req,'color_mode','baseline'),
             'frame_rois':frame_rois,'learned_diagnostics':learned,'compositing_policy':compositing_policy,
+            'mouth_compositing':mouth_compositing,
             'face_parser':{**self.face_parser.audit(),'source_seconds':source_parse_seconds,
                 'generated_seconds':generated_parse_seconds,'source_parse_reused':cached_parsing is not None,
                 'minimum_source_face_coverage':float(face_coverage[first:last].min())}})
