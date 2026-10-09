@@ -1,0 +1,7 @@
+{
+  "source": "https://raw.githubusercontent.com/bytedance/LatentSync/a229c3948406bc2cf6eaf4873e662e70c6a04746/latentsync/utils/mask.png",
+  "source_revision": "a229c3948406bc2cf6eaf4873e662e70c6a04746",
+  "sha256": "aa233251b9ff5691a1565a4108f0910ab1e5e7ad79a7bb2b741ab4d92c81053c",
+  "license": "Apache-2.0; ByteDance LatentSync",
+  "use": "Published LipForcing conditioning mask; not an output compositing matte"
+}

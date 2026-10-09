@@ -4,9 +4,11 @@ Branch: `quality/oct9-enhancements`. Accepted pipeline snapshot: `7042048`.
 No merge or production default promotion has occurred. New controls default to off.
 
 Follow-up: the tinted rectangle in `visual-v2` has a systemic compositing fix.
-The current comparison is `visual-v3-foreground`; see
-[the face-mask fix](foreground-compositing-2026-10-09.md). Source face masking
-is mandatory in the updated renderer, independently of the experiment switches.
+The tight `visual-v3-foreground` mask regressed head-turn mouths and was replaced
+by `visual-v4-head-exterior`; see [the broad head correction](head-compositing-2026-10-09.md).
+The next decoded-video, continuity and model comparisons are documented in
+[the follow-up implementation](quality-next-2026-10-09.md). Broad head compositing
+is mandatory in the branch renderer, independently of the experiment switches.
 
 ## Implemented
 
@@ -118,12 +120,12 @@ so schedule a quiet period for performance measurements.
    speakers, music and shot changes. Calibrate diagnostic reliability separately
    from perceptual ratings. Benchmark matched warmed workers under the same load.
 3. Stage model trials from `experiments/translation_quality/new-model-candidates.json`.
-   LipForcing's released 14B model still needs a CUDA adapter and separate storage;
+   The pinned LipForcing 14B CUDA adapter and isolated trials are now documented in `quality-next-2026-10-09.md`; separate model storage is provisioned.
    its advertised 31 FPS is for the unreleased 1.3B model. LTX Dub-It and SAM-Audio
    require provider access. No terms or access requests were submitted.
-4. Consider causal cross-window state only after measured benefit: it can serialize
-   workers and invalidate independent-window caching. This branch uses safer window
-   boundaries while keeping parallel rendering.
+4. Generated motion history is now an opt-in experiment with content-addressed
+   dependencies. It serializes dependent speaker windows and remains disabled
+   pending a demonstrated perceptual benefit; see `quality-next-2026-10-09.md`.
 5. Merge after user approval. Default promotion is a separate decision supported
    by the additional-video and performance comparisons.
 

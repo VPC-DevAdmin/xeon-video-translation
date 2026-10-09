@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 
 from ..config import settings
-from . import speech_candidates, duration_gate, speech_quality
+from . import speech_candidates, duration_gate, speech_quality, clause_timing
 
 
 def recognition_window(rows, index, audio_seconds, padding=.1):
@@ -67,6 +67,7 @@ def review(root, final):
         sf.write(segment, audio[round(start*rate):round(end*rate)], rate, subtype="PCM_24")
         expected = row.get("spoken_text", row["text"])
         verification = speech_candidates.verify(segment, json.loads((root/"translation.json").read_text())["target_language"], expected)
+        recognition_start=start
         attempts = [{"start": start, "end": end, "verification": verification}]
         # A single fixed context retry handles boundary-sensitive ASR. Require
         # both independent recognizers to match; retain the original failure
@@ -79,6 +80,7 @@ def review(root, final):
             attempts.append({"start": check_start, "end": check_end, "verification": alternative})
             if alternative["passed"] and alternative["whisper"]["matched"]:
                 verification = {**alternative, "review_required": True, "reason": "complete_match_with_edge_context"}
+                recognition_start=check_start
         timing_gate = None
         quality_gate = None
         if row.get('timing_gate') and row.get('source_activity'):
@@ -92,10 +94,18 @@ def review(root, final):
             quality_gate = {'target':delivered_quality,'assessment':speech_quality.assess(
                 row['automatic_quality']['source'],delivered_quality,row['source_activity'],
                 delivered_activity,json.loads((root/'translation.json').read_text())['target_language'])}
+        clause_gate=None
+        if row.get('clause_plan'):
+            clause_gate=clause_timing.assess(row['clause_plan'],verification['qwen']['words'],
+                shift=recognition_start-row['source_start'],
+                language=json.loads((root/'translation.json').read_text())['target_language'])
+        elif report.get('quality_enhancements',{}).get('clause_timing'):
+            clause_gate={'assessed':False,'passed':True,'review_required':True,'reason':'missing_stored_clause_plan'}
         checks.append({"line": index, "start": start, "end": end,
             "recognition_attempts": attempts, "verification": verification,
             **({'timing_gate':timing_gate} if timing_gate else {}),
-            **({'automatic_quality':quality_gate} if quality_gate else {})})
+            **({'automatic_quality':quality_gate} if quality_gate else {}),
+            **({'clause_timing':clause_gate} if clause_gate else {})})
     audit = {"policy": "delivery-review-speech-quality-v5", "video": {**video, "sequential_decode": "passed",
         "decoder": "CUDA NVDEC" if settings.resolved_device == "cuda" else "local CPU test"},
         "audio_seconds": round(len(audio)/rate, 3), "final_sha256": speech_candidates.sha256(final),
@@ -106,7 +116,14 @@ def review(root, final):
         "automatic_quality_checked_lines": sum(bool(c.get('automatic_quality')) for c in checks),
         "automatic_quality_failed_lines": sum(c.get('automatic_quality',{}).get('assessment',{}).get('passed') is False for c in checks),
         "automatic_quality_review_lines": sum(bool(c.get('automatic_quality',{}).get('assessment',{}).get('review_required')) for c in checks),
+        'clause_timing_checked_lines':sum(bool(c.get('clause_timing',{}).get('assessed')) for c in checks),
+        'clause_timing_failed_lines':sum(c.get('clause_timing',{}).get('passed') is False for c in checks),
+        'clause_timing_review_lines':sum(bool(c.get('clause_timing',{}).get('review_required')) for c in checks),
         "perceptual_quality_certified": False}
+    if report.get('quality_enhancements',{}).get('final_video_checks'):
+        from . import delivery_visual
+        visual=delivery_visual.review(root,final)
+        audit['visual']={k:v for k,v in visual.items() if k not in ('windows','decoder_audit')}
     (root/"delivery_review.json").write_text(json.dumps(audit, ensure_ascii=False, indent=2))
     report["delivery"] = {k:v for k,v in audit.items() if k != "lines"}
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2))
@@ -116,4 +133,6 @@ def review(root, final):
         raise RuntimeError(f"Delivered audio has {audit['timing_failed_lines']} timing failures; see delivery_review.json")
     if audit['automatic_quality_failed_lines']:
         raise RuntimeError(f"Delivered audio has {audit['automatic_quality_failed_lines']} automatic speech screening failures; see delivery_review.json")
+    if audit['clause_timing_failed_lines']:
+        raise RuntimeError(f"Delivered audio has {audit['clause_timing_failed_lines']} internal clause timing failures; see delivery_review.json")
     return audit

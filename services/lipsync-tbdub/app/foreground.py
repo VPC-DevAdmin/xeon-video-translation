@@ -77,3 +77,37 @@ class FaceParser:
                 parsed.append(self.net(values)[0].argmax(1).byte())
         torch.cuda.synchronize()
         return torch.cat(parsed), time.perf_counter()-started
+
+
+def stabilize_masks(alpha, rois):
+    """Three-frame median of exterior mattes in source-frame coordinates.
+
+    Preserve every currently opaque head pixel. Only alpha is filtered; RGB
+    images are never averaged. Caller must split shots before invoking this.
+    """
+    import torch
+    import torch.nn.functional as F
+    if alpha.ndim != 4 or alpha.shape[1] != 1 or len(alpha) != len(rois):
+        raise ValueError('Missing tracked matte coordinates')
+    h,w=alpha.shape[-2:]
+    yy,xx=torch.meshgrid(torch.arange(h,device=alpha.device),torch.arange(w,device=alpha.device),indexing='ij')
+    result=[]
+    for i,(x,y,size) in enumerate(rois):
+        aligned=[alpha[i:i+1]]
+        for j in (i-1,i+1):
+            if not 0<=j<len(alpha):continue
+            a,b,s=rois[j]
+            # Abrupt alignment changes need a fresh matte, not carried state.
+            if max(abs(x-a),abs(y-b),abs(size-s)) > .2*size:continue
+            grid=torch.stack([2*(x+size*(xx+.5)/w-a)/s-1,
+                              2*(y+size*(yy+.5)/h-b)/s-1],-1).float()[None]
+            aligned.append(F.grid_sample(alpha[j:j+1],grid,mode='bilinear',padding_mode='zeros',align_corners=False))
+        if len(aligned)==3:
+            median=torch.stack(aligned).median(0).values
+            # Bound exterior changes to the existing head's 16px neighborhood.
+            guard=F.max_pool2d((alpha[i:i+1]==1).float(),33,stride=1,padding=16)
+            filtered=torch.where(alpha[i:i+1]==1,torch.ones_like(median),median*guard)
+        else:filtered=alpha[i:i+1]
+        result.append(filtered)
+    values=torch.cat(result)
+    return values,values>0

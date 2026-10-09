@@ -182,6 +182,30 @@ class Engine:
         references=torch.cat([crops[:1].expand(motion,-1,-1,-1),crops,crops[-1:].expand(chunks*stride-count,-1,-1,-1)],dim=0)
         motion_video=preprocess_video(references[:motion],self.pipeline.torch_dtype,self.pipeline.device)[0]
         motion_latents=None
+        motion_context=None
+        if getattr(req,'motion_context_path',None):
+            context=Path(req.motion_context_path)
+            if (req.motion_context_sha256!=checksum(context)
+                or req.motion_source_sha256!=media_checksum(track_source)
+                or req.motion_face_identity!=identity):
+                raise ValueError('Generated motion context differs from source or speaker identity')
+            context_decoder=SequentialCudaDecoder(context)
+            start=req.motion_context_start_frame
+            if start+motion>len(context_decoder):raise ValueError('Generated motion context lacks five real frames')
+            index=0;values=[]
+            while index<start+motion:
+                n=min(4,start+motion-index);batch=context_decoder.read(n)
+                lo=max(0,start-index)
+                if lo<n:values.append(batch[lo:])
+                index+=n
+            x0,y0,s0=frame_rois[0] if frame_rois is not None else roi
+            carried=torch.cat(values)[:,:,y0:y0+s0,x0:x0+s0]
+            carried=F.interpolate(carried.float(),(512,512),mode='bilinear',align_corners=False,antialias=True).round().byte()
+            motion_video=preprocess_video(carried,self.pipeline.torch_dtype,self.pipeline.device)[0]
+            motion_context={'policy':'generated-pixel-motion-context-v1','context_sha256':req.motion_context_sha256,
+                'source_sha256':req.motion_source_sha256,'identity':identity,'frames':motion,
+                'start_frame':start,'device':'cuda','decoder_audit':context_decoder.audit()}
+            del context_decoder,carried,values,batch
         hubert=self.conditioning.get(audio_key)
         segments=[]
         torch.cuda.reset_peak_memory_stats()
@@ -229,6 +253,9 @@ class Engine:
             else:source_parsing=cached_parsing
             generated_parsing,generated_parse_seconds=self.face_parser.parse(generated)
             face_masks,source_support=masks(source_parsing,generated_parsing)
+            if getattr(req,'stabilize_matte',False):
+                from .foreground import stabilize_masks
+                face_masks,source_support=stabilize_masks(face_masks,frame_rois or [roi]*count)
             from .foreground import FACE_CLASSES, LIP_CLASSES
             lip_pixels=torch.isin(source_parsing,source_parsing.new_tensor(LIP_CLASSES)) | torch.isin(generated_parsing,generated_parsing.new_tensor(LIP_CLASSES))
             core_lips=lip_pixels[first:last]
@@ -265,10 +292,22 @@ class Engine:
             'peak_torch_reserved_bytes':torch.cuda.max_memory_reserved()}
         report.update({'crop_mode':getattr(req,'crop_mode','fixed'),'color_mode':getattr(req,'color_mode','baseline'),
             'frame_rois':frame_rois,'learned_diagnostics':learned,'compositing_policy':compositing_policy,
-            'mouth_compositing':mouth_compositing,
+            'mouth_compositing':mouth_compositing,'motion_context':motion_context,
+            'matte_stabilization':bool(getattr(req,'stabilize_matte',False)),
             'face_parser':{**self.face_parser.audit(),'source_seconds':source_parse_seconds,
                 'generated_seconds':generated_parse_seconds,'source_parse_reused':cached_parsing is not None,
                 'minimum_source_face_coverage':float(face_coverage[first:last].min())}})
+        if getattr(req,'encoded_video_checks',False):
+            from types import SimpleNamespace
+            from .export_review import review
+            checked=review(SimpleNamespace(video_path=str(output),source_path=str(source),audio_path=str(audio),
+                source_first_frame=first,audio_offset_frames=first,cut_frames=[],
+                windows=[{'start_frame':0,'end_frame':last-first,'roi':roi,
+                    'frame_rois':None if frame_rois is None else frame_rois[first:last]}]),self.face_parser)
+            report['encoded_diagnostics']={**checked['windows'][0],
+                'policy':checked['policy'],'scope':checked['scope'],'device':checked['device'],
+                'cpu_offload':False,'video_sha256':checked['video_sha256'],
+                'seconds':checked['seconds'],'perceptual_quality_certified':False}
         output.with_suffix('.quality.json').write_text(json.dumps(report,indent=2))
         progress_path.write_text(json.dumps({'phase':'completed','progress':1.0}))
         return report

@@ -38,6 +38,13 @@ class RenderRequest(BaseModel):
     color_mode:Literal['baseline','stable_skin']='baseline'
     crop_mode:Literal['fixed','tracked']='fixed'
     learned_video_checks:bool=False
+    encoded_video_checks:bool=False
+    stabilize_matte:bool=False
+    motion_context_path:str|None=None
+    motion_context_start_frame:int=Field(0,ge=0)
+    motion_context_sha256:str|None=Field(None,pattern=r'^[0-9a-f]{64}$')
+    motion_source_sha256:str|None=Field(None,pattern=r'^[0-9a-f]{64}$')
+    motion_face_identity:int|None=Field(None,ge=0,le=15)
 
 
 def checked_path(value, exists=True):
@@ -57,13 +64,15 @@ def ready():
             'conditioning_cache':_engine.conditioning.audit(),
             'compositing_policy':_engine.face_parser.audit()['policy'],
             'face_parser':_engine.face_parser.audit(),
-            'encoder':os.environ.get('TBDUB_ENCODER','legacy')}
+            'encoder':os.environ.get('TBDUB_ENCODER','legacy'),
+            'quality_capabilities':['decoded-video-review-v1','exterior-matte-stabilization-v1','generated-motion-context-v1']}
 
 
 @app.post('/lipsync')
 def render(req:RenderRequest):
     inputs=[checked_path(req.video_path),checked_path(req.audio_path)]
     if req.face_track_source: inputs.append(checked_path(req.face_track_source))
+    if req.motion_context_path: inputs.append(checked_path(req.motion_context_path))
     output=checked_path(req.output_path,exists=False)
     if output in inputs or output.suffix!='.mp4': raise HTTPException(400,'Use a separate MP4 output path')
     if _engine is None: raise HTTPException(503,'GPU models are still loading')
@@ -116,3 +125,33 @@ def face_tail(req:PatchRequest):
         raise HTTPException(422,str(exc)) from exc
     except Exception as exc:
         raise HTTPException(500,f'{type(exc).__name__}: {exc}') from exc
+
+
+class ReviewWindow(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    start_frame:int=Field(ge=0)
+    end_frame:int=Field(gt=0)
+    roi:tuple[int,int,int]
+    frame_rois:list[tuple[int,int,int]]|None=Field(None,max_length=450)
+
+
+class VideoReviewRequest(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    video_path:str
+    source_path:str
+    audio_path:str
+    source_first_frame:int=Field(0,ge=0)
+    audio_offset_frames:int=Field(0,ge=0)
+    windows:list[ReviewWindow]=Field(min_length=1,max_length=512)
+    cut_frames:list[int]=Field(default_factory=list,max_length=10000)
+
+
+@app.post('/video-review')
+def video_review(req:VideoReviewRequest):
+    for path in (req.video_path,req.source_path,req.audio_path):checked_path(path)
+    if _engine is None:raise HTTPException(503,'GPU service is loading')
+    from .export_review import review
+    try:
+        with _lock:return review(req,_engine.face_parser)
+    except ValueError as exc:raise HTTPException(422,str(exc)) from exc
+    except Exception as exc:raise HTTPException(500,f'{type(exc).__name__}: {exc}') from exc

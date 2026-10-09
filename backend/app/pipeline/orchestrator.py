@@ -1403,7 +1403,9 @@ async def _run_stage_mux(
 
     try:
         result = await blocking_call(_do)
-        if state.tts_backend == "moss" and settings.tts_speech_qc_enabled:
+        from ..options import enhancement_options
+        if ((state.tts_backend == "moss" and settings.tts_speech_qc_enabled)
+            or enhancement_options(state.options).get('final_video_checks')):
             from . import delivery_review
             delivery = await blocking_call(lambda: delivery_review.review(out_path.parent, out_path))
             result["delivery_review"] = {k:v for k,v in delivery.items() if k != "lines"}

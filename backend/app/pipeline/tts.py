@@ -1829,6 +1829,7 @@ def _synthesize_per_segment(
                     source_speaker = [s for s in reference_segments if s.get('speaker')==segment.get('speaker')]
                     final_plan = clause_timing.plan(cache/'clause-plans',source_speaker,
                         t['start']+offset,t['start']+offset+t['source_seconds'],t['spoken_text'])
+                    t['clause_plan'] = final_plan
                     t['clause_timing'] = clause_timing.assess(final_plan,final_verification['qwen']['words'],shift=placed-t['start'],language=target_language)
                     if not t['clause_timing']['passed']:
                         (cache/f"segment-{t['segment']}.clause-review.json").write_text(json.dumps(t,ensure_ascii=False,indent=2))

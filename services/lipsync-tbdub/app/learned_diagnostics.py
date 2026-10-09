@@ -71,7 +71,7 @@ class Engine:
         self.flow.load_state_dict(torch.load(root/'raft_small.pth',map_location='cuda',weights_only=True),strict=True)
         self.manifest=manifest
 
-    def evaluate(self,generated,reference,audio,first,last):
+    def evaluate(self,generated,reference,audio,first,last,*,audio_start_frame=0,audio_frames=None):
         import torch
         import torch.nn.functional as F
         import torchaudio.functional as audio_ops
@@ -81,7 +81,11 @@ class Engine:
                 raise RuntimeError('Video diagnostic model offloaded from CUDA')
         if generated.device.type!='cuda' or reference.device.type!='cuda':raise RuntimeError('Video diagnostics need CUDA crops')
         started=time.perf_counter()
-        data,rate=sf.read(audio,dtype='float32',always_2d=True)
+        rate=sf.info(audio).samplerate
+        data,rate=sf.read(audio,dtype='float32',always_2d=True,
+            start=round(audio_start_frame*rate/25),
+            frames=-1 if audio_frames is None else round(audio_frames*rate/25))
+        if not len(data):raise ValueError('Diagnostic audio range is empty')
         wave=torch.as_tensor(data,device='cuda').mean(-1)
         if rate!=16000:wave=audio_ops.resample(wave,rate,16000)
         coeff=mfcc(wave)
@@ -134,7 +138,7 @@ class Engine:
             'cpu_offload':False,'calibrated':False,'perceptual_rating':False,'seconds':time.perf_counter()-started}
 
 
-def evaluate(*args):
+def evaluate(*args,**kwargs):
     global _engine
     if _engine is None:_engine=Engine()
-    return _engine.evaluate(*args)
+    return _engine.evaluate(*args,**kwargs)

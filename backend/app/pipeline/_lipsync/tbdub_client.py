@@ -106,7 +106,7 @@ def run(video_in,audio_in,output_path,progress=None,quality_overrides=None):
 
 def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
     payload={'video_path':str(video_in),'audio_path':str(audio_in),'output_path':str(output_path)}
-    for key in ('face_track_source','face_track_offset_frames','face_track_identity','output_start_frame','output_end_frame','seed','verify_pixels','color_mode','crop_mode','learned_video_checks'):
+    for key in ('face_track_source','face_track_offset_frames','face_track_identity','output_start_frame','output_end_frame','seed','verify_pixels','color_mode','crop_mode','learned_video_checks','encoded_video_checks','stabilize_matte','motion_context_path','motion_context_start_frame','motion_context_sha256','motion_source_sha256','motion_face_identity'):
         value=(quality_overrides or {}).get(key)
         if value is not None: payload[key]=value
     req=urllib.request.Request(url+'/lipsync',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
@@ -165,3 +165,19 @@ def _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_fr
             or not output.is_file() or output.stat().st_size==0):
         raise LipsyncError('TBDub did not verify the face-tail output')
     return result['report']
+
+
+def review_video(video, source, audio, windows, *, cut_frames=()):
+    with renderer_session() as url:
+        with urllib.request.urlopen(url+'/ready',timeout=30) as response:ready=json.load(response)
+        if 'decoded-video-review-v1' not in ready.get('quality_capabilities',[]):
+            raise LipsyncError('GPU worker does not implement decoded-video review')
+        payload={'video_path':str(video),'source_path':str(source),'audio_path':str(audio),
+            'windows':windows,'cut_frames':list(cut_frames)}
+        req=urllib.request.Request(url+'/video-review',data=json.dumps(payload).encode(),
+            headers={'Content-Type':'application/json'})
+        try:
+            with urllib.request.urlopen(req,timeout=settings.tbdub_timeout_seconds) as response:return json.load(response)
+        except urllib.error.HTTPError as exc:
+            detail=exc.read(4096).decode(errors='replace')
+            raise LipsyncError(f'Decoded video review failed ({exc.code}): {detail}') from exc

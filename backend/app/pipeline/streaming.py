@@ -47,6 +47,16 @@ log = logging.getLogger(__name__)
 FPS = 25
 
 
+def frozen_window_seed(overrides):
+    """Benchmark-only accepted seed replay; each resolved seed enters the cache key."""
+    value=dict(overrides);plan=value.pop('frozen_window_seeds',None)
+    if plan is not None:
+        key=f"{value.get('face_track_identity')}:{value['face_track_offset_frames']}"
+        if key not in plan or type(plan[key])!=int:raise ValueError('Frozen seed plan does not cover this window')
+        value['seed']=plan[key]
+    return value
+
+
 @dataclass
 class Span:
     index: int
@@ -399,7 +409,7 @@ class StreamJob:
         from ..options import enhancement_options
         self.enhancements = enhancement_options(self.options)
         self.quality_overrides = {**self.quality_overrides,**{k:self.enhancements[k] for k in
-            ('color_mode','crop_mode','learned_video_checks') if k in self.enhancements}}
+            ('color_mode','crop_mode','learned_video_checks','encoded_video_checks','stabilize_matte') if k in self.enhancements}}
         self.audit_windows: list[dict] = []
         self.emit = emit
         self.cancel = cancel
@@ -491,7 +501,9 @@ class StreamJob:
             'compositing_policy':COMPOSITING_POLICY,
             'speech':digest(audio),'left':left,'start':span.end,'end':end,
             'face':self.faces.get(span.speaker),'seed':self.quality_overrides.get('seed',42),
-            'renderer_revision':settings.tbdub_render_revision})
+            'renderer_revision':settings.tbdub_render_revision,
+            'quality_overrides':self.quality_overrides,
+            'motion_context':{k:v for k,v in getattr(self,'_continuity_tail_context',{}).items() if k!='motion_context_path'}})
         record = _cached_output(path,fingerprint)
         reused = record is not None
         if record is None:
@@ -505,6 +517,8 @@ class StreamJob:
                 'face_track_identity':self.faces[span.speaker],
                 'output_start_frame':round((span.end-left)*FPS),
                 'output_end_frame':round((end-left)*FPS)}
+            opts.update(getattr(self,'_continuity_tail_context',{}))
+            opts=frozen_window_seed(opts)
             try:
                 lipsync.run('tbdub',source,sound,path,quality_overrides=opts)
                 report = json.loads(path.with_suffix('.quality.json').read_text())
@@ -536,6 +550,7 @@ class StreamJob:
         from .lipsync import prepare as prepare_window
         from ._lipsync.tbdub_client import COMPOSITING_POLICY
 
+        self._continuity_tail_context={}
         windows = render_windows(span, self.window, self.overlap, self.backend)
         if self.backend=='tbdub' and getattr(self,'enhancements',{}).get('boundary_planning'):
             from . import duration_gate,render_boundaries
@@ -560,7 +575,7 @@ class StreamJob:
                 merged["face_track_identity"] = self.faces[span.speaker]
             if self.steps is not None:
                 merged["num_inference_steps"] = self.steps
-            return merged
+            return frozen_window_seed(merged)
 
         def cut(i: int):
             s, e, left, right = windows[i]
@@ -587,6 +602,7 @@ class StreamJob:
 
         fingerprints = [_fingerprint({"policy": "translation-render-reviewed-v1", "input": self.input_hash,
             "profile": self.options.get("translation_profile", "fast"),
+            "enhancements":getattr(self,"enhancements",{}),
             "incoming_face_tail": {k:v for k,v in self.pending_tail.items() if k != "path"} if self.pending_tail and w[0] < self.pending_tail["end"] else None,
             "speech": digest(span_audio), "window": w, "overrides": cache_overrides(w[2]),
             "backend": self.backend, "revision": settings.model_revision,
@@ -601,7 +617,7 @@ class StreamJob:
             from ._lipsync.tbdub_client import worker_count
             with ThreadPoolExecutor(max_workers=1,thread_name_prefix='tbdub-tail') as tail_pool:
                 tail = None
-                if settle_end is not None and worker_count()>1:
+                if settle_end is not None and worker_count()>1 and not getattr(self,'enhancements',{}).get('motion_continuity'):
                     tail = tail_pool.submit(self._prepare_settle_tail,span,span_audio,windows[-1][2],settle_end)
                 result = self._parallel_tbdub_windows(span, span_audio, next_index, windows,
                                                       parts, cached, fingerprints, cut, overrides)
@@ -692,9 +708,19 @@ class StreamJob:
         from concurrent.futures import ThreadPoolExecutor
         from . import render_review
         from ._lipsync.tbdub_client import renderer_session, worker_count
-        workers = max(1, worker_count())
+        continuity=getattr(self,'enhancements',{}).get('motion_continuity',False)
+        workers = 1 if continuity else max(1, worker_count())
 
         def render_one(i):
+            motion={}
+            if continuity and i>0:
+                from . import render_continuity
+                motion=render_continuity.payload(parts[i-1],windows[i-1][0],windows[i-1][1],
+                    windows[i][2],self.faces.get(span.speaker),self.input_hash,getattr(self,'shot_cuts',[]))
+                fingerprints[i]=_fingerprint({'base':fingerprints[i],
+                    'motion_context':render_continuity.cache_identity(motion)})
+                cached[i]=_cached_output(parts[i],fingerprints[i])
+            if i==len(windows)-1:self._continuity_tail_context=motion
             if cached[i] is not None:
                 return (cached[i].get('audit'), 0., 0.)
             self._check_cancel()
@@ -704,11 +730,12 @@ class StreamJob:
             self._check_cancel()
             s, e, left, right = windows[i]
             opts = {**overrides(left), 'output_start_frame':round((s-left)*FPS),
-                    'output_end_frame':round((e-left)*FPS)}
+                    'output_end_frame':round((e-left)*FPS),**motion}
             output = self.root / f'rendered-{span.index:03d}-{i:03d}.mp4'
             with renderer_session():
                 audit = render_review.render(lipsync.run, 'tbdub', source, sound, output, opts,
-                    quality=self.options.get('translation_profile') == 'quality')
+                    quality=self.options.get('translation_profile') == 'quality',
+                    retries=getattr(self,'enhancements',{}).get('retake_trials',1))
             return audit, time.perf_counter()-prepared, prepared-began
 
         futures = {}
@@ -723,7 +750,7 @@ class StreamJob:
                     # Queue the next window before publishing this one so its
                     # preparation and GPU work overlap CPU/container export.
                     following = i+workers
-                    if following < len(windows):
+                    if following < len(windows) and not continuity:
                         futures[following] = pool.submit(render_one, following)
                     assembly_started = time.perf_counter()
                     part = parts[i]
@@ -750,6 +777,8 @@ class StreamJob:
                         'assembly_seconds':round(time.perf_counter()-assembly_started,3),
                         'worker':(audit or {}).get('worker_url'),'reused':cached[i] is not None})
                     next_index += 1
+                    if continuity and following < len(windows):
+                        futures[following] = pool.submit(render_one, following)
                     for scratch in (rendered, self.root/f'source-{span.index:03d}-{i:03d}.mp4',
                                     self.root/f'audio-{span.index:03d}-{i:03d}.wav'):
                         scratch.unlink(missing_ok=True)
@@ -882,7 +911,7 @@ class StreamJob:
                       for w in self.audit_windows for key in ("chin_texture_review_frames", "upper_face_review_frames")
                       for frame in w["audit"].get("appearance_diagnostics", {}).get(key, [])}),
                   "max_speech_speed": max((r.get("speed", 1) for r in rows), default=1),
-                  "audio": audio_audit, "windows": self.audit_windows}
+                  "audio": audio_audit, "source_cut_frames":getattr(self,"shot_cuts",[]), "windows": self.audit_windows}
         (self.dir / "quality_report.json").write_text(json.dumps(report, indent=2))
         changed = sum(p.end - p.start for p in self.pieces if p.kind == "speech")
         return {"spans": len(spans), "pieces": len(self.pieces), "speech_seconds": round(changed, 2),

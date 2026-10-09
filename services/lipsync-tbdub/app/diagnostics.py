@@ -39,7 +39,7 @@ def temporal_audit(generated, reference, first=0, last=None, fps=25):
             'generated_motion_mean':float(gd[lo:hi].mean()) if hi>lo else 0.}
 
 
-def appearance_audit(generated, reference, first, last):
+def appearance_audit(generated, reference, first, last, source_labels=None):
     """CUDA texture/identity proxies. Flag review; never claim human realism.
 
     The chin region can include facial hair. Source texture may change with
@@ -55,8 +55,31 @@ def appearance_audit(generated, reference, first, last):
         gray = value.mean(1, keepdim=True)
         return (gray-F.avg_pool2d(gray, 3, 1, 1)).abs().mean((1,2,3))
     source_detail, generated_detail = detail(r[chin]), detail(g[chin])
+    assessed=True;scope='fixed crop proxy'
+    if source_labels is not None:
+        labels=source_labels[first:last]
+        if labels.shape!=(len(g),h,w) or labels.device!=g.device:
+            raise ValueError('Appearance labels must match source crops')
+        lip=torch.isin(labels,labels.new_tensor([11,12,13]))[:,None]
+        rows=torch.arange(h,device=g.device)[None,None,:,None]
+        count=lip.sum((2,3),keepdim=True)
+        center=(lip*rows).sum((2,3),keepdim=True)/count.clamp_min(1)
+        # Max over a square is exactly separable; avoid O(kernel^2) mask work.
+        from .pooling import dilate
+        oral_neighborhood=dilate(lip.float(),101)>0
+        region=oral_neighborhood & (rows>=center-20) & torch.isin(labels,labels.new_tensor([1,17]))[:,None]
+        pixels=region.sum((1,2,3));valid=(count.flatten()>0)&(pixels>=40)
+        def masked_detail(value):
+            gray=value.mean(1,keepdim=True)
+            high=(gray-F.avg_pool2d(gray,3,1,1)).abs()
+            return (high*region).sum((1,2,3))/pixels.clamp_min(1)
+        source_detail,generated_detail=masked_detail(r),masked_detail(g)
+        assessed=bool(valid.all());scope='source-segmented peri-oral skin/hair texture proxy'
     ratio = generated_detail / source_detail.clamp_min(.1)
     loss = (source_detail > 1.5) & (ratio < .55)
+    if source_labels is not None:
+        loss &= valid
+        ratio=torch.where(valid,ratio,torch.ones_like(ratio))
     # Upper face is outside the generated mouth. Large changes warrant review.
     upper_delta = (g[:,:,:int(.40*h)]-r[:,:,:int(.40*h)]).abs().mean((1,2,3))
     identity_review = upper_delta > 20
@@ -64,5 +87,6 @@ def appearance_audit(generated, reference, first, last):
             "chin_texture_review_frames": (torch.nonzero(loss).flatten()+first).cpu().tolist(),
             "upper_face_review_frames": (torch.nonzero(identity_review).flatten()+first).cpu().tolist(),
             "chin_texture_ratio_median": float(ratio.median()),
+            "chin_texture_assessed": assessed,"chin_texture_scope":scope,
             "upper_face_delta_mean": float(upper_delta.mean()),
             "learned_beard_mask": False, "learned_identity_check": False}

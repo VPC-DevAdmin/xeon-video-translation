@@ -1,0 +1,9 @@
+# Isolated experimental runtime. No production service/image is replaced.
+FROM polyglot-demo/lipsync-tbdub:gpu
+ARG LIPFORCING_REVISION=fc864771eb347ca3ccaaef9c0b583ff6ccc9f184
+RUN git init /opt/LipForcing && cd /opt/LipForcing && git remote add origin https://github.com/cvlab-kaist/LipForcing.git && git fetch --depth=1 origin ${LIPFORCING_REVISION} && git checkout --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = "${LIPFORCING_REVISION}" && printf '%s' "${LIPFORCING_REVISION}" > SOURCE_REVISION
+# Our adapter supplies GPU tracking/crops; upstream CPU face detection is unused.
+RUN sed '/^insightface/d; /^onnxruntime/d; /^peft$/c\peft==0.17.1' /opt/LipForcing/requirements.txt > /tmp/lipforcing-requirements.txt && pip install -r /tmp/lipforcing-requirements.txt && pip install -e /opt/LipForcing --no-deps
+ENV PYTHONPATH=/gpu:/opt/LipForcing:/opt/LipForcing/scripts/inference LIPFORCING_DISABLE_FLEX_ATTENTION=1 LIPFORCING_COMPILE=false
+WORKDIR /trial
+CMD ["sleep","infinity"]

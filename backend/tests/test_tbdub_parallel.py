@@ -127,6 +127,27 @@ def test_failed_window_never_publishes_later_window(tmp_path,monkeypatch):
     assert not parts[2].with_suffix('.cache.json').exists()
 
 
+def test_continuity_waits_for_committed_previous_core(tmp_path,monkeypatch):
+    job,cut,calls,published,peak=make_job(tmp_path,monkeypatch)
+    job.enhancements={'motion_continuity':True,'retake_trials':0}
+    job.faces={'S0':0};job.input_hash='source';job.shot_cuts=[]
+    windows=[(0,8,0,8.4),(8,16,7.6,16.4),(16,24,15.6,24)]
+    parts=[tmp_path/f'part-000-{i:03d}.mp4' for i in range(3)]
+    original=streaming.lipsync.run
+    def render(*args,**kwargs):
+        i=int(args[1].stem.split('-')[-1])
+        if i:
+            assert parts[i-1].with_suffix('.cache.json').exists()
+            assert kwargs['quality_overrides']['motion_context_sha256']==streaming.digest(parts[i-1])
+            assert len(published)==i
+        return original(*args,**kwargs)
+    monkeypatch.setattr(streaming.lipsync,'run',render)
+    job._parallel_tbdub_windows(streaming.Span(0,0,24,[0],'S0'),tmp_path/'span.wav',0,
+        windows,parts,[None]*3,['a','b','c'],cut,lambda left:{'seed':42})
+    assert peak()==1 and published==[(0,b'0'),(1,b'1'),(2,b'2')]
+    assert calls[1][1]['motion_context_start_frame']==185
+
+
 def test_tail_runs_concurrently_but_commits_after_incoming_tail_is_consumed(tmp_path,monkeypatch):
     job=streaming.StreamJob.__new__(streaming.StreamJob)
     job.root=tmp_path;job.input=tmp_path/'input.mp4';job.input.write_bytes(b'source')

@@ -55,9 +55,18 @@ class QualityEnhancements(BaseModel):
     color_mode: Literal["baseline", "stable_skin"] = "baseline"
     crop_mode: Literal["fixed", "tracked"] = "fixed"
     learned_video_checks: bool = False
+    encoded_video_checks: bool = False
+    final_video_checks: bool = False
+    stabilize_matte: bool = False
+    motion_continuity: bool = False
+    retake_trials: int = Field(1, ge=0, le=3)
 
     @model_validator(mode='after')
     def dependent_controls(self):
+        if (self.stabilize_matte or self.motion_continuity) and not self.boundary_planning:
+            raise ValueError('Matte/motion continuity requires shot-aware boundary planning')
+        if self.retake_trials != 1 and not self.encoded_video_checks:
+            raise ValueError('Additional retakes require encoded video checks')
         if self.separated_reference and not self.reference_selection:
             raise ValueError('Separated references require scored reference selection')
         if self.phonemes and self.speech_control=='baseline':
