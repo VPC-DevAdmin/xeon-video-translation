@@ -32,8 +32,9 @@ no new model was substituted into production during local implementation.
   against MOSS using the same speaker references and exact scripts.
 - [ ] Run resize/VAE ablations and fixed-audio visual trials on the difficult
   passages, then fresh decoded-video and full benchmark comparisons.
-- [ ] Obtain LTX provider access, verify adapter/base asset provenance, execute
-  joint-AV trials and audit/port upstream media I/O before considering production.
+- [x] Obtain LTX provider access, verify adapter/base asset provenance and execute
+  the bounded joint-AV trial.
+- [ ] Audit/port upstream LTX media I/O before considering production.
 - [ ] Blinded paired review on several unseen clips; promote only after quality
   is at least the accepted floor. Keep timings/VRAM measured, not inferred.
 
@@ -107,3 +108,63 @@ to its pre-existing QC load, and reserved GPU 2 was excluded throughout.
 Trial output SHA256:
 `55a1849cedf9b11c7bb5f3e7dc711feb5137035e41f72bdbb42eba942090a773`.
 Local review files: `/Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/ltx-provision-oct10/`.
+
+## October 10: fixed-audio LTX experiment
+
+The user rejected joint Dub-It's voice change. Preserve Seamus/Chris voice
+identity over a native Spanish accent. The new opt-in adapter clamps the accepted
+audio latent in both denoising stages while retaining the Dub-It video reference.
+The upstream checkout and serving defaults stay unchanged. This is an experimental
+conditioning combination rather than an official fixed-audio Dub-It feature.
+
+Two 121-frame, 25 fps, 640px trials completed on GPU 7: original English audio
+reference (Trial A) and accepted Spanish audio reference (Trial B). Each stage's
+audio latent matched a pre-stage clone exactly; final decoded PCM and sample count
+matched the accepted 24-bit ALAC reference exactly. The audio decoder was bypassed.
+Mono was duplicated on CUDA only for model conditioning and upstream intermediate
+export. Delivery copied the original mono audio stream. These fixes resolved the
+encoder and exporter stereo requirements encountered in the first two attempts.
+
+Fresh matched-excerpt benchmark, source timeline 3.84–8.68 seconds:
+
+| Measure | Accepted V8 | Joint Dub-It | A: original reference | B: Spanish reference |
+| --- | ---: | ---: | ---: | ---: |
+| Mouth quality mean ↑ | 19.0552 | 22.4984 | 21.8677 | 21.7980 |
+| Mouth quality p05 ↑ | 16.6122 | 16.2215 | 16.7273 | 16.2795 |
+| Mouth quality minimum ↑ | 16.1939 | 15.3925 | 15.7376 | 15.7845 |
+| Face quality mean ↑ | 0.3349 | 0.3291 | 0.3286 | 0.3307 |
+| SyncNet offset estimate | 0 ms | -80 ms | -120 ms | -120 ms |
+| SyncNet confidence | 7.2006 | 3.0900 | 3.0785 | 3.0439 |
+
+All image metrics assessed 121/121 frames. Original/V7/V8/joint measurements
+reproduced the earlier matched benchmark exactly; weights and formulas stayed
+frozen. Scores predict image quality, not realism percentages. SyncNet thresholds
+remain provisional. The two-minute aggregate and short crop results are separate.
+The accepted ALAC reference had already been prepared from V8; this experiment
+preserves that reference exactly, including its earlier 24-bit preparation.
+
+The voice-preservation objective passed, but the visual/alignment quality floor
+has not passed. A has a stronger mouth fifth percentile than B; both retain weaker
+minimum mouth frames and lower average face quality than V8. Keep V8 accepted.
+Next investigate a bounded conditioning-time sweep, with unchanged delivery audio
+and source timeline, complete-sentence boundary checks and new difficult passages.
+Do not apply a global audio shift based solely on the estimated SyncNet offset.
+
+Successful cold containers took 132.65 seconds (A) and 131.82 seconds (B), including
+74 GB model checksum verification and loading. The six-way benchmark took 76.83
+seconds. These are not warm production throughput measurements. 19 targeted
+checks passed, including real FFmpeg ALAC stream-copy/PCM verification, frozen
+input guards and reserved-GPU mapping regressions. Actual GPU runs verified both
+audio freeze stages. Review copies retain the identical H.264 video bitstream and
+compress only audio to AAC for browser playback.
+
+The temporary containers were removed after evidence capture. GPU 7 returned to
+its existing QC workload. GPU 2 was excluded from every trial allocation and remains
+reserved for the user's other workload. No model was promoted or branch merged.
+
+GPU-tested adapter SHA256:
+`a74ca5c61a3d0dbd8e6bb547011e65a27d18838a97c610b8b1edbd3caddd3b65`.
+PCM SHA256 in both lossless-audio exports:
+`4b60c7d127938396a06635a4160f8682359b30a973006772debdd7760d59fe12`.
+Local review and raw evidence:
+`/Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/ltx-fixed-audio-oct10/`.

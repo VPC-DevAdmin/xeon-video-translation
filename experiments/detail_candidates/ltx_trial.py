@@ -19,6 +19,8 @@ DUBIT_REVISION='1456334c3d69924de5083e553733b108ed1147f2'
 
 
 def command(config):
+    mode=config.get('mode','joint-av')
+    if mode not in ('joint-av','fixed-audio'):raise ValueError('Unknown LTX trial mode')
     required=('checkpoint','gemma_root','spatial_upsampler','dubit_lora')
     if config.get('model_family')!='LTX-2.3' or config.get('dubit_revision')!=DUBIT_REVISION:
         raise ValueError('Use the validated LTX-2.3 Dub-It family and pinned adapter')
@@ -43,11 +45,22 @@ def command(config):
     output=path_inside(config['output_video'],config['jobs_root'],False)
     if source==output or output.suffix!='.mp4':raise ValueError('Use a separate MP4 output')
     prompt=f'A person is speaking {config["language"]}, saying: "{config["dialogue"]}"'
-    return [sys.executable,'-m','ltx_pipelines.dubit','--distilled-checkpoint-path',models['checkpoint'],
+    argv=[sys.executable,'-m','ltx_pipelines.dubit','--distilled-checkpoint-path',models['checkpoint'],
         '--gemma-root',models['gemma_root'],'--spatial-upsampler-path',models['spatial_upsampler'],
         '--lora',models['dubit_lora'],'1.0','--reference-video',str(source),'--reference-strength','1.0',
         '--height',str(config['height']),'--width',str(config['width']),'--seed',str(config.get('seed',42)),
         '--prompt',prompt,'--offload','none','--output-path',str(output)]
+    if mode=='fixed-audio':
+        audio=path_inside(config['target_audio'],config['jobs_root'],False)
+        checksum=config.get('target_audio_sha256','')
+        if (audio in (source,output) or not isinstance(checksum,str)
+            or len(checksum)!=64 or any(c not in '0123456789abcdef' for c in checksum)):
+            raise ValueError('Seal separate accepted target audio with SHA256')
+        reference=config.get('audio_reference_mode','target')
+        if reference not in ('source','target'):raise ValueError('Unknown audio reference mode')
+        argv=[sys.executable,str(Path(__file__).with_name('ltx_fixed_audio.py')),*argv[3:],
+              '--target-audio',str(audio),'--audio-reference-mode',reference]
+    return argv
 
 
 def visible_gpu_index(config,inventory,visible):
@@ -87,6 +100,9 @@ def run(config,source_root,*,inventory):
     for path,checksum in manifest.items():
         if digest(path)!=checksum:raise ValueError('LTX asset checksum mismatch')
     if digest(config['source_video'])!=config['source_sha256']:raise ValueError('LTX source changed')
+    fixed=config.get('mode')=='fixed-audio'
+    if fixed and digest(config['target_audio'])!=config['target_audio_sha256']:
+        raise ValueError('Accepted target audio changed')
     info=json.loads(subprocess.check_output(['ffprobe','-v','error','-count_frames','-show_streams','-of','json',config['source_video']],text=True))
     video=next(s for s in info['streams'] if s['codec_type']=='video')
     from fractions import Fraction
@@ -109,8 +125,18 @@ def run(config,source_root,*,inventory):
     if int(stream['nb_read_frames'])!=config['frames'] or Fraction(stream['avg_frame_rate'])!=25:
         raise ValueError('LTX generated a different frame grid; do not publish')
     if not any(s['codec_type']=='audio' for s in result['streams']):raise ValueError('LTX produced no audio')
+    if digest(config['source_video'])!=config['source_sha256']:raise ValueError('LTX source changed during rendering')
+    audio_audit=None
+    if fixed:
+        if digest(config['target_audio'])!=config['target_audio_sha256']:raise ValueError('Accepted target audio changed during rendering')
+        audio_audit=json.loads(out.with_suffix('.fixed-audio.json').read_text())
+        if (audio_audit['input_pcm_sha256']!=audio_audit['output_pcm_sha256']
+            or len(audio_audit['stages'])!=2
+            or any(not s['latent_unchanged'] for s in audio_audit['stages'])):
+            raise ValueError('Fixed target audio was not preserved')
     report={'source_revision':SOURCE_REVISION,'dubit_revision':DUBIT_REVISION,'source_sha256':config['source_sha256'],
-        'output_sha256':digest(out),'joint_audio_video':True,'fixed_audio_comparable':False,
+        'output_sha256':digest(out),'joint_audio_video':not fixed,'fixed_audio_comparable':fixed,
+        'audio_audit':audio_audit,
         'weight_offload':'none','cuda_media_io_validated':False,'production_promotion':False,
         'frames':config['frames'],'gpu_uuid':config['gpu_uuid'],'config':config,
         'physical_gpu_index':config['gpu_index'],'runtime_gpu_index':runtime_index,'host_gpu_inventory':inventory,

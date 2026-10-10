@@ -228,7 +228,43 @@ sampled frames look promising for facial-hair/mouth detail but show altered
 blinks/eye expression. Voice naturalness, phonetic lip sync, motion and unseen
 cases remain review work. The model has not replaced accepted production defaults.
 
-## 5. Review and qualify
+## 5. Experimental LTX with fixed accepted audio
+
+The user rejected the joint Dub-It trial's changed speaker voice. The separate
+`ltx_fixed_audio.py` adapter combines the pinned Dub-It video reference with the
+upstream audio-to-video pipeline's clean audio latent and `freeze_audio=True` in
+both stages. This conditioning combination is experimental, not an official
+Dub-It feature. It supports one bounded ordinary chunk, without keyframes.
+
+Use `ltx_trial.py` so the existing source/model hashes, frame grid and GPU UUID
+guards remain enforced. Extend the joint trial config with:
+
+```json
+{
+  "mode": "fixed-audio",
+  "target_audio": "/jobs/trial/accepted-reference.mp4",
+  "target_audio_sha256": "SHA256_OF_THE_EXACT_ACCEPTED_REFERENCE",
+  "audio_reference_mode": "target",
+  "output_video": "/jobs/trial/fixed-target-640.mp4"
+}
+```
+
+The target must contain exactly the clip's audio duration. Choose `target` or
+`source` for the appended audio reference, while the accepted target latent stays
+frozen in both modes. Mono audio is duplicated on CUDA only for conditioning and
+the upstream intermediate exporter. The delivery audio is copied directly from
+the original target file. Use a copy-compatible AAC/ALAC input for MP4 delivery.
+No target TTS, audio VAE decoding, loudness normalization or duration stretching
+is applied. Each stage checks against a pre-stage clone for in-place mutations.
+The final decoded float PCM digest and sample count must match the target exactly.
+
+`*.fixed-audio.json` records both stage checks, audio PCM hashes and adapter hash.
+`*.trial.json` records immutable inputs, GPU assignment and model provenance.
+Any mismatch fails the trial. Browser AAC review copies may compress the audio;
+they must copy the video stream and never regenerate lips. Keep the lossless
+audio master for QuickTime and objective evaluation.
+
+## 6. Review and qualify
 
 `review.html` presents blinded candidates via neutral hard-linked filenames;
 `review-key.json` stays separate. `ratings-template.json` contains no model names.
