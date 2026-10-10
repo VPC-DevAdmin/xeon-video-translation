@@ -1,0 +1,471 @@
+{
+  "status": "complete",
+  "baseline_parity_passed": true,
+  "gpu_index": 7,
+  "reserved_gpu_index": 2,
+  "renders_completed": 9,
+  "source_ablations_completed": 3,
+  "scored_frames_per_variant": 548,
+  "total_scored_frames": 1644,
+  "benchmark_seconds": 142.61179366568103,
+  "production_promoted": false,
+  "quality_floor_passed": null,
+  "decision": "Do not promote: mixed mean-score changes under 0.5%, very small visible difference.",
+  "tests": "33 passed (CPU tensor/control tests); actual CUDA renders and frozen GPU scoring completed.",
+  "renderer_image": "sha256:aaeeeea4fed11cb665c649b2dfdd5dc3f2fb38191890a535e483f69b7cfac2c6",
+  "benchmark_image": "sha256:e7ddb9ffb6fabd848779a3dff196e2e458c1763c01c115da1a2845e862e3d7d7",
+  "cases": [
+    {
+      "case": "seamus-early",
+      "source_timeline_seconds": [
+        3.76,
+        11.76
+      ],
+      "source_detail_audit_eye_texture_ratio": {
+        "resize_vs_native": 0.5974071621894836,
+        "vae_vs_resized": 0.8303765058517456,
+        "resize_and_vae_vs_native": 0.46798765659332275
+      },
+      "comparisons": [
+        {
+          "variant": "baseline",
+          "mean_score_delta_percent": {
+            "face_quality": 0.0,
+            "mouth_quality": 0.0,
+            "global_aesthetic": 0.0
+          },
+          "encoded_sync": {
+            "offset_frames": 0,
+            "offset_seconds": 0.0,
+            "confidence": 6.0655622482299805,
+            "min_distance": 8.863544464111328,
+            "speech_windows": 151,
+            "mouth_motion": 6.0280537605285645,
+            "reliable": true,
+            "threshold_is_calibrated": false
+          },
+          "protected_pixels_changed_before_encoding": 0,
+          "changed_crop_pixels_percent": 0.0,
+          "renderer_wall_seconds": 20.817026395350695,
+          "dispatch_wall_seconds": 26.21389105077833,
+          "face_distribution": {
+            "value": 0.3492861680686474,
+            "assessed_frames": 200,
+            "eligible_frames": 200,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 0.30081492364406587,
+            "minimum": 0.2698635160923004,
+            "maximum": 0.4038190543651581,
+            "worst_local_frame": 159
+          },
+          "mouth_distribution": {
+            "value": 18.26774160385132,
+            "assessed_frames": 200,
+            "eligible_frames": 200,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 16.122353315353394,
+            "minimum": 14.649983406066895,
+            "maximum": 23.833467483520508,
+            "worst_local_frame": 168
+          }
+        },
+        {
+          "variant": "detail-035",
+          "mean_score_delta_percent": {
+            "face_quality": -0.1649866186390181,
+            "mouth_quality": 0.10691360793688709,
+            "global_aesthetic": 0.036869863884891885
+          },
+          "encoded_sync": {
+            "offset_frames": 0,
+            "offset_seconds": 0.0,
+            "confidence": 6.071952819824219,
+            "min_distance": 8.906867027282715,
+            "speech_windows": 151,
+            "mouth_motion": 5.834094047546387,
+            "reliable": true,
+            "threshold_is_calibrated": false
+          },
+          "protected_pixels_changed_before_encoding": 0,
+          "changed_crop_pixels_percent": 0.20068395705450148,
+          "renderer_wall_seconds": 22.024035285692662,
+          "dispatch_wall_seconds": 27.387822712771595,
+          "face_distribution": {
+            "value": 0.3487098926305771,
+            "assessed_frames": 200,
+            "eligible_frames": 200,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 0.3006546661257744,
+            "minimum": 0.2608030140399933,
+            "maximum": 0.4042759835720062,
+            "worst_local_frame": 159
+          },
+          "mouth_distribution": {
+            "value": 18.287272305488585,
+            "assessed_frames": 200,
+            "eligible_frames": 200,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 16.145536422729492,
+            "minimum": 15.434356689453125,
+            "maximum": 24.922611236572266,
+            "worst_local_frame": 179
+          }
+        },
+        {
+          "variant": "detail-050",
+          "mean_score_delta_percent": {
+            "face_quality": -0.310745669278778,
+            "mouth_quality": 0.10289945827952618,
+            "global_aesthetic": 0.017400682868906614
+          },
+          "encoded_sync": {
+            "offset_frames": 0,
+            "offset_seconds": 0.0,
+            "confidence": 6.096077919006348,
+            "min_distance": 8.904426574707031,
+            "speech_windows": 151,
+            "mouth_motion": 5.665294647216797,
+            "reliable": true,
+            "threshold_is_calibrated": false
+          },
+          "protected_pixels_changed_before_encoding": 0,
+          "changed_crop_pixels_percent": 0.2409726097470238,
+          "renderer_wall_seconds": 19.33688609674573,
+          "dispatch_wall_seconds": 24.716947498731315,
+          "face_distribution": {
+            "value": 0.34820077642798425,
+            "assessed_frames": 200,
+            "eligible_frames": 200,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 0.30201356112957,
+            "minimum": 0.2708050310611725,
+            "maximum": 0.40255624055862427,
+            "worst_local_frame": 159
+          },
+          "mouth_distribution": {
+            "value": 18.286539011001587,
+            "assessed_frames": 200,
+            "eligible_frames": 200,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 16.12354259490967,
+            "minimum": 15.465346336364746,
+            "maximum": 24.64881134033203,
+            "worst_local_frame": 179
+          }
+        }
+      ]
+    },
+    {
+      "case": "chris-head-motion",
+      "source_timeline_seconds": [
+        62.52,
+        70.88
+      ],
+      "source_detail_audit_eye_texture_ratio": {
+        "resize_vs_native": 0.6423602104187012,
+        "vae_vs_resized": 0.9879976511001587,
+        "resize_and_vae_vs_native": 0.6018561124801636
+      },
+      "comparisons": [
+        {
+          "variant": "baseline",
+          "mean_score_delta_percent": {
+            "face_quality": 0.0,
+            "mouth_quality": 0.0,
+            "global_aesthetic": 0.0
+          },
+          "encoded_sync": {
+            "offset_frames": 0,
+            "offset_seconds": 0.0,
+            "confidence": 5.351641654968262,
+            "min_distance": 9.049749374389648,
+            "speech_windows": 113,
+            "mouth_motion": 5.83414888381958,
+            "reliable": true,
+            "threshold_is_calibrated": false
+          },
+          "protected_pixels_changed_before_encoding": 0,
+          "changed_crop_pixels_percent": 0.0,
+          "renderer_wall_seconds": 23.14267066307366,
+          "dispatch_wall_seconds": 29.138099519070238,
+          "face_distribution": {
+            "value": 0.3575877862398704,
+            "assessed_frames": 209,
+            "eligible_frames": 209,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 0.283977735042572,
+            "minimum": 0.25183168053627014,
+            "maximum": 0.43886682391166687,
+            "worst_local_frame": 126
+          },
+          "mouth_distribution": {
+            "value": 17.424230493426894,
+            "assessed_frames": 209,
+            "eligible_frames": 209,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 15.73595371246338,
+            "minimum": 15.299827575683594,
+            "maximum": 24.493724822998047,
+            "worst_local_frame": 194
+          }
+        },
+        {
+          "variant": "detail-035",
+          "mean_score_delta_percent": {
+            "face_quality": -0.3442273364811399,
+            "mouth_quality": 0.16584495883895656,
+            "global_aesthetic": -0.0727513070232666
+          },
+          "encoded_sync": {
+            "offset_frames": 0,
+            "offset_seconds": 0.0,
+            "confidence": 5.345502853393555,
+            "min_distance": 9.057127952575684,
+            "speech_windows": 113,
+            "mouth_motion": 5.8353590965271,
+            "reliable": true,
+            "threshold_is_calibrated": false
+          },
+          "protected_pixels_changed_before_encoding": 0,
+          "changed_crop_pixels_percent": 7.580134962323451,
+          "renderer_wall_seconds": 27.15409545879811,
+          "dispatch_wall_seconds": 33.13352339761332,
+          "face_distribution": {
+            "value": 0.35635687132771504,
+            "assessed_frames": 209,
+            "eligible_frames": 209,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 0.2831232726573944,
+            "minimum": 0.25642210245132446,
+            "maximum": 0.4364972412586212,
+            "worst_local_frame": 126
+          },
+          "mouth_distribution": {
+            "value": 17.453127701316724,
+            "assessed_frames": 209,
+            "eligible_frames": 209,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 15.73812370300293,
+            "minimum": 14.875235557556152,
+            "maximum": 23.930286407470703,
+            "worst_local_frame": 33
+          }
+        },
+        {
+          "variant": "detail-050",
+          "mean_score_delta_percent": {
+            "face_quality": -0.3754237755164813,
+            "mouth_quality": 0.4052751378753827,
+            "global_aesthetic": -0.08325181579846852
+          },
+          "encoded_sync": {
+            "offset_frames": 0,
+            "offset_seconds": 0.0,
+            "confidence": 5.385872840881348,
+            "min_distance": 8.932605743408203,
+            "speech_windows": 113,
+            "mouth_motion": 5.852761268615723,
+            "reliable": true,
+            "threshold_is_calibrated": false
+          },
+          "protected_pixels_changed_before_encoding": 0,
+          "changed_crop_pixels_percent": 8.679855546576487,
+          "renderer_wall_seconds": 23.461785935796797,
+          "dispatch_wall_seconds": 29.43650237005204,
+          "face_distribution": {
+            "value": 0.3562453166719829,
+            "assessed_frames": 209,
+            "eligible_frames": 209,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 0.2802968263626099,
+            "minimum": 0.25161105394363403,
+            "maximum": 0.444219708442688,
+            "worst_local_frame": 124
+          },
+          "mouth_distribution": {
+            "value": 17.494846567582854,
+            "assessed_frames": 209,
+            "eligible_frames": 209,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 15.719076538085938,
+            "minimum": 15.138263702392578,
+            "maximum": 24.853572845458984,
+            "worst_local_frame": 75
+          }
+        }
+      ]
+    },
+    {
+      "case": "seamus-late",
+      "source_timeline_seconds": [
+        105.2,
+        110.76
+      ],
+      "source_detail_audit_eye_texture_ratio": {
+        "resize_vs_native": 0.6132823824882507,
+        "vae_vs_resized": 0.9592994451522827,
+        "resize_and_vae_vs_native": 0.5636791586875916
+      },
+      "comparisons": [
+        {
+          "variant": "baseline",
+          "mean_score_delta_percent": {
+            "face_quality": 0.0,
+            "mouth_quality": 0.0,
+            "global_aesthetic": 0.0
+          },
+          "encoded_sync": {
+            "offset_frames": 0,
+            "offset_seconds": 0.0,
+            "confidence": 4.721521377563477,
+            "min_distance": 9.856069564819336,
+            "speech_windows": 84,
+            "mouth_motion": 5.397205352783203,
+            "reliable": true,
+            "threshold_is_calibrated": false
+          },
+          "protected_pixels_changed_before_encoding": 0,
+          "changed_crop_pixels_percent": 0.0,
+          "renderer_wall_seconds": 13.14338756306097,
+          "dispatch_wall_seconds": 17.587224800139666,
+          "face_distribution": {
+            "value": 0.3513138107687449,
+            "assessed_frames": 139,
+            "eligible_frames": 139,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 0.32092782855033875,
+            "minimum": 0.29059720039367676,
+            "maximum": 0.39698371291160583,
+            "worst_local_frame": 76
+          },
+          "mouth_distribution": {
+            "value": 16.91009066602309,
+            "assessed_frames": 139,
+            "eligible_frames": 139,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 15.231640338897705,
+            "minimum": 14.757837295532227,
+            "maximum": 19.47718048095703,
+            "worst_local_frame": 87
+          }
+        },
+        {
+          "variant": "detail-035",
+          "mean_score_delta_percent": {
+            "face_quality": 0.015503272609218577,
+            "mouth_quality": -0.3169441487111735,
+            "global_aesthetic": 0.036405565983521626
+          },
+          "encoded_sync": {
+            "offset_frames": 0,
+            "offset_seconds": 0.0,
+            "confidence": 4.795864105224609,
+            "min_distance": 9.824590682983398,
+            "speech_windows": 84,
+            "mouth_motion": 5.365048408508301,
+            "reliable": true,
+            "threshold_is_calibrated": false
+          },
+          "protected_pixels_changed_before_encoding": 0,
+          "changed_crop_pixels_percent": 0.030144341558003596,
+          "renderer_wall_seconds": 15.912193353753537,
+          "dispatch_wall_seconds": 20.346267234999686,
+          "face_distribution": {
+            "value": 0.35136827590654224,
+            "assessed_frames": 139,
+            "eligible_frames": 139,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 0.3208446025848389,
+            "minimum": 0.28927433490753174,
+            "maximum": 0.3972133696079254,
+            "worst_local_frame": 37
+          },
+          "mouth_distribution": {
+            "value": 16.856495123115376,
+            "assessed_frames": 139,
+            "eligible_frames": 139,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 15.142040634155274,
+            "minimum": 14.61264705657959,
+            "maximum": 20.206138610839844,
+            "worst_local_frame": 87
+          }
+        },
+        {
+          "variant": "detail-050",
+          "mean_score_delta_percent": {
+            "face_quality": -0.1977704302105865,
+            "mouth_quality": 0.31986051034862406,
+            "global_aesthetic": 0.03462541366689997
+          },
+          "encoded_sync": {
+            "offset_frames": 0,
+            "offset_seconds": 0.0,
+            "confidence": 4.772675514221191,
+            "min_distance": 9.83091926574707,
+            "speech_windows": 84,
+            "mouth_motion": 5.381735324859619,
+            "reliable": true,
+            "threshold_is_calibrated": false
+          },
+          "protected_pixels_changed_before_encoding": 0,
+          "changed_crop_pixels_percent": 0.03867663925500225,
+          "renderer_wall_seconds": 13.829199687577784,
+          "dispatch_wall_seconds": 18.263518600724638,
+          "face_distribution": {
+            "value": 0.35061901593379835,
+            "assessed_frames": 139,
+            "eligible_frames": 139,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 0.3214340150356293,
+            "minimum": 0.2961781919002533,
+            "maximum": 0.4012424945831299,
+            "worst_local_frame": 76
+          },
+          "mouth_distribution": {
+            "value": 16.964179368327848,
+            "assessed_frames": 139,
+            "eligible_frames": 139,
+            "coverage": 1.0,
+            "status": "measured",
+            "p05": 15.407138919830322,
+            "minimum": 14.221689224243164,
+            "maximum": 20.57135009765625,
+            "worst_local_frame": 112
+          }
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "These are three short windows, not a new two-minute delivery.",
+    "Before-encode protection does not guarantee bit-identical decoded pixels after lossy NVENC.",
+    "Model scores and texture energy are proxies, not percentages of human realism.",
+    "Render times include warm-cache differences and are not a controlled latency benchmark.",
+    "Offline reference landmarks use CPU; production models and neural quality scoring use CUDA."
+  ],
+  "cleanup": {
+    "trial_containers_removed": true,
+    "gpu7_free_mib_after": 89660,
+    "production_services_changed": false,
+    "gpu2_untouched": true
+  },
+  "runtime_repair": "Older isolated base image lacked soundfile. Trial layer installs project-pinned soundfile 0.13.1; neural runtime unchanged."
+}

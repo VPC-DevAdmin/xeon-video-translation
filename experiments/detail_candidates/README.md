@@ -113,6 +113,64 @@ The runner verifies decoded-video report hashes and exact frame counts, then cop
 the video stream while muxing the accepted audio core for review. It does not
 rerender lips while making the playable file. Failed candidates remain failed.
 
+### Accepted V8 replay gate
+
+`v8_replay.py` runs the October 10 texture experiment at strengths **0, 0.35,
+0.5**, all with seed 42. The checked-in
+[`V8 manifest`](evidence/v8-detail-oct10-manifest.json) preserves three actual
+context/core windows: Seamus at 3.76–11.76s, Chris at 62.52–70.88s, and Seamus
+at 105.20–110.76s. Their tracked crops are 476, 388 and 414 pixels across:
+they are enlarged to 512, so a generic large union box would misrepresent
+their resize loss. The source SHA matches the locally preserved original.
+
+Run inside an isolated runner with the preserved `/jobs` volume and branch code.
+Use preserved source/audio windows when available. The streaming pipeline cleans
+up these scratch files after publication. In that case, reconstruct them in a
+new trial directory from the SHA-verified original input and accepted span WAVs,
+using the preserved boundary plans and the same `_cut_frames(..., lossless=True)`
+and `_cut_audio(...)` GPU preparation path. Update the trial manifest paths and
+retain reconstruction metadata; never slice the compressed final delivery.
+The replay gate still requires accepted generated pixels to match exactly.
+Input hashes are sealed on that host immediately before dispatch.
+
+```sh
+python -m experiments.detail_candidates.v8_replay \
+  experiments/detail_candidates/evidence/v8-detail-oct10-manifest.json \
+  --output-dir /jobs/detail-trial-oct10/results --validate-only
+python -m experiments.detail_candidates.v8_replay \
+  experiments/detail_candidates/evidence/v8-detail-oct10-manifest.json \
+  --output-dir /jobs/detail-trial-oct10/results \
+  --worker /jobs/detail-trial-oct10/worker.json \
+  --inventory /jobs/detail-trial-oct10/gpu-inventory.json
+```
+
+Unlike the general suite, `--worker` is one JSON object. Capture fresh inventory
+and confirm its explicit GPU lease before running. All baseline windows must
+match the accepted generated-pixel hashes, full tracked crop paths, model,
+seed, context/core ranges, speaker, color and matte controls before **any**
+texture candidate is dispatched. A parity failure is recorded and stops the
+trial; numerical drift on a different runtime/GPU needs investigation before
+proceeding. It is not automatically treated as a quality regression.
+
+Each case then runs a 17-frame CUDA source resize/VAE ablation and two texture
+candidates. The ablation uses one fixed real tracked ROI; it does not measure
+tracked crop motion, denoising or compositing. Candidate paths and protected
+pixels are verified by the existing runner. The blinded review retains accepted
+window audio; its AAC review mux is a delivery encoding, not a lossless waveform
+comparison. Readiness and local tests do not establish GPU execution or a visible
+quality gain. No full two-minute rendering or production promotion is automatic.
+
+October 10 execution is recorded in
+[`v8-detail-oct10-results.json`](evidence/v8-detail-oct10-results.json).
+All three baseline pixel/crop replays passed; nine CUDA renders and three CUDA
+source ablations completed on physical GPU 7. The frozen benchmark assessed
+548 matched frames per variant, 1,644 total. Every encoded clip measured a
+zero-frame SyncNet offset. Mean face/mouth/crop-aesthetic score changes were
+mixed and below 0.5%; worst-frame changes were larger and mixed, and visual spot
+checks showed very small differences. The decision is **do not promote**. These
+scores do not measure percentages of human realism. GPU 2 was untouched and all
+trial containers were removed after outputs/logs were preserved.
+
 ## 3. Compare IndexTTS2.5 against MOSS
 
 Provision weights separately using `experiments/translation_quality/download_index.py

@@ -7,11 +7,23 @@ import types
 import time
 import subprocess
 import shutil
+import io
+import urllib.error
 import pytest
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
 from experiments.detail_candidates import plan,prepare,run,review,ltx_trial
+
+
+def test_worker_http_failure_keeps_bounded_diagnostic(monkeypatch):
+    def failed(*args,**kwargs):
+        raise urllib.error.HTTPError('http://worker',500,'failure',{},
+            io.BytesIO(b'{"detail":"Missing soundfile"}'+b'x'*6000))
+    monkeypatch.setattr(run.urllib.request,'urlopen',failed)
+    with pytest.raises(RuntimeError,match='Missing soundfile') as caught:
+        run.request('http://worker',{})
+    assert len(str(caught.value))<4200
 
 
 @pytest.fixture
@@ -58,6 +70,19 @@ def test_uuid_and_frozen_release_must_match(monkeypatch):
     with pytest.raises(ValueError,match='UUID'):run.workers_valid([worker],'visual')
     monkeypatch.setattr(run,'request',lambda *a,**k:{'status':'ok','cpu_offload':False,'gpu_uuid':'GPU-7'})
     with pytest.raises(ValueError,match='frozen'):run.workers_valid([worker],'visual')
+
+
+def test_torch_uuid_without_nvidia_smi_display_prefix(monkeypatch):
+    uuid='b0c8474d-c2a4-c35d-36a6-51806531856a'
+    worker={'url':'http://worker','gpu_uuid':'GPU-'+uuid,'gpu_index':7,'lease_confirmed':True}
+    ready={'status':'ok','cpu_offload':False,'gpu_uuid':uuid,'source_revision':run.TBDUB_SOURCE,
+           'checkpoint_sha256':run.TBDUB_CHECKPOINT,'steps':2,'variant':'student',
+           'compositing_policy':'head-union-exterior-cuda-v2',
+           'quality_capabilities':['aligned-source-texture-v1','source-detail-ablation-v1']}
+    monkeypatch.setattr(run,'request',lambda *a,**k:ready)
+    run.workers_valid([worker],'visual')
+    ready['gpu_uuid']='42949d99-15f1-84f4-6ce9-10e23522de5e'
+    with pytest.raises(ValueError,match='UUID'):run.workers_valid([worker],'visual')
 
 
 def test_failed_candidate_is_recorded_without_fallback(suite,tmp_path,monkeypatch):

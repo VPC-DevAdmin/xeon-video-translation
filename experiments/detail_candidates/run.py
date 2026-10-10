@@ -11,6 +11,7 @@ import queue
 import subprocess
 import time
 import urllib.request
+import urllib.error
 import unicodedata
 
 try:
@@ -28,7 +29,13 @@ MOSS_REVISION='cdd3b911b1585e3f2dbc7775ef10f9926f58850a'
 def request(url,payload=None,timeout=1200):
     req=urllib.request.Request(url,data=None if payload is None else json.dumps(payload,allow_nan=False).encode(),
                                headers={'Content-Type':'application/json'})
-    with urllib.request.urlopen(req,timeout=timeout) as response:return json.load(response)
+    try:
+        with urllib.request.urlopen(req,timeout=timeout) as response:return json.load(response)
+    except urllib.error.HTTPError as exc:
+        # Internal model APIs return the failing stage in their JSON error body.
+        # Keep a bounded diagnostic rather than losing it behind "HTTP 500".
+        detail=exc.read(4096).decode('utf-8',errors='replace')
+        raise RuntimeError(f'Worker HTTP {exc.code}: {detail}') from exc
 
 
 def workers_valid(workers,kind):
@@ -44,7 +51,13 @@ def workers_valid(workers,kind):
         if not w.get('gpu_uuid') or w.get('lease_confirmed') is not True:
             raise ValueError('Confirm an available GPU lease and expected UUID')
         ready=request(w['url'].rstrip('/')+'/ready',timeout=15)
-        if ready.get('status')!='ok' or ready.get('cpu_offload') is not False or ready.get('gpu_uuid')!=w['gpu_uuid']:
+        # Torch exposes the UUID without nvidia-smi's "GPU-" display prefix on
+        # this Blackwell runtime. Compare the UUID itself; physical index and
+        # reserved-GPU checks still use the canonical host inventory below.
+        actual_uuid=ready.get('gpu_uuid')
+        same_uuid=(isinstance(actual_uuid,str) and
+                   actual_uuid.removeprefix('GPU-')==w['gpu_uuid'].removeprefix('GPU-'))
+        if ready.get('status')!='ok' or ready.get('cpu_offload') is not False or not same_uuid:
             raise ValueError('Worker CUDA readiness/UUID differs from its assignment')
         if engine=='visual':
             if (ready.get('source_revision')!=TBDUB_SOURCE or ready.get('checkpoint_sha256')!=TBDUB_CHECKPOINT
