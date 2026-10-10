@@ -1,0 +1,484 @@
+{
+  "date": "2026-10-10",
+  "policy": "translation-theval-adapter-v1",
+  "complete_samples": 14,
+  "languages": 7,
+  "candidate_frames": 2444,
+  "reference_frames_each": 310,
+  "accepted_baseline_sha256": "2521f18f9cc8e821ed518042a8e67c2e891cc555fa78bed275eb42b83b2b2c06",
+  "benchmark_sha256": "4f3c9ca843be98ac531720e542098d03c471fb4bb116a909a5b1a9bb27644d6d",
+  "quality": {
+    "mouth_scores_above_baseline": 14,
+    "face_scores_above_baseline": 12,
+    "mouth_delta_range": [
+      0.019652483311105584,
+      0.5598879773566061
+    ],
+    "face_delta_range": [
+      -0.0012042774040190718,
+      0.004540162252598123
+    ]
+  },
+  "syncnet": {
+    "zero_offset_samples": 13,
+    "nonzero_offset_case": "hi-chris-technical-timed",
+    "nonzero_offset_ms": 40,
+    "lowest_confidence": 2.657520294189453,
+    "offsets_reused_from_verified_encoded_reports": true,
+    "thresholds_calibrated": false
+  },
+  "scoring_seconds_summed_over_datasets": 241.34469808079302,
+  "perceptual_quality_certified": false,
+  "languages_promoted": [],
+  "review_priorities": [
+    "Chris Hindi: estimated 40 ms offset, lowest confidence; review phonemes and names.",
+    "Chris Japanese: zero estimated offset but confidence 2.91; inspect alignment.",
+    "Seamus natural-duration overhangs: timing fitting needed before full-video promotion.",
+    "Native listeners: meaning, accent, names and voice identity in all new languages."
+  ],
+  "benchmark_runtime_note": "Initial warm workers hit CUDA decoder error 100 and exited 139 after several files. Checksum/protocol-verified resume completed remaining files. Fresh-process isolation was added to the offline runner.",
+  "comparisons": [
+    {
+      "case": "es-seamus-context-natural",
+      "matched_frames": 122,
+      "mouth": {
+        "baseline": 18.397964962193225,
+        "candidate": 18.483412508104667,
+        "difference": 0.08544754591144255,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.344246541378928,
+        "candidate": 0.34878670363152614,
+        "difference": 0.004540162252598123,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 5.731467247009277,
+        "min_distance": 9.296625137329102,
+        "speech_windows": 93,
+        "mouth_motion": 6.044468402862549,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "es-chris-technical-timed",
+      "matched_frames": 188,
+      "mouth": {
+        "baseline": 17.22678418869668,
+        "candidate": 17.587895520189974,
+        "difference": 0.36111133149329433,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.36173723099079536,
+        "candidate": 0.36401804806070126,
+        "difference": 0.002280817069905905,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 5.128190040588379,
+        "min_distance": 9.974721908569336,
+        "speech_windows": 126,
+        "mouth_motion": 6.283303737640381,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "fr-seamus-context-natural",
+      "matched_frames": 122,
+      "mouth": {
+        "baseline": 18.397964962193225,
+        "candidate": 18.95108742010398,
+        "difference": 0.5531224579107565,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.344246541378928,
+        "candidate": 0.34826418952863725,
+        "difference": 0.00401764814970923,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 6.5810747146606445,
+        "min_distance": 8.908931732177734,
+        "speech_windows": 111,
+        "mouth_motion": 6.850101470947266,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "fr-chris-technical-timed",
+      "matched_frames": 188,
+      "mouth": {
+        "baseline": 17.22678418869668,
+        "candidate": 17.786672166053286,
+        "difference": 0.5598879773566061,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.36173723099079536,
+        "candidate": 0.36454625300904536,
+        "difference": 0.002809022018250007,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 4.176939964294434,
+        "min_distance": 10.408255577087402,
+        "speech_windows": 132,
+        "mouth_motion": 5.390345096588135,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "de-seamus-context-natural",
+      "matched_frames": 122,
+      "mouth": {
+        "baseline": 18.397964962193225,
+        "candidate": 18.69895911607586,
+        "difference": 0.30099415388263395,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.344246541378928,
+        "candidate": 0.3466079459815729,
+        "difference": 0.00236140460264489,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 5.789640426635742,
+        "min_distance": 8.647236824035645,
+        "speech_windows": 121,
+        "mouth_motion": 6.431579113006592,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "de-chris-technical-timed",
+      "matched_frames": 188,
+      "mouth": {
+        "baseline": 17.22678418869668,
+        "candidate": 17.438868715408,
+        "difference": 0.21208452671131894,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.36173723099079536,
+        "candidate": 0.3640547849713488,
+        "difference": 0.002317553980553444,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 4.296928405761719,
+        "min_distance": 10.61735725402832,
+        "speech_windows": 121,
+        "mouth_motion": 5.5147600173950195,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "pt-seamus-context-natural",
+      "matched_frames": 122,
+      "mouth": {
+        "baseline": 18.397964962193225,
+        "candidate": 18.57461130423624,
+        "difference": 0.17664634204301422,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.344246541378928,
+        "candidate": 0.34501392504230877,
+        "difference": 0.0007673836633807496,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 5.196830749511719,
+        "min_distance": 8.816567420959473,
+        "speech_windows": 132,
+        "mouth_motion": 6.246191501617432,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "pt-chris-technical-timed",
+      "matched_frames": 188,
+      "mouth": {
+        "baseline": 17.22678418869668,
+        "candidate": 17.51218060229687,
+        "difference": 0.2853964136001892,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.36173723099079536,
+        "candidate": 0.3649639977102584,
+        "difference": 0.0032267667194630367,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 3.108086585998535,
+        "min_distance": 10.45096492767334,
+        "speech_windows": 124,
+        "mouth_motion": 6.125626087188721,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "ja-seamus-context-natural",
+      "matched_frames": 122,
+      "mouth": {
+        "baseline": 18.397964962193225,
+        "candidate": 18.799341311220264,
+        "difference": 0.4013763490270392,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.344246541378928,
+        "candidate": 0.3453351012507423,
+        "difference": 0.0010885598718142764,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 4.4474382400512695,
+        "min_distance": 9.78693675994873,
+        "speech_windows": 116,
+        "mouth_motion": 6.173434257507324,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "ja-chris-technical-timed",
+      "matched_frames": 188,
+      "mouth": {
+        "baseline": 17.22678418869668,
+        "candidate": 17.246436672007786,
+        "difference": 0.019652483311105584,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.36173723099079536,
+        "candidate": 0.3641776870539848,
+        "difference": 0.0024404560631894334,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 2.914029121398926,
+        "min_distance": 11.529031753540039,
+        "speech_windows": 132,
+        "mouth_motion": 5.904162406921387,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "zh-seamus-context-natural",
+      "matched_frames": 122,
+      "mouth": {
+        "baseline": 18.397964962193225,
+        "candidate": 18.57050160110974,
+        "difference": 0.17253663891651527,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.344246541378928,
+        "candidate": 0.34304226397490895,
+        "difference": -0.0012042774040190718,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 4.35159969329834,
+        "min_distance": 10.734102249145508,
+        "speech_windows": 88,
+        "mouth_motion": 6.045840740203857,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "zh-chris-technical-timed",
+      "matched_frames": 188,
+      "mouth": {
+        "baseline": 17.22678418869668,
+        "candidate": 17.72710132598877,
+        "difference": 0.5003171372920896,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.36173723099079536,
+        "candidate": 0.36462148088724056,
+        "difference": 0.0028842498964452012,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 3.812952995300293,
+        "min_distance": 11.37168025970459,
+        "speech_windows": 116,
+        "mouth_motion": 5.414187431335449,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "hi-seamus-context-natural",
+      "matched_frames": 122,
+      "mouth": {
+        "baseline": 18.397964962193225,
+        "candidate": 18.588631098387673,
+        "difference": 0.19066613619444794,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.344246541378928,
+        "candidate": 0.346732105388016,
+        "difference": 0.002485564009088004,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 6.315639495849609,
+        "min_distance": 8.911093711853027,
+        "speech_windows": 95,
+        "mouth_motion": 6.182462692260742,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    },
+    {
+      "case": "hi-chris-technical-timed",
+      "matched_frames": 188,
+      "mouth": {
+        "baseline": 17.22678418869668,
+        "candidate": 17.314717556567903,
+        "difference": 0.08793336787122286,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "face": {
+        "baseline": 0.36173723099079536,
+        "candidate": 0.361576035777305,
+        "difference": -0.00016119521349033938,
+        "fully_assessed_pair": true,
+        "baseline_coverage": 1.0,
+        "candidate_coverage": 1.0
+      },
+      "syncnet": {
+        "offset_frames": 1,
+        "offset_seconds": 0.04,
+        "confidence": 2.657520294189453,
+        "min_distance": 11.602945327758789,
+        "speech_windows": 100,
+        "mouth_motion": 5.8287248611450195,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      }
+    }
+  ],
+  "limitations": [
+    "Raw scores are not realism percentages or a calibrated acceptance gate.",
+    "Baseline is the accepted V8 Spanish export. New texts and phonemes differ; compare image quality, not translation accuracy.",
+    "Matched windows: Seamus source frames 94\u2013215 (3.76\u20138.64s); Chris 992\u20131179 (39.68\u201347.20s). Every language uses identical crops and source frames.",
+    "Full-clip scores include lead/tail and natural-duration overhang. Seamus speech is not duration fitted; this is not a full-video timing test.",
+    "Motion and amplitude/mouth differences depend on language. More movement is not necessarily better.",
+    "SyncNet values are imported from checksum-verified encoded-media reports; thresholds remain uncalibrated.",
+    "Landmarks use the existing CPU MediaPipe offline reference adapter; neural quality, pose, detection, VAD and video decode use CUDA.",
+    "Native listening, meaning, pronunciation, identity and full-length continuity remain review gates. No language is promoted by this benchmark."
+  ],
+  "isolated_runner_validation": {
+    "gpu_samples": 2,
+    "max_raw_metric_difference": 0,
+    "matching_coverage": true,
+    "exit_code": 0,
+    "local_tests_passed": 34
+  },
+  "gpu_release": {
+    "all_evaluation_containers_exited": true,
+    "gpus_2_and_7_memory_mib": 0,
+    "all_eight_gpus_idle": true
+  }
+}

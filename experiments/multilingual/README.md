@@ -156,3 +156,71 @@ seconds of media; cold startup, preparation and transfer are separate. Rendering
 remains substantially heavier than speech synthesis in this diagnostic workload.
 All evaluation containers were stopped after export. All eight GPUs reported
 zero allocated memory and utilization at that point.
+
+## Reproducible video benchmark
+
+`benchmark.py` reuses `experiments/video_benchmark` and its verified Oct 9 image
+and cached checkpoints. Mount the complete experiments directory read-only at
+`/experiments`, the jobs volume read-only at `/jobs`, the existing evaluation
+cache at `/cache`, and a dedicated results directory at `/results`. No production
+model/service configuration or media is modified. Set `HF_HUB_OFFLINE=1`.
+
+```sh
+python /experiments/multilingual/benchmark.py \
+  --media /jobs/683ed8c1b5404fb6a978c2d53b7d0981 --output /results \
+  --languages es,fr,de,pt --references --worker 7 --isolated
+python /experiments/multilingual/benchmark.py \
+  --media /jobs/683ed8c1b5404fb6a978c2d53b7d0981 --output /results \
+  --languages ja,zh,hi --worker 2 --isolated
+```
+
+Run each worker in a separate container restricted to its assigned GPU.
+`--isolated` uses a fresh process per dataset: the existing PyNvVideoCodec runtime
+failed after several consecutive decoder creations in one warm process during
+the first run. Completed, verified scores survived and the remaining work
+completed after restarting both workers. The isolated mode avoids reusing that
+CUDA decoder lifecycle. Checkpoint initialization uses a shared filesystem lock;
+scoring still runs concurrently across GPUs. This adds model-loading overhead
+to offline benchmarking, without changing the production rendering path.
+After both workers complete, combine the reports:
+
+```sh
+python /experiments/multilingual/benchmark.py \
+  --media /jobs/683ed8c1b5404fb6a978c2d53b7d0981 --output /results --finalize
+```
+
+All fourteen clips are measured in full. Each is split at the original speaking
+window's end so its initial window can be compared with the same source frames
+in the accepted V8 Spanish export. Seamus compares 122 frames starting at source
+frame 94; Chris compares 188 frames starting at 992. V8's extra terminal padding
+frame is outside both comparisons. The new texts differ from the accepted V8
+translation, so image quality comparisons cannot establish phonetic accuracy.
+
+Natural-duration tracking slightly changes Seamus's renderer crop smoothing.
+For matched measurements every version uses the Spanish sample's audited ROI
+sequence; remaining frames use each sample's own renderer ROIs. This keeps
+measurement crops identical without changing the delivered videos. Full-clip
+motion scores include the window split and must not be compared blindly with a
+single uninterrupted full-video window.
+
+The runner verifies candidate, original source, speech, baseline and normalized
+source hashes; frame/crop metadata; pinned evaluator revisions; and checkpoint
+consistency across both devices. A resumed dataset must match its complete
+input identity. Missing observations stay unassessed. Paired metric differences
+are only emitted when both measurements have full coverage. Results include
+all eight raw metrics, coverage, per-window IQA minima/fifth percentiles,
+encoded-media SyncNet diagnostics, provenance, HTML and CSV summaries. No
+automatic realism percentage or language acceptance is produced.
+
+`benchmark-results-2026-10-10.json` records the completed first run: 2,444 sample
+frames plus 310 matching source and 310 V8 reference frames. Matched mouth IQA
+scores were slightly higher in all fourteen samples (raw deltas +0.020 to
++0.560); face IQA deltas ranged from −0.00120 to +0.00454. These small changes
+do not establish a perceptually better result. All paired image scores had full
+measurement coverage. Silent-mouth metrics often had no eligible silence and
+remain unassessed. Verified encoded-media SyncNet reports estimated zero offset
+in thirteen samples and +40 ms in Hindi Chris, which had the lowest confidence.
+Hindi and Japanese Chris are priority alignment reviews. The isolated runner
+was tested on both Hindi samples: identical metric values and coverage, normal
+process exits. Thirty-four local benchmark/language tests passed. All evaluation
+containers exited; GPUs 2 and 7, and the other six GPUs, reported zero usage.
