@@ -155,3 +155,23 @@ html, body {
 @media(max-width:800px) { .project-avatar-layout { grid-template-columns: minmax(0,1fr); } .project-avatar-setup { grid-row: 1; } }
 .project-avatar-stage { width: min(100%, max(300px, calc(100dvh - 340px)), 680px); margin-inline: auto; }
 .project-avatar-stage video { max-height: none; }
+
+/* Explicit playback, progressive render readiness and final delivery. */
+.project-playback { margin: 28px 0 18px; padding: 22px; }
+.project-playback-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--studio-muted); }
+.project-playback-heading h2 { font-size: 17px; font-weight: 650; color: #edf7ff; }
+.project-playback-stage { margin: 18px 0; background: #050e19; border: 1px solid var(--studio-line); border-radius: 14px; overflow: hidden; }
+.project-playback-stage video { width: 100%; max-height: 560px; }
+.project-playback-stage video[hidden] { display: none; }
+.project-playback-placeholder { min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; color: var(--studio-muted); font-size: 13px; }
+.project-playback-placeholder > span { color: #65deed; font-size: 30px; }
+.project-meter { height: 6px; border-radius: 10px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 8px; }
+.project-meter > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#4c9bea,#65deed); transition: width .4s ease; }
+.project-export-progress { font-size: 12px; color: var(--studio-muted); margin-top: 14px; }
+.project-meter .is-indeterminate { animation: project-render-progress 2s ease-in-out infinite alternate; }
+@keyframes project-render-progress { to { transform: translateX(230%); } }
+.project-playback-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.project-playback-actions p { flex-basis: 100%; color: var(--studio-muted); font-size: 12px; }
+.project-playback-actions a.project-secondary { display: inline-flex; align-items: center; gap: 12px; padding: 11px 16px; min-height: 44px; text-decoration: none; }
+.project-playback-actions button:disabled { cursor: not-allowed; opacity: .45; }
+@media (prefers-reduced-motion: reduce) { .project-meter > span { transition: none; } .project-meter .is-indeterminate { animation: none; } }

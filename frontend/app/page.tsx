@@ -4,11 +4,11 @@ import { translationModes, tbdubNotice } from "./lib/translationModes";
 import { useEffect, useRef, useState } from "react";
 import { ProjectShell } from "./components/ProjectShell";
 import { SourcePreview } from "./components/SourcePreview";
+import { useJobRefresh } from "./lib/useJobRefresh";
 import { Uploader } from "./components/Uploader";
 import { LanguagePicker } from "./components/LanguagePicker";
 
 import { PipelineView } from "./components/PipelineView";
-import { ResultPlayer } from "./components/ResultPlayer";
 import { FinishedJobs } from "./components/FinishedJobs";
 import { StreamPlayer, type StreamProgress } from "./components/StreamPlayer";
 import {
@@ -33,6 +33,7 @@ export default function HomePage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const esRef = useRef<EventSource | null>(null);
+  useJobRefresh(job, setJob);
 
   useEffect(() => {
     return () => {
@@ -43,6 +44,7 @@ export default function HomePage() {
   async function onTranslate() {
     if (!file) return;
     setSubmitting(true);
+    esRef.current?.close();
     setError(null);
     setJob(null);
     setStream(null); setStreamEnded(false);
@@ -76,12 +78,13 @@ export default function HomePage() {
           eventName === "stage_started" ||
           eventName === "stage_skipped" ||
           eventName === "pipeline_etas" ||
+          eventName === "stream_end" ||
           eventName === "job_completed" ||
           eventName === "error"
         ) {
           try {
             const next = await getJob(created.job_id);
-            setJob(next);
+            setJob(previous => previous?.job_id === created.job_id ? next : previous);
           } catch {
             /* tolerate transient errors */
           }
@@ -158,13 +161,12 @@ export default function HomePage() {
         </div>
       )}
 
-      {job && <details className="project-disclosure project-progress" open={job.status !== "completed"}>
-        <summary>Translation progress · {job.status}</summary>
+      {job && <StreamPlayer key={job.job_id} job={job} progress={stream} ended={streamEnded} />}
+      {job && <details className="project-disclosure project-progress">
+        <summary>Detailed progress · {job.status}</summary>
         <PipelineView job={job} />
       </details>}
 
-      {job && (job.mode === "stream" || stream) && job.status !== "completed" && <StreamPlayer jobId={job.job_id} progress={stream} ended={streamEnded} />}
-      <ResultPlayer job={job} />
       <FinishedJobs refreshKey={job ? `${job.job_id}:${job.status}` : undefined} />
 
     </ProjectShell>

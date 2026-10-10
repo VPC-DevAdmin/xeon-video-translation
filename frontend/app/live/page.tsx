@@ -10,10 +10,11 @@
  */
 
 import { ProjectShell } from "../components/ProjectShell";
+import { useJobRefresh } from "../lib/useJobRefresh";
 import { translationModes, tbdubNotice } from "../lib/translationModes";
 import { useEffect, useRef, useState } from "react";
 import { PipelineView } from "../components/PipelineView";
-import { ResultPlayer } from "../components/ResultPlayer";
+import { StreamPlayer, type StreamProgress } from "../components/StreamPlayer";
 import { LanguagePicker } from "../components/LanguagePicker";
 import { getJob, openJobEventStream, type JobRecord } from "../lib/api";
 
@@ -38,6 +39,8 @@ export default function LivePage() {
   const [mode, setMode] = useState<Mode>("fast");
   const [phase, setPhase] = useState<"idle" | "connecting" | "recording" | "submitting">("idle");
   const [job, setJob] = useState<JobRecord | null>(null);
+  const [stream, setStream] = useState<StreamProgress | null>(null);
+  const [streamEnded, setStreamEnded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -45,6 +48,7 @@ export default function LivePage() {
   const streamRef = useRef<MediaStream | null>(null);
   const sessionRef = useRef<string | null>(null);
   const esRef = useRef<EventSource | null>(null);
+  useJobRefresh(job, setJob);
 
   useEffect(() => {
     return () => {
@@ -68,6 +72,7 @@ export default function LivePage() {
     setError(null);
     esRef.current?.close();
     setJob(null);
+    setStream(null); setStreamEnded(false);
     setPhase("connecting");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -136,6 +141,8 @@ export default function LivePage() {
       setJob(initial);
       esRef.current?.close();
       esRef.current = openJobEventStream(job_id, async (eventName, data) => {
+        if (eventName === "stream_segment") { setStream(data as StreamProgress); return; }
+        if (eventName === "stream_end" || eventName === "job_completed") setStreamEnded(true);
         if (eventName === "stage_progress") {
           setJob((prev) =>
             prev
@@ -150,7 +157,8 @@ export default function LivePage() {
           return;
         }
         try {
-          setJob(await getJob(job_id));
+          const next = await getJob(job_id);
+          setJob(previous => previous?.job_id === job_id ? next : previous);
         } catch {
           /* tolerate transient errors */
         }
@@ -230,8 +238,8 @@ export default function LivePage() {
 
       {job && (
         <>
-          <PipelineView job={job} />
-          {job.status === "completed" && <ResultPlayer job={job} />}
+          <StreamPlayer key={job.job_id} job={job} progress={stream} ended={streamEnded} />
+          <details className="project-disclosure"><summary>Detailed progress · {job.status}</summary><PipelineView job={job} /></details>
         </>
       )}
     </ProjectShell>

@@ -126,7 +126,8 @@ export function openJobEventStream(
       /* keep as string */
     }
     onEvent(name, parsed);
-    if (name === "stream_end" || name === "job_completed" || name === "error") es.close();
+    // A sealed preview playlist can precede final mux and delivery checks.
+    if (name === "job_completed" || name === "error") es.close();
   };
   // Listen for the named events the backend emits.
   for (const name of [
@@ -159,4 +160,10 @@ export async function listJobs(limit = 100): Promise<JobRecord[]> {
 
 export function artifactUrl(jobId: string, name: string): string {
   return `${API_BASE_URL}/jobs/${jobId}/artifacts/${name}`;
+}
+
+export function finalVideoPath(job: JobRecord): string | null {
+  const stage = job.stages.find(s => s.name === "mux");
+  const path = stage?.output?.path;
+  return job.status === "completed" && stage?.status === "done" && typeof path === "string" && path.length > 0 ? path : null;
 }
