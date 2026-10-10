@@ -39,6 +39,7 @@ class Engine:
         config=json.loads((codec/'config.json').read_text())
         self.token_rate=config['sampling_rate']/config['downsample_rate']
         self.gpu=torch.cuda.get_device_name();self.references={}
+        self.gpu_uuid=str(getattr(torch.cuda.get_device_properties(0),'uuid','')) or None
         self.audit()
 
     def audit(self):

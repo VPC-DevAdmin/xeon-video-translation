@@ -106,7 +106,7 @@ def run(video_in,audio_in,output_path,progress=None,quality_overrides=None):
 
 def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
     payload={'video_path':str(video_in),'audio_path':str(audio_in),'output_path':str(output_path)}
-    for key in ('face_track_source','face_track_offset_frames','face_track_identity','output_start_frame','output_end_frame','seed','verify_pixels','color_mode','crop_mode','learned_video_checks','encoded_video_checks','stabilize_matte','motion_context_path','motion_context_start_frame','motion_context_sha256','motion_source_sha256','motion_face_identity'):
+    for key in ('face_track_source','face_track_offset_frames','face_track_identity','output_start_frame','output_end_frame','seed','verify_pixels','color_mode','crop_mode','learned_video_checks','encoded_video_checks','stabilize_matte','source_detail_strength','motion_context_path','motion_context_start_frame','motion_context_sha256','motion_source_sha256','motion_face_identity'):
         value=(quality_overrides or {}).get(key)
         if value is not None: payload[key]=value
     req=urllib.request.Request(url+'/lipsync',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
@@ -127,6 +127,14 @@ def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
             or report.get('compositing_policy') != COMPOSITING_POLICY
             or report.get('face_parser',{}).get('device') != 'cuda'):
         raise LipsyncError('TBDub output failed the frozen model contract')
+    strength=payload.get('source_detail_strength',0)
+    if strength:
+        detail=report.get('source_detail') or {}
+        if (detail.get('policy')!='aligned-source-texture-v1' or detail.get('strength')!=strength
+            or detail.get('device')!='cuda' or detail.get('cpu_offload') is not False
+            or detail.get('baseline_color_fit_frozen') is not True or not detail.get('rows')
+            or any(row.get('protected_pixels_changed')!=0 for row in detail['rows'])):
+            raise LipsyncError('TBDub source detail transfer lacks verified mouth protection')
     report['worker_url'] = url
     report['worker_queue_seconds'] = _local.queue_seconds
     output_path.with_suffix('.quality.json').write_text(json.dumps(report, indent=2))

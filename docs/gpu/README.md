@@ -4,6 +4,8 @@
 
 Latest evidence and trials: [quality/performance research review](research-and-experiments.md) and [experiment lab](../../experiments/README.md). Historical hardware results below do not qualify the current local changes or new candidate models.
 
+New opt-in branch work: [detail preservation and model candidate trials](quality-detail-candidates-2026-10-09.md), including local evidence and pending GPU acceptance.
+
 Next optimization work: [eight-GPU upgrade plan](eight-gpu-upgrade-plan.md), including dedicated/shared GPU layouts, implementation phases, local work and hardware acceptance gates.
 
 > Current implementation and setup: [three-mode local updates](local-updates.md). This includes the new avatar path and supersedes historical status notes below.

@@ -1,0 +1,15 @@
+FROM python:3.11-slim-bookworm
+ARG SOURCE_REVISION=d9e41aac89fd00b3d71497fddb287b7f24613712
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 UV_PROJECT_ENVIRONMENT=/opt/index-env
+RUN apt-get update && apt-get install -y --no-install-recommends git ffmpeg libsndfile1 build-essential && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir uv==0.8.22
+RUN git clone https://github.com/index-tts/index-tts.git /opt/index-tts && cd /opt/index-tts && git checkout "$SOURCE_REVISION" && echo "$SOURCE_REVISION" > SOURCE_REVISION
+WORKDIR /opt/index-tts
+# The upstream lock combines NumPy 2 with an older OpenCV binary. Isolate the
+# compatible OpenCV upgrade in this trial image; capture pip freeze on GPU build.
+RUN uv sync --frozen --no-dev && uv pip install --python /opt/index-env/bin/python opencv-python==4.12.0.88 fastapi==0.115.12 uvicorn==0.34.2
+COPY app /app/app
+RUN /opt/index-env/bin/python /app/app/patch_source.py /opt/index-tts/indextts/infer_v2_5.py
+ENV PATH=/opt/index-env/bin:$PATH PYTHONPATH=/opt/index-tts:/app HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 JOB_ARTIFACTS_DIR=/jobs INDEX_MODEL_DIR=/models/index-tts2.5-oct9
+WORKDIR /app
+CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000"]

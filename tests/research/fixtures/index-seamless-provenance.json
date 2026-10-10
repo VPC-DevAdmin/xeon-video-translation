@@ -1,0 +1,13 @@
+{
+  "source": "https://github.com/huggingface/transformers/blob/v4.52.1/src/transformers/audio_utils.py",
+  "frontend_source": "https://github.com/huggingface/transformers/blob/v4.52.1/src/transformers/models/seamless_m4t/feature_extraction_seamless_m4t.py",
+  "audio_utils_sha256": "cf0c426182512016d123cf9d0048daf0926e2d16297d0e015d25629ca1525200",
+  "feature_extractor_sha256": "693377088bc9af1505bde695dd2f0f022d69727bd4877cb5db2cff05c0afe9d2",
+  "fixtures": {
+    "index-seamless-noise.npz": "140def75232feec4b0de83956bc23a0285d386f6f1c6ef419e8758e2382b2d18",
+    "index-seamless-tone.npz": "1ec6e9508688634c7a37b663541f673637a837180d737a1e2accd747a7061ad4",
+    "index-seamless-silence.npz": "aeedeb40a971d60c24a6c4f1042657e05a8a3de30950a63cb28e22ca5b375cf8"
+  },
+  "interpretation": "CPU tensor correctness only. CUDA parity and speech quality remain unassessed. Pure-tone normalization amplifies reduction-order roundoff; absolute tolerance 0.0051. Noise tolerance 0.00003.",
+  "license": "Generated waveforms and reference outputs; no third-party source code or human voice recordings included."
+}

@@ -1,0 +1,25 @@
+# Isolated, opt-in voice trial. Requires explicit GPU assignment; never auto-start.
+services:
+  tts-index:
+    profiles: [detail-trials]
+    build:
+      context: ./services/tts-index
+      dockerfile: Dockerfile.gpu
+    image: polyglot-quality/tts-index:oct9
+    restart: "no"
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    ports: ["127.0.0.1:8106:8000"]
+    shm_size: 4gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${DETAIL_TRIAL_GPU:?Choose an available GPU UUID; GPU 2 is reserved}"]
+              capabilities: [gpu]

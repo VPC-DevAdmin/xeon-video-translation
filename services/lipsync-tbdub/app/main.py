@@ -40,6 +40,7 @@ class RenderRequest(BaseModel):
     learned_video_checks:bool=False
     encoded_video_checks:bool=False
     stabilize_matte:bool=False
+    source_detail_strength:float=Field(0,ge=0,le=.5,allow_inf_nan=False)
     motion_context_path:str|None=None
     motion_context_start_frame:int=Field(0,ge=0)
     motion_context_sha256:str|None=Field(None,pattern=r'^[0-9a-f]{64}$')
@@ -65,7 +66,8 @@ def ready():
             'compositing_policy':_engine.face_parser.audit()['policy'],
             'face_parser':_engine.face_parser.audit(),
             'encoder':os.environ.get('TBDUB_ENCODER','legacy'),
-            'quality_capabilities':['decoded-video-review-v1','exterior-matte-stabilization-v1','generated-motion-context-v1','aligned-face-settle-v2','outgoing-face-review-v1']}
+            'gpu_uuid':getattr(_engine,'gpu_uuid',None),
+            'quality_capabilities':['decoded-video-review-v1','exterior-matte-stabilization-v1','generated-motion-context-v1','aligned-face-settle-v2','outgoing-face-review-v1','aligned-source-texture-v1','source-detail-ablation-v1']}
 
 
 @app.post('/lipsync')
@@ -93,6 +95,27 @@ class PatchRequest(BaseModel):
     start_frame:int=Field(0,ge=0)
     patch_start_frame:int=Field(0,ge=0)
     frames:int=Field(ge=1,le=38)
+
+
+class DetailRequest(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    video_path:str
+    output_dir:str
+    roi:tuple[int,int,int]
+    start_frame:int=Field(0,ge=0)
+    frames:int=Field(17,ge=5,le=33)
+
+
+@app.post('/detail-audit')
+def detail_audit(req:DetailRequest):
+    source=checked_path(req.video_path)
+    out=checked_path(req.output_dir,exists=False)
+    if out==source or source.is_relative_to(out):raise HTTPException(400,'Use a separate fresh directory')
+    if _engine is None:raise HTTPException(503,'GPU models are still loading')
+    from .detail_audit import audit
+    try:
+        with _lock:return audit(_engine,req)
+    except ValueError as exc:raise HTTPException(422,str(exc)) from exc
 
 
 class BoundaryRequest(BaseModel):

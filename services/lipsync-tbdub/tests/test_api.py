@@ -69,3 +69,21 @@ def test_face_tail_passes_gpu_parser_and_advertises_new_policy(client,tmp_path,m
     assert result.json()['report']['policy']=='cuda-aligned-face-settle-v2'
     caps=client.get('/ready').json()['quality_capabilities']
     assert 'aligned-face-settle-v2' in caps and 'outgoing-face-review-v1' in caps
+
+
+def test_detail_is_opt_in_and_invalid_strength_is_rejected(client,tmp_path):
+    assert main.RenderRequest(**media(tmp_path)).source_detail_strength==0
+    request=media(tmp_path);request['source_detail_strength']=.51
+    assert client.post('/lipsync',json=request).status_code==422
+    assert 'source-detail-ablation-v1' in client.get('/ready').json()['quality_capabilities']
+
+
+def test_detail_audit_paths_and_cpu_free_dispatch(client,tmp_path,monkeypatch):
+    from app import detail_audit
+    source=tmp_path/'source.mp4';source.write_bytes(b'source')
+    called=[]
+    monkeypatch.setattr(detail_audit,'audit',lambda engine,req:called.append(req) or {'device':'cuda'})
+    payload={'video_path':str(source),'output_dir':str(tmp_path/'audit'),'roi':[0,0,512],'frames':17}
+    assert client.post('/detail-audit',json=payload).status_code==200 and len(called)==1
+    payload['output_dir']='/outside/audit'
+    assert client.post('/detail-audit',json=payload).status_code==400

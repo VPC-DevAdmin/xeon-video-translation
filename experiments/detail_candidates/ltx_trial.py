@@ -1,0 +1,108 @@
+"""Pinned LTX-2.3 Dub-It joint AV trial. Provider access must be obtained first.
+
+This is deliberately separate from fixed-waveform lip sync comparisons. Upstream
+media I/O remains a research dependency; promotion requires a CUDA I/O port.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+try:from .plan import digest,path_inside
+except ImportError:from plan import digest,path_inside
+
+SOURCE_REVISION='9ec55f9f22798a3198d9c923856824821bc3317e'
+DUBIT_REVISION='1456334c3d69924de5083e553733b108ed1147f2'
+
+
+def command(config):
+    required=('checkpoint','gemma_root','spatial_upsampler','dubit_lora')
+    if config.get('model_family')!='LTX-2.3' or config.get('dubit_revision')!=DUBIT_REVISION:
+        raise ValueError('Use the validated LTX-2.3 Dub-It family and pinned adapter')
+    if config.get('single_speaker_confirmed') is not True:raise ValueError('Dub-It beta requires one visible speaker')
+    if config.get('gpu_index')==2 or type(config.get('gpu_index'))!=int or not 0<=config['gpu_index']<=7:
+        raise ValueError('GPU 2 remains reserved')
+    if not config.get('gpu_uuid') or config.get('lease_confirmed') is not True:raise ValueError('Explicit GPU lease/UUID required')
+    frames=config['frames']
+    if type(frames)!=int or not 9<=frames<=449 or frames%8!=1:
+        raise ValueError('Use a real 8k+1-frame source; upstream would otherwise silently drop frames')
+    for key in ('width','height'):
+        if type(config[key])!=int or config[key]<512 or config[key]%64:raise ValueError('LTX dimensions must be multiples of 64, at least 512')
+    if not config.get('dialogue','').strip() or config.get('language') not in ('English','Spanish'):
+        raise ValueError('Provide exact target dialogue and a validated language')
+    if len(config['dialogue'])>1500 or any(c in config['dialogue'] for c in '\n\r"'):
+        raise ValueError('Provide bounded dialogue without prompt delimiters')
+    if type(config.get('seed',42))!=int or not 0<=config.get('seed',42)<2**31:raise ValueError('Invalid seed')
+    models=config['models']
+    for key in required:
+        if not Path(models[key]).is_absolute():raise ValueError('Use absolute local model paths')
+    source=path_inside(config['source_video'],config['jobs_root'],False)
+    output=path_inside(config['output_video'],config['jobs_root'],False)
+    if source==output or output.suffix!='.mp4':raise ValueError('Use a separate MP4 output')
+    prompt=f'A person is speaking {config["language"]}, saying: "{config["dialogue"]}"'
+    return [sys.executable,'-m','ltx_pipelines.dubit','--distilled-checkpoint-path',models['checkpoint'],
+        '--gemma-root',models['gemma_root'],'--spatial-upsampler-path',models['spatial_upsampler'],
+        '--lora',models['dubit_lora'],'1.0','--reference-video',str(source),'--reference-strength','1.0',
+        '--height',str(config['height']),'--width',str(config['width']),'--seed',str(config.get('seed',42)),
+        '--prompt',prompt,'--offload','none','--output-path',str(output)]
+
+
+def run(config,source_root):
+    argv=command(config);source_root=Path(source_root).resolve()
+    actual=subprocess.check_output(['git','rev-parse','HEAD'],cwd=source_root,text=True).strip()
+    dirty=subprocess.check_output(['git','status','--porcelain'],cwd=source_root,text=True).strip()
+    if actual!=SOURCE_REVISION or dirty:raise ValueError('Use an untouched, pinned LTX source checkout')
+    manifest=config.get('model_files',{})
+    if not manifest:raise ValueError('Seal all model files with SHA256 before trial')
+    expected=set()
+    for path in config['models'].values():
+        p=Path(path).resolve()
+        if p.is_dir():expected.update(str(f.resolve()) for f in p.rglob('*') if f.is_file() and '.cache' not in f.parts)
+        else:expected.add(str(p))
+    if expected!=set(manifest):raise ValueError('Every local model file must be sealed')
+    for path,checksum in manifest.items():
+        if digest(path)!=checksum:raise ValueError('LTX asset checksum mismatch')
+    if digest(config['source_video'])!=config['source_sha256']:raise ValueError('LTX source changed')
+    info=json.loads(subprocess.check_output(['ffprobe','-v','error','-count_frames','-show_streams','-of','json',config['source_video']],text=True))
+    video=next(s for s in info['streams'] if s['codec_type']=='video')
+    from fractions import Fraction
+    if int(video['nb_read_frames'])!=config['frames'] or Fraction(video['avg_frame_rate'])!=25:
+        raise ValueError('LTX reference frame grid differs')
+    if not any(s['codec_type']=='audio' for s in info['streams']):raise ValueError('LTX requires original voice audio in the source')
+    devices=subprocess.check_output(['nvidia-smi','--query-gpu=index,uuid','--format=csv,noheader'],text=True)
+    assignment={int(i.strip()):u.strip() for i,u in (line.split(',',1) for line in devices.strip().splitlines())}
+    if assignment.get(config['gpu_index'])!=config['gpu_uuid']:raise ValueError('Physical GPU UUID changed')
+    out=Path(config['output_video'])
+    if out.exists():raise ValueError('LTX output already exists')
+    out.parent.mkdir(parents=True,exist_ok=True)
+    env={**os.environ,'CUDA_VISIBLE_DEVICES':config['gpu_uuid'],'HF_HUB_OFFLINE':'1','TRANSFORMERS_OFFLINE':'1'}
+    # Check CUDA in this isolated environment before upstream's device selector.
+    subprocess.run([sys.executable,'-c','import torch; assert torch.cuda.is_available(), "CUDA is required"'],env=env,check=True)
+    with out.with_suffix('.log').open('wb') as log:
+        subprocess.run(argv,cwd=source_root,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
+    result=json.loads(subprocess.check_output(['ffprobe','-v','error','-count_frames','-show_streams','-of','json',str(out)],text=True))
+    stream=next(s for s in result['streams'] if s['codec_type']=='video')
+    if int(stream['nb_read_frames'])!=config['frames'] or Fraction(stream['avg_frame_rate'])!=25:
+        raise ValueError('LTX generated a different frame grid; do not publish')
+    if not any(s['codec_type']=='audio' for s in result['streams']):raise ValueError('LTX produced no audio')
+    report={'source_revision':SOURCE_REVISION,'dubit_revision':DUBIT_REVISION,'source_sha256':config['source_sha256'],
+        'output_sha256':digest(out),'joint_audio_video':True,'fixed_audio_comparable':False,
+        'weight_offload':'none','cuda_media_io_validated':False,'production_promotion':False,
+        'frames':config['frames'],'gpu_uuid':config['gpu_uuid'],'config':config,
+        'required_reviews':['Spanish content and pronunciation','speaker identity','timing','naturalness','head turns']}
+    out.with_suffix('.trial.json').write_text(json.dumps(report,indent=2))
+    return report
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('config',type=Path)
+    p.add_argument('--source-root',type=Path);p.add_argument('--plan-only',action='store_true')
+    args=p.parse_args();config=json.loads(args.config.read_text())
+    if args.plan_only:print(json.dumps({'command':command(config),'generation_started':False},indent=2));return
+    if args.source_root is None:p.error('--source-root is required')
+    run(config,args.source_root)
+
+
+if __name__=='__main__':main()

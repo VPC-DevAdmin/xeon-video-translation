@@ -1,0 +1,70 @@
+# Next quality branch: detail and candidate trials
+
+Branch: `quality/oct9-detail-candidates`, based on `quality/oct9-enhancements`.
+The accepted two-minute video and serving defaults remain the comparison floor.
+Implementation is opt-in. GPU 2 stays reserved. No services were restarted and
+no new model was substituted into production during local implementation.
+
+## Implementation checklist
+
+- [x] CUDA diagnostic endpoint separating resize and VAE reconstruction loss,
+  with labeled source/resize/reconstruction previews and missing-data handling.
+- [x] Same-time source texture preservation outside protected mouth/lower-face
+  regions, guarded alignment, bounded residuals and a frozen baseline color fit.
+- [x] Isolated pinned IndexTTS2.5 service, GPU reference frontend, emotion and
+  native duration controls, offline asset validation and no CPU neural fallback.
+- [x] Pinned LTX Dub-It trial launcher, single-speaker/frame-grid guards,
+  exact output checks, explicit GPU assignment and separate joint-AV reporting.
+- [x] Parallel bounded candidate runner; fixed visual audio, immutable input
+  hashes, per-GPU serialization, explicit UUID inventory and reserved-GPU guard.
+- [x] Blinded video/audio review, separate private label key, matched human
+  ratings, recognition evidence, failure visibility and no automatic promotion.
+- [x] Update model catalog to reflect the completed LipForcing trial and actual
+  availability of IndexTTS, LTX Dub-It and ComplexSync.
+- [x] Local algorithm, API, media mux/review, and affected backend regression tests.
+
+## GPU acceptance remaining
+
+- [ ] Build IndexTTS trial image on XE7740; record image ID and runtime freeze.
+- [ ] Download/seal Index model assets, load every neural component on CUDA,
+  and verify reference frontend parity on CUDA against the stored fixtures.
+- [ ] Compare Spanish content, speaker identity, prosody, duration and clarity
+  against MOSS using the same speaker references and exact scripts.
+- [ ] Run resize/VAE ablations and fixed-audio visual trials on the difficult
+  passages, then fresh decoded-video and full benchmark comparisons.
+- [ ] Obtain LTX provider access, verify adapter/base asset provenance, execute
+  joint-AV trials and audit/port upstream media I/O before considering production.
+- [ ] Blinded paired review on several unseen clips; promote only after quality
+  is at least the accepted floor. Keep timings/VRAM measured, not inferred.
+
+ComplexSync integration is blocked on its unreleased inference code and weights.
+LTX execution is blocked on unavailable gated assets. Neither is marked working.
+No new quality gain is claimed from local unit tests.
+
+## Local evidence
+
+189 targeted checks passed: 49 tensor/diagnostic checks, 11 candidate-suite checks,
+8 renderer API checks, 13 Index service checks, 21 MOSS checks and 87 affected backend
+checks. The synthetic media integration test exercises real FFmpeg muxing and
+frame-count checks with mocked GPU responses. Python compilation, Compose
+configuration and Git whitespace checks also pass.
+
+The Index reference frontend uses fixtures generated from Transformers 4.52.1.
+Noise features differ by at most 0.000013 normalized units, silence by less than
+0.000001. A stationary pure tone amplifies reduction-order differences during
+variance normalization; its maximum difference is 0.004956. These are CPU tensor
+comparisons; CUDA parity and audible quality are still acceptance work.
+
+The upstream CUDA source patch was applied successfully to exact Index revision
+`d9e41aac89fd00b3d71497fddb287b7f24613712`; original file SHA256 is
+`b69330053ed603530458bb181029b3abb4c83dc57c811e70837c04141293b56a`.
+The adaptation removes reference CPU resampling/FFT and intermediate CPU waveform
+assembly. Text normalization/tokenization and file delivery remain CPU operations.
+
+The media integration test uses synthetic frames and mocked GPU responses to
+exercise frame-count verification, audio muxing, hashes and blinded review.
+It does not test model inference. Compose configuration and Python syntax validate.
+
+See [trial commands and protocol](../../experiments/detail_candidates/README.md).
+The existing [full-video benchmark](video-benchmark-2026-10-09.md) remains the
+reference for measured quality, with its stated limitations.

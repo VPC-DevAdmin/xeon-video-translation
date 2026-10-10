@@ -18,6 +18,26 @@ def test_worker_without_foreground_fix_is_rejected():
     assert not client._valid_worker({**fixed,'face_parser':{'device':'cpu'}})
 
 
+def test_requested_detail_transfer_cannot_silently_fall_back(tmp_path,monkeypatch):
+    video=tmp_path/'input.mp4';audio=tmp_path/'input.wav';output=tmp_path/'output.mp4'
+    video.write_bytes(b'input');audio.write_bytes(b'audio');captured=[]
+    report={'checkpoint_sha256':client.CHECKPOINT_SHA256,'source_revision':client.SOURCE_REVISION,
+        'steps':2,'cpu_offload':False,'compositing_policy':client.COMPOSITING_POLICY,'face_parser':{'device':'cuda'}}
+    class Response:
+        def __enter__(self):return self
+        def __exit__(self,*args):pass
+        def read(self):return json.dumps({'status':'ok','report':report}).encode()
+    def serve(req,**kwargs):
+        captured.append(json.loads(req.data));output.write_bytes(b'complete-video');return Response()
+    monkeypatch.setattr(client.urllib.request,'urlopen',serve);client._local.queue_seconds=0
+    with pytest.raises(client.LipsyncError,match='mouth protection'):
+        client._run('http://worker',video,audio,output,None,{'source_detail_strength':.35})
+    assert captured[0]['source_detail_strength']==.35
+    report['source_detail']={'policy':'aligned-source-texture-v1','strength':.35,'device':'cuda',
+        'cpu_offload':False,'baseline_color_fit_frozen':True,'rows':[{'protected_pixels_changed':0}]}
+    assert client._run('http://worker',video,audio,output,None,{'source_detail_strength':.35}).backend=='tbdub'
+
+
 def test_renderer_lease_reuses_worker_for_retake_and_releases_on_failure(monkeypatch):
     monkeypatch.setattr(client.settings, 'tbdub_service_urls', 'http://one,http://two')
     class Response:

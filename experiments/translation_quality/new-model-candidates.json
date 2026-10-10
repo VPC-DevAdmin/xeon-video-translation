@@ -11,16 +11,19 @@
       "weights_file": "lipforcing_14b.pth",
       "weights_bytes": 28588528943,
       "weights_sha256": "ea9f111f374a208a80b6604e2c698639f03ad666bb7cda72c727a93cd43e4307",
-      "status": "Source inspected and checkpoint metadata pinned; inference not run",
-      "next_steps": ["Provision separate storage for roughly 41 GB of weights and dependencies", "Test segmentwise prealigned inference on short clips", "Port decode, alignment, resampling and composition to CUDA before production use"],
+      "status": "CUDA adapter tested on six excerpts; has not cleared the accepted visual quality floor",
+      "next_steps": ["Keep experimental until a controlled visual comparison demonstrates improvement"],
       "limitations": ["Upstream includes CPU image/audio preprocessing and composition", "The advertised 31 FPS pertains to the unreleased 1.3B model"]
     },
     {
       "name": "LTX Dub-It",
       "source": "https://docs.ltx.io/open-source-model/feature-guides/audio/dub-it-beta",
       "weights_repo": "Lightricks/LTX-2.3-22b-IC-LoRA-DubIt",
+      "source_revision": "9ec55f9f22798a3198d9c923856824821bc3317e",
+      "weights_revision": "1456334c3d69924de5083e553733b108ed1147f2",
+      "trial_adapter": "experiments/detail_candidates/ltx_trial.py",
       "access": "auto-gated",
-      "status": "Provider access agreement pending; no agreement submitted",
+      "status": "Pinned joint AV trial wrapper implemented and locally tested; provider access agreement pending, no agreement submitted",
       "limitations": ["Beta single-speaker workflow", "Generates audio and video together; not a drop-in renderer for the accepted fixed waveform"]
     },
     {
@@ -34,8 +37,19 @@
     {
       "name": "IndexTTS2.5",
       "source": "https://github.com/index-tts/index-tts",
-      "status": "Future isolated speech benchmark; not integrated or tested in this branch",
+      "source_revision": "d9e41aac89fd00b3d71497fddb287b7f24613712",
+      "weights_repo": "IndexTeam/IndexTTS-2.5",
+      "weights_revision": "c39ce5ba981572cb187443877ff559dfb246ce63",
+      "trial_service": "services/tts-index",
+      "status": "CUDA-only neural service and CUDA reference frontend implemented; local reference/API tests pass, GPU build/inference pending",
       "limitations": ["Require validated Spanish cloning, naturalness and CUDA residency before promotion"]
+    },
+    {
+      "name": "ComplexSync",
+      "source": "https://github.com/Playmate111/ComplexSync",
+      "paper": "https://arxiv.org/abs/2609.29225",
+      "status": "Watchlist only: official repository currently contains a README, without released inference code or weights",
+      "limitations": ["Author performance claims are not measurements on XE7740"]
     }
   ]
 }

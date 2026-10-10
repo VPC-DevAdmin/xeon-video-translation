@@ -108,6 +108,7 @@ class Engine:
         torch.cuda.synchronize()
         self.load_seconds=time.perf_counter()-started
         self.gpu=torch.cuda.get_device_name(0)
+        self.gpu_uuid=str(getattr(torch.cuda.get_device_properties(0),'uuid','')) or None
 
     def audit_devices(self):
         from collections import Counter
@@ -256,6 +257,7 @@ class Engine:
                 self.conditioning.put(('face-parsing',parser_sha,self.source_key),source_parsing)
             else:source_parsing=cached_parsing
             generated_parsing,generated_parse_seconds=self.face_parser.parse(generated)
+            source_detail=None
             face_masks,source_support=masks(source_parsing,generated_parsing)
             if getattr(req,'stabilize_matte',False):
                 from .foreground import stabilize_masks
@@ -278,6 +280,25 @@ class Engine:
             if getattr(req,'color_mode','baseline')=='stable_skin':
                 from .tensors import stable_color_parameters
                 color_parameters=stable_color_parameters(generated,crops)
+            if getattr(req,'source_detail_strength',0)>0:
+                # Freeze baseline color matching before transferring texture.
+                # Re-fitting its global statistics afterward would also change
+                # the protected mouth's colors, despite an opaque mouth mask.
+                from .detail import preserve
+                from .tensors import apply_color_parameters
+                corrected=[]
+                for i in range(0,count,4):
+                    batch=generated[i:i+4].float()/255
+                    if color_parameters is None:values=match_color(batch,crops[i:i+4].float()/255)
+                    else:values=apply_color_parameters(batch,tuple(p[i:i+4] for p in color_parameters))
+                    corrected.append((values*255).byte())
+                generated,source_detail=preserve(crops,torch.cat(corrected),source_parsing,generated_parsing,req.source_detail_strength)
+                del corrected
+                color_parameters={'already_matched':True}
+                source_detail['baseline_color_fit_frozen']=True
+                temporal=temporal_audit(generated,crops,first,last)
+                appearance=appearance_audit(generated,crops,first,last,source_labels=source_parsing)
+                if getattr(req,'learned_video_checks',False):learned=evaluate(generated,crops,audio,first,last)
             inferred=time.perf_counter()
             generated_sha256 = checksum_tensor(generated) if getattr(req,'verify_pixels',False) or os.environ.get('TBDUB_VERIFY_PIXELS','0') == '1' else None
             compositing_decode=self._encode(decoder(),generated,crops,roi,first,last,output,video['width'],video['height'],frame_rois,color_parameters,face_masks,source_support)
@@ -297,6 +318,7 @@ class Engine:
         report.update({'crop_mode':getattr(req,'crop_mode','fixed'),'color_mode':getattr(req,'color_mode','baseline'),
             'frame_rois':frame_rois,'learned_diagnostics':learned,'compositing_policy':compositing_policy,
             'mouth_compositing':mouth_compositing,'motion_context':motion_context,
+            'source_detail':source_detail,
             'matte_stabilization':bool(getattr(req,'stabilize_matte',False)),
             'face_parser':{**self.face_parser.audit(),'source_seconds':source_parse_seconds,
                 'generated_seconds':generated_parse_seconds,'source_parse_reused':cached_parsing is not None,
@@ -349,7 +371,9 @@ class Engine:
     def _composite_batch(self,source,generated,crops,roi,count,n,frame_rois,color_parameters,face_masks=None,source_support=None):
         refs=crops[count:count+n].float()/255
         batch=generated[count:count+n].float()/255
-        if color_parameters is None:corrected=(match_color(batch,refs)*255).byte()
+        if isinstance(color_parameters,dict) and color_parameters.get('already_matched'):
+            corrected=generated[count:count+n]
+        elif color_parameters is None:corrected=(match_color(batch,refs)*255).byte()
         else:
             from .tensors import apply_color_parameters
             corrected=(apply_color_parameters(batch,tuple(p[count:count+n] for p in color_parameters))*255).byte()

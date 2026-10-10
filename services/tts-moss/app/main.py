@@ -88,7 +88,7 @@ def ready():
     if _engine is None:
         raise HTTPException(503, 'CUDA models are loading')
     return {'status':'ok', 'policy':POLICY, 'model_revision':MODEL_REVISION,
-            'devices':_engine.audit(), 'gpu':_engine.gpu, 'cpu_offload':False}
+            'devices':_engine.audit(), 'gpu':_engine.gpu, 'gpu_uuid':getattr(_engine,'gpu_uuid',None), 'cpu_offload':False}
 
 @app.post('/synthesize')
 def synthesize(req: Request):
