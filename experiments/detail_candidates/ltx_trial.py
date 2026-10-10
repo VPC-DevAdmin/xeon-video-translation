@@ -56,10 +56,25 @@ def command(config):
         if (audio in (source,output) or not isinstance(checksum,str)
             or len(checksum)!=64 or any(c not in '0123456789abcdef' for c in checksum)):
             raise ValueError('Seal separate accepted target audio with SHA256')
+        try:from .ltx_fixed_audio import output_window
+        except ImportError:from ltx_fixed_audio import output_window
+        start,count=output_window(frames,config.get('output_start_frame',0),config.get('output_frames'),
+                                  config.get('conditioning_offset_frames',0))
+        if (start or count!=frames) and not config.get('conditioning_audio'):
+            raise ValueError('Cropped trials require separate full-context conditioning audio')
         reference=config.get('audio_reference_mode','target')
         if reference not in ('source','target'):raise ValueError('Unknown audio reference mode')
         argv=[sys.executable,str(Path(__file__).with_name('ltx_fixed_audio.py')),*argv[3:],
-              '--target-audio',str(audio),'--audio-reference-mode',reference]
+              '--target-audio',str(audio),'--audio-reference-mode',reference,
+              '--output-start-frame',str(start),'--output-frames',str(count),
+              '--conditioning-offset-frames',str(config.get('conditioning_offset_frames',0))]
+        if config.get('conditioning_audio') is not None:
+            conditioning=path_inside(config['conditioning_audio'],config['jobs_root'],False)
+            seal=config.get('conditioning_audio_sha256','')
+            if (conditioning in (source,output) or not isinstance(seal,str) or len(seal)!=64
+                or any(c not in '0123456789abcdef' for c in seal)):
+                raise ValueError('Seal separate conditioning audio with SHA256')
+            argv.extend(['--conditioning-audio',str(conditioning)])
     return argv
 
 
@@ -103,6 +118,9 @@ def run(config,source_root,*,inventory):
     fixed=config.get('mode')=='fixed-audio'
     if fixed and digest(config['target_audio'])!=config['target_audio_sha256']:
         raise ValueError('Accepted target audio changed')
+    conditioning=config.get('conditioning_audio') if fixed else None
+    if conditioning and digest(conditioning)!=config['conditioning_audio_sha256']:
+        raise ValueError('Accepted conditioning audio changed')
     info=json.loads(subprocess.check_output(['ffprobe','-v','error','-count_frames','-show_streams','-of','json',config['source_video']],text=True))
     video=next(s for s in info['streams'] if s['codec_type']=='video')
     from fractions import Fraction
@@ -122,23 +140,30 @@ def run(config,source_root,*,inventory):
         subprocess.run(argv,cwd=source_root,env=env,stdout=log,stderr=subprocess.STDOUT,check=True)
     result=json.loads(subprocess.check_output(['ffprobe','-v','error','-count_frames','-show_streams','-of','json',str(out)],text=True))
     stream=next(s for s in result['streams'] if s['codec_type']=='video')
-    if int(stream['nb_read_frames'])!=config['frames'] or Fraction(stream['avg_frame_rate'])!=25:
+    output_frames=config['frames'] if not fixed or config.get('output_frames') is None else config['output_frames']
+    if int(stream['nb_read_frames'])!=output_frames or Fraction(stream['avg_frame_rate'])!=25:
         raise ValueError('LTX generated a different frame grid; do not publish')
     if not any(s['codec_type']=='audio' for s in result['streams']):raise ValueError('LTX produced no audio')
     if digest(config['source_video'])!=config['source_sha256']:raise ValueError('LTX source changed during rendering')
     audio_audit=None
     if fixed:
         if digest(config['target_audio'])!=config['target_audio_sha256']:raise ValueError('Accepted target audio changed during rendering')
+        if conditioning and digest(conditioning)!=config['conditioning_audio_sha256']:
+            raise ValueError('Accepted conditioning audio changed during rendering')
         audio_audit=json.loads(out.with_suffix('.fixed-audio.json').read_text())
         if (audio_audit['input_pcm_sha256']!=audio_audit['output_pcm_sha256']
             or len(audio_audit['stages'])!=2
-            or any(not s['latent_unchanged'] for s in audio_audit['stages'])):
+            or any(not s['latent_unchanged'] for s in audio_audit['stages'])
+            or audio_audit['conditioning_offset_frames']!=config.get('conditioning_offset_frames',0)
+            or audio_audit['output_start_frame']!=config.get('output_start_frame',0)
+            or audio_audit['output_frames']!=output_frames
+            or audio_audit['inference_frames']!=config['frames']):
             raise ValueError('Fixed target audio was not preserved')
     report={'source_revision':SOURCE_REVISION,'dubit_revision':DUBIT_REVISION,'source_sha256':config['source_sha256'],
         'output_sha256':digest(out),'joint_audio_video':not fixed,'fixed_audio_comparable':fixed,
         'audio_audit':audio_audit,
         'weight_offload':'none','cuda_media_io_validated':False,'production_promotion':False,
-        'frames':config['frames'],'gpu_uuid':config['gpu_uuid'],'config':config,
+        'frames':output_frames,'inference_frames':config['frames'],'gpu_uuid':config['gpu_uuid'],'config':config,
         'physical_gpu_index':config['gpu_index'],'runtime_gpu_index':runtime_index,'host_gpu_inventory':inventory,
         'required_reviews':['Spanish content and pronunciation','speaker identity','timing','naturalness','head turns']}
     out.with_suffix('.trial.json').write_text(json.dumps(report,indent=2))

@@ -168,3 +168,39 @@ PCM SHA256 in both lossless-audio exports:
 `4b60c7d127938396a06635a4160f8682359b30a973006772debdd7760d59fe12`.
 Local review and raw evidence:
 `/Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/ltx-fixed-audio-oct10/`.
+
+
+## October 10: fixed-audio alignment and consistency
+
+Five opt-in renders used a 137-frame real source/context window, exporting the
+same 121-frame core with identical accepted Spanish audio. Delaying only the
+conditioning waveform by three frames reduced the provisional SyncNet offset
+from -120 ms to zero. Both halves estimate -40/+40 ms, reproduced with seeds 42
+and 1051 and with either source or target audio reference. The opposite shift
+worsens the offset to -240 ms. Real context avoids truncating core phonemes;
+CUDA slicing preserves the contiguous source timeline before the first encode.
+
+Seed 1051 is the balanced candidate for human review: mouth mean 21.9649 vs
+21.8677 previously, mouth minimum 15.8623 vs 15.7376, and face minimum 0.2614 vs
+0.2514. Mouth fifth percentile declines slightly (16.6292 vs 16.7273), and face
+fifth percentile declines (0.2711 vs 0.2822). Consistency is mixed. The original
+seed has stronger mouth scores but a worse minimum face score. A Spanish audio
+reference gives no timing benefit and worsens the minimum mouth frame.
+
+All three corrected candidates still have weaker audiovisual evidence than V8:
+confidence approximately 3.5 vs 7.2, and residual half-window offsets where V8
+measures zero. This is a promising timing correction, not production acceptance.
+Do not use three frames as a universal setting. Check longer unseen passages,
+turns, consonants, pauses and speaker handoffs before merging or changing defaults.
+
+Both denoising stages preserve each conditioning latent exactly. All five masters
+copy the same delivery PCM and sample count, and all review copies preserve video
+bitstreams. No final audio shift, motion retiming, repeated frames or TTS rerender.
+The final frozen eight-version benchmark assessed all 121 image frames, completed
+in 106.86 seconds, and reproduced the prior six variant results exactly. Twenty-two
+local tests pass. Seven completed experiment containers were removed after logs
+and inspect records were saved. GPU 7 returned to its prior QC allocation; GPU 2
+remains reserved. Serving defaults and the accepted export are unchanged.
+
+[Measured branch evidence](../../experiments/detail_candidates/evidence/ltx-alignment-oct10.json).
+Local review: `/Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/ltx-alignment-oct10/review.html`.

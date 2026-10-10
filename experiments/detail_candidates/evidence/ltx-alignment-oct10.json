@@ -1,0 +1,1130 @@
+{
+  "policy": "ltx-fixed-audio-alignment-experiment-v1",
+  "branch": "quality/oct9-detail-candidates",
+  "scope": "121 matched frames of one Seamus passage, source timeline 3.84\u20138.68 seconds",
+  "local_review": "/Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/ltx-alignment-oct10/review.html",
+  "benchmark_sha256": "616237d74389e515b453e258d00e6c932f4c8e3d60267fd40f6271467c5ebd52",
+  "recommendation": "seed: first candidate to view; research only, not production acceptance",
+  "conditioning_delay_frames": 3,
+  "delivered_audio_shifted": false,
+  "native_inference_frames": 137,
+  "native_core_start": 8,
+  "delivery_frames": 121,
+  "fps": 25,
+  "conditioning_context": {
+    "source_sha256": "e2494dfb436121bf69dd51f13dd02a8851f54968a5d1dbd691bf1ccdf375f435",
+    "conditioning_audio_sha256": "d0c0dd9038dd18eb7ae6242202c83c53f082725bbf1918e91949c9453d2cd2fe",
+    "source_first_frame": 88,
+    "frames": 137,
+    "fps": 25,
+    "output_start_frame": 8,
+    "output_frames": 121,
+    "roi": [
+      130,
+      0,
+      532
+    ],
+    "policy": "real contiguous source context; no fabricated frames; accepted audio context from V8"
+  },
+  "adapter_sha256": "fad827b17f70effc0224008bae62832526d3a78bcfd42e4e75878cd18a30e681",
+  "source_revision": "9ec55f9f22798a3198d9c923856824821bc3317e",
+  "frozen_protocol": {
+    "policy": "translation-theval-adapter-v1",
+    "theval_revision": "cfe23fe1804c29bbc1b84fe6eeb2cd94c24098f5",
+    "facex_revision": "10fe8291f8a64e2ca1daf938e3e0007bd860303b",
+    "facex_weights_revision": "fd12148d0b1949bb98602544d4b257f42eef774d",
+    "model_sha256": {
+      "torch/hub/checkpoints/swin_base_patch4_window12_384_22kto1k.pth": "0f6f7d28cb1ddf43af5583163310b29cb3805a32044f226025352494702c606e",
+      "torch/hub/pyiqa/musiq_koniq_ckpt-e95806b9.pth": "e95806b9eae5f3814c410f574ba8e552362bd5bc63d758ed5b97860f5d6185aa",
+      "torch/hub/pyiqa/detection_Resnet50_Final.pth": "6d1de9c2944f2ccddca5f5e010ea5ae64a39845a86311af6fdf30841b0a5a16d",
+      "torch/hub/pyiqa/topiq_nr_gfiqa_res50-d76bf1ae.pth": "d76bf1ae0132786523c8b7a4b693e8f7e0a0c2d8ab26312c014688043088123e",
+      "torch/hub/pyiqa/parsing_parsenet.pth": "3d558d8d0e42c20224f13cf5a29c79eba2d59913419f945545d8cf7b72920de2",
+      "torch/hub/pyiqa/cfanet_iaa_ava_swin-393b41b4.pth": "393b41b49c41bf0ffa43ab7e13b26f374e211085f5fe2eba3408e89c8b67f935",
+      "huggingface/hub/models--kartiknarayan--facexformer/snapshots/fd12148d0b1949bb98602544d4b257f42eef774d/ckpts/model.pt": "327a755849ba64d336fb96589ff87b27e84a12be1ecf8bcfaa503d66f803286d",
+      "huggingface/hub/models--timm--resnet50.a1_in1k/snapshots/767268603ca0cb0bfe326fa87277f19c419566ef/model.safetensors": "773525d5821de224f8f30c33377b7a795d7863e08522698200d3217d3f2a41bb",
+      "silero_vad/data/silero_vad.jit": "85c48e1f0ecb604e5d2a268f3ccfb912d4f7e935acdc86af5a3fc5b0aea7b29a"
+    },
+    "decoder_sha256": "d15379b8c613b946a3bc753d668a5fc67553fcf105b036506b12c7112e05a2b4",
+    "adapter_sha256": {
+      "run.py": "dd8fbbb1c5333ea9dbbea5cbac628ac058e580e64f828db937e563a76e9760a1",
+      "metrics.py": "4c9c5a49d48e98af20443711cb1cbcb982fa92856a1d90d05fa26c091a2feb06",
+      "report.py": "1148029d6e3c15cc67d4fd958e8f46adb3523621f3864d2f2c2a2e6d6975fdcc"
+    }
+  },
+  "learned_diagnostic_sha256": "3966b421d4d1eb65de650af58cc108adcb6f064737edb5ae2297b43da393720c",
+  "datasets": {
+    "source": {
+      "label": "Original English",
+      "native_video_sha256": "8a540acb0b445ca1fb00110a41067cb70d0c4759923d66db17c7999c52c6c91a",
+      "metrics": {
+        "lip_dynamics": {
+          "value": 0.8405244907366217,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "eyebrow_dynamics": {
+          "value": 0.009295710033668225,
+          "assessed_frames": 120,
+          "eligible_frames": 120,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "silent_lip_stability": {
+          "value": 0.00585995423533598,
+          "assessed_frames": 10,
+          "eligible_frames": 10,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "lip_sync": {
+          "value": 0.29811838669239765,
+          "assessed_frames": 110,
+          "eligible_frames": 110,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "global_aesthetic": {
+          "value": 4.879591863017437,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 4.714578628540039,
+          "minimum": 4.526218891143799,
+          "maximum": 5.079374313354492,
+          "worst_local_frame": 16
+        },
+        "face_quality": {
+          "value": 0.3762570139297769,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 0.3191889226436615,
+          "minimum": 0.3091321885585785,
+          "maximum": 0.4333840310573578,
+          "worst_local_frame": 16
+        },
+        "mouth_quality": {
+          "value": 22.24482128048731,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 17.331275939941406,
+          "minimum": 16.35460662841797,
+          "maximum": 29.016271591186523,
+          "worst_local_frame": 78
+        },
+        "head_motion_dynamics": {
+          "value": 17.355578832230478,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "assessed_transitions": 120
+        }
+      },
+      "sync": {
+        "offset_frames": 1,
+        "offset_seconds": 0.04,
+        "confidence": 4.040513038635254,
+        "min_distance": 10.875014305114746,
+        "speech_windows": 67,
+        "mouth_motion": 3.5687155723571777,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "window_sync": [
+        {
+          "offset_frames": 1,
+          "offset_seconds": 0.04,
+          "confidence": 2.8804244995117188,
+          "min_distance": 12.35818862915039,
+          "speech_windows": 39,
+          "mouth_motion": 3.739567518234253,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        },
+        {
+          "offset_frames": 1,
+          "offset_seconds": 0.04,
+          "confidence": 5.425004005432129,
+          "min_distance": 8.809165000915527,
+          "speech_windows": 28,
+          "mouth_motion": 3.373065948486328,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        }
+      ],
+      "upper_face_flow_excess": 0.0
+    },
+    "baseline": {
+      "label": "Accepted V8",
+      "native_video_sha256": "2521f18f9cc8e821ed518042a8e67c2e891cc555fa78bed275eb42b83b2b2c06",
+      "metrics": {
+        "lip_dynamics": {
+          "value": 1.2280780333381445,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "eyebrow_dynamics": {
+          "value": 0.006880073745808757,
+          "assessed_frames": 120,
+          "eligible_frames": 120,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "silent_lip_stability": {
+          "value": null,
+          "assessed_frames": 0,
+          "eligible_frames": 0,
+          "coverage": null,
+          "status": "unassessed"
+        },
+        "lip_sync": {
+          "value": 0.3105841790165514,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "global_aesthetic": {
+          "value": 4.668958593005977,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 4.553994178771973,
+          "minimum": 4.495785713195801,
+          "maximum": 4.82614803314209,
+          "worst_local_frame": 76
+        },
+        "face_quality": {
+          "value": 0.33489852355531424,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 0.2885531187057495,
+          "minimum": 0.2695106267929077,
+          "maximum": 0.37865400314331055,
+          "worst_local_frame": 79
+        },
+        "mouth_quality": {
+          "value": 19.055247409284608,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 16.612218856811523,
+          "minimum": 16.193859100341797,
+          "maximum": 25.52771759033203,
+          "worst_local_frame": 99
+        },
+        "head_motion_dynamics": {
+          "value": 17.32643060266296,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "assessed_transitions": 120
+        }
+      },
+      "sync": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 7.200564384460449,
+        "min_distance": 8.195113182067871,
+        "speech_windows": 83,
+        "mouth_motion": 3.93591570854187,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "window_sync": [
+        {
+          "offset_frames": 0,
+          "offset_seconds": 0.0,
+          "confidence": 8.199990272521973,
+          "min_distance": 6.905405044555664,
+          "speech_windows": 39,
+          "mouth_motion": 4.171353340148926,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        },
+        {
+          "offset_frames": 0,
+          "offset_seconds": 0.0,
+          "confidence": 6.077646255493164,
+          "min_distance": 9.38460636138916,
+          "speech_windows": 41,
+          "mouth_motion": 3.7171871662139893,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        }
+      ],
+      "upper_face_flow_excess": 0.0005355730536393821
+    },
+    "previous": {
+      "label": "Reviewed Trial A",
+      "native_video_sha256": "5e0efce1582cc2b3f630a85a6d5235248140ef19abb7f6f0901476e43ee131f9",
+      "metrics": {
+        "lip_dynamics": {
+          "value": 1.1429346677265533,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "eyebrow_dynamics": {
+          "value": 0.007255133888760758,
+          "assessed_frames": 120,
+          "eligible_frames": 120,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "silent_lip_stability": {
+          "value": null,
+          "assessed_frames": 0,
+          "eligible_frames": 0,
+          "coverage": null,
+          "status": "unassessed"
+        },
+        "lip_sync": {
+          "value": 0.32103861883572093,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "global_aesthetic": {
+          "value": 4.629343060422535,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 4.503015041351318,
+          "minimum": 4.447473526000977,
+          "maximum": 4.805700302124023,
+          "worst_local_frame": 100
+        },
+        "face_quality": {
+          "value": 0.328592959268034,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 0.2821931540966034,
+          "minimum": 0.25136858224868774,
+          "maximum": 0.38143935799598694,
+          "worst_local_frame": 15
+        },
+        "mouth_quality": {
+          "value": 21.86767040599476,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 16.727291107177734,
+          "minimum": 15.737611770629883,
+          "maximum": 28.84161376953125,
+          "worst_local_frame": 11
+        },
+        "head_motion_dynamics": {
+          "value": 17.326298262255847,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "assessed_transitions": 120
+        }
+      },
+      "sync": {
+        "offset_frames": -3,
+        "offset_seconds": -0.12,
+        "confidence": 3.078474998474121,
+        "min_distance": 12.319814682006836,
+        "speech_windows": 83,
+        "mouth_motion": 2.9720027446746826,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "window_sync": [
+        {
+          "offset_frames": -3,
+          "offset_seconds": -0.12,
+          "confidence": 4.103043556213379,
+          "min_distance": 11.96291446685791,
+          "speech_windows": 39,
+          "mouth_motion": 3.1526825428009033,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        },
+        {
+          "offset_frames": -3,
+          "offset_seconds": -0.12,
+          "confidence": 2.5593318939208984,
+          "min_distance": 12.585186958312988,
+          "speech_windows": 41,
+          "mouth_motion": 2.8146562576293945,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        }
+      ],
+      "upper_face_flow_excess": 0.0003351804334670305
+    },
+    "context": {
+      "label": "Real context \u00b7 no shift",
+      "native_video_sha256": "3d3d2dce4200ec10c847e37a18d25e713e971b899f1524f7a3aed4afa23a3e20",
+      "metrics": {
+        "lip_dynamics": {
+          "value": 1.1693588546992622,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "eyebrow_dynamics": {
+          "value": 0.006872946829735343,
+          "assessed_frames": 120,
+          "eligible_frames": 120,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "silent_lip_stability": {
+          "value": null,
+          "assessed_frames": 0,
+          "eligible_frames": 0,
+          "coverage": null,
+          "status": "unassessed"
+        },
+        "lip_sync": {
+          "value": 0.339321622028133,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "global_aesthetic": {
+          "value": 4.626215300284142,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 4.509974002838135,
+          "minimum": 4.4798359870910645,
+          "maximum": 4.839177131652832,
+          "worst_local_frame": 19
+        },
+        "face_quality": {
+          "value": 0.3248935297500989,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 0.2790442705154419,
+          "minimum": 0.22744867205619812,
+          "maximum": 0.4036541283130646,
+          "worst_local_frame": 77
+        },
+        "mouth_quality": {
+          "value": 22.449347882231404,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 16.871253967285156,
+          "minimum": 15.839754104614258,
+          "maximum": 28.78447151184082,
+          "worst_local_frame": 11
+        },
+        "head_motion_dynamics": {
+          "value": 17.345246248337613,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "assessed_transitions": 120
+        }
+      },
+      "sync": {
+        "offset_frames": -3,
+        "offset_seconds": -0.12,
+        "confidence": 3.598878860473633,
+        "min_distance": 11.9867582321167,
+        "speech_windows": 83,
+        "mouth_motion": 2.9939122200012207,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "window_sync": [
+        {
+          "offset_frames": -3,
+          "offset_seconds": -0.12,
+          "confidence": 4.074926376342773,
+          "min_distance": 11.76379680633545,
+          "speech_windows": 39,
+          "mouth_motion": 3.1801390647888184,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        },
+        {
+          "offset_frames": -3,
+          "offset_seconds": -0.12,
+          "confidence": 3.151431083679199,
+          "min_distance": 12.136026382446289,
+          "speech_windows": 41,
+          "mouth_motion": 2.830970048904419,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        }
+      ],
+      "upper_face_flow_excess": 0.0003332626656629145
+    },
+    "delay": {
+      "label": "Conditioning delayed 120 ms",
+      "native_video_sha256": "4cab4c2e46cf2c5404c0e8f5ce14556df588e7e5c58886ef37068d6517c87189",
+      "metrics": {
+        "lip_dynamics": {
+          "value": 1.1555195018307676,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "eyebrow_dynamics": {
+          "value": 0.0073153161204365024,
+          "assessed_frames": 120,
+          "eligible_frames": 120,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "silent_lip_stability": {
+          "value": null,
+          "assessed_frames": 0,
+          "eligible_frames": 0,
+          "coverage": null,
+          "status": "unassessed"
+        },
+        "lip_sync": {
+          "value": 0.328406182369248,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "global_aesthetic": {
+          "value": 4.626523971557617,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 4.513403415679932,
+          "minimum": 4.495347499847412,
+          "maximum": 4.8163628578186035,
+          "worst_local_frame": 77
+        },
+        "face_quality": {
+          "value": 0.32233040761356513,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 0.27345943450927734,
+          "minimum": 0.2119773030281067,
+          "maximum": 0.3890424072742462,
+          "worst_local_frame": 77
+        },
+        "mouth_quality": {
+          "value": 22.230980439619586,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 16.673128128051758,
+          "minimum": 16.066253662109375,
+          "maximum": 28.44005584716797,
+          "worst_local_frame": 10
+        },
+        "head_motion_dynamics": {
+          "value": 17.207838654640465,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "assessed_transitions": 120
+        }
+      },
+      "sync": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 3.5220699310302734,
+        "min_distance": 11.61616325378418,
+        "speech_windows": 83,
+        "mouth_motion": 3.048851490020752,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "window_sync": [
+        {
+          "offset_frames": -1,
+          "offset_seconds": -0.04,
+          "confidence": 4.245246887207031,
+          "min_distance": 10.55239200592041,
+          "speech_windows": 39,
+          "mouth_motion": 3.2254137992858887,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        },
+        {
+          "offset_frames": 1,
+          "offset_seconds": 0.04,
+          "confidence": 3.380307197570801,
+          "min_distance": 12.089147567749023,
+          "speech_windows": 41,
+          "mouth_motion": 2.890674352645874,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        }
+      ],
+      "upper_face_flow_excess": 0.00032824528170749545
+    },
+    "advance": {
+      "label": "Conditioning advanced 120 ms",
+      "native_video_sha256": "422405984e90718cee88c9adf1c17ef81987c09a98d2b7080229aa3acdc4a7ab",
+      "metrics": {
+        "lip_dynamics": {
+          "value": 1.1304668240189237,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "eyebrow_dynamics": {
+          "value": 0.007378467668570057,
+          "assessed_frames": 120,
+          "eligible_frames": 120,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "silent_lip_stability": {
+          "value": null,
+          "assessed_frames": 0,
+          "eligible_frames": 0,
+          "coverage": null,
+          "status": "unassessed"
+        },
+        "lip_sync": {
+          "value": 0.2779902241436812,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "global_aesthetic": {
+          "value": 4.62685968856181,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 4.50649881362915,
+          "minimum": 4.433126926422119,
+          "maximum": 4.838984489440918,
+          "worst_local_frame": 101
+        },
+        "face_quality": {
+          "value": 0.32419661475607187,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 0.2752017676830292,
+          "minimum": 0.21743613481521606,
+          "maximum": 0.39187613129615784,
+          "worst_local_frame": 79
+        },
+        "mouth_quality": {
+          "value": 21.549647071144797,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 17.212791442871094,
+          "minimum": 16.100881576538086,
+          "maximum": 28.198532104492188,
+          "worst_local_frame": 15
+        },
+        "head_motion_dynamics": {
+          "value": 17.344141365245637,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "assessed_transitions": 120
+        }
+      },
+      "sync": {
+        "offset_frames": -6,
+        "offset_seconds": -0.24,
+        "confidence": 2.7398834228515625,
+        "min_distance": 12.046948432922363,
+        "speech_windows": 83,
+        "mouth_motion": 3.0101876258850098,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "window_sync": [
+        {
+          "offset_frames": -6,
+          "offset_seconds": -0.24,
+          "confidence": 3.431671142578125,
+          "min_distance": 11.787718772888184,
+          "speech_windows": 39,
+          "mouth_motion": 3.1829113960266113,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        },
+        {
+          "offset_frames": -6,
+          "offset_seconds": -0.24,
+          "confidence": 2.3674936294555664,
+          "min_distance": 12.317072868347168,
+          "speech_windows": 41,
+          "mouth_motion": 2.8523168563842773,
+          "reliable": false,
+          "threshold_is_calibrated": false
+        }
+      ],
+      "upper_face_flow_excess": 0.0003333343775011599
+    },
+    "seed": {
+      "label": "Corrected timing \u00b7 seed 1051",
+      "native_video_sha256": "8fc1c067354cea6a993a08c48e31d7807064415cd9bc40b0ee46d07470264ceb",
+      "metrics": {
+        "lip_dynamics": {
+          "value": 1.16906747656261,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "eyebrow_dynamics": {
+          "value": 0.007137662606679129,
+          "assessed_frames": 120,
+          "eligible_frames": 120,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "silent_lip_stability": {
+          "value": null,
+          "assessed_frames": 0,
+          "eligible_frames": 0,
+          "coverage": null,
+          "status": "unassessed"
+        },
+        "lip_sync": {
+          "value": 0.30358316164587296,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "global_aesthetic": {
+          "value": 4.631127255022033,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 4.512678146362305,
+          "minimum": 4.486475944519043,
+          "maximum": 4.7906365394592285,
+          "worst_local_frame": 100
+        },
+        "face_quality": {
+          "value": 0.32750191693463604,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 0.27106213569641113,
+          "minimum": 0.26137956976890564,
+          "maximum": 0.4024266302585602,
+          "worst_local_frame": 79
+        },
+        "mouth_quality": {
+          "value": 21.96493724160943,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 16.629154205322266,
+          "minimum": 15.862260818481445,
+          "maximum": 28.34455108642578,
+          "worst_local_frame": 14
+        },
+        "head_motion_dynamics": {
+          "value": 17.17366657706891,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "assessed_transitions": 120
+        }
+      },
+      "sync": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 3.4891719818115234,
+        "min_distance": 11.7034912109375,
+        "speech_windows": 83,
+        "mouth_motion": 3.0245578289031982,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "window_sync": [
+        {
+          "offset_frames": -1,
+          "offset_seconds": -0.04,
+          "confidence": 4.114863395690918,
+          "min_distance": 10.757790565490723,
+          "speech_windows": 39,
+          "mouth_motion": 3.1761162281036377,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        },
+        {
+          "offset_frames": 1,
+          "offset_seconds": 0.04,
+          "confidence": 3.7878475189208984,
+          "min_distance": 11.936667442321777,
+          "speech_windows": 41,
+          "mouth_motion": 2.8832123279571533,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        }
+      ],
+      "upper_face_flow_excess": 0.0003336179943289608
+    },
+    "target": {
+      "label": "Corrected timing \u00b7 Spanish reference",
+      "native_video_sha256": "7d21da44f0001354da3a310da42d6722f8d30128d65735c2f40c4932cf325126",
+      "metrics": {
+        "lip_dynamics": {
+          "value": 1.1073734053621431,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "eyebrow_dynamics": {
+          "value": 0.007409101585753106,
+          "assessed_frames": 120,
+          "eligible_frames": 120,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "silent_lip_stability": {
+          "value": null,
+          "assessed_frames": 0,
+          "eligible_frames": 0,
+          "coverage": null,
+          "status": "unassessed"
+        },
+        "lip_sync": {
+          "value": 0.3216622401723905,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured"
+        },
+        "global_aesthetic": {
+          "value": 4.623026942418626,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 4.51442289352417,
+          "minimum": 4.466597080230713,
+          "maximum": 4.789437294006348,
+          "worst_local_frame": 7
+        },
+        "face_quality": {
+          "value": 0.32248827494865606,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 0.2731870412826538,
+          "minimum": 0.24055716395378113,
+          "maximum": 0.3888295292854309,
+          "worst_local_frame": 17
+        },
+        "mouth_quality": {
+          "value": 22.03882492475273,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "p05": 16.947336196899414,
+          "minimum": 15.244959831237793,
+          "maximum": 28.13475227355957,
+          "worst_local_frame": 10
+        },
+        "head_motion_dynamics": {
+          "value": 17.24342680478288,
+          "assessed_frames": 121,
+          "eligible_frames": 121,
+          "coverage": 1.0,
+          "status": "measured",
+          "assessed_transitions": 120
+        }
+      },
+      "sync": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 3.4975757598876953,
+        "min_distance": 11.714244842529297,
+        "speech_windows": 83,
+        "mouth_motion": 3.0479626655578613,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "window_sync": [
+        {
+          "offset_frames": -1,
+          "offset_seconds": -0.04,
+          "confidence": 4.139548301696777,
+          "min_distance": 10.691740036010742,
+          "speech_windows": 39,
+          "mouth_motion": 3.2244668006896973,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        },
+        {
+          "offset_frames": 1,
+          "offset_seconds": 0.04,
+          "confidence": 3.4006052017211914,
+          "min_distance": 12.084321975708008,
+          "speech_windows": 41,
+          "mouth_motion": 2.8907458782196045,
+          "reliable": true,
+          "threshold_is_calibrated": false
+        }
+      ],
+      "upper_face_flow_excess": 0.00033561181044206023
+    }
+  },
+  "media_preservation": [
+    {
+      "id": "context",
+      "video_stream_sha256": "81595acc9d36e196f49f31678886c451bf53e6f7d1e442c52a72efc05315771c",
+      "review_only_audio_compressed": true,
+      "audio_pcm_sha256": "4b60c7d127938396a06635a4160f8682359b30a973006772debdd7760d59fe12",
+      "frames": 121
+    },
+    {
+      "id": "delay",
+      "video_stream_sha256": "0a13ae97db8898f3fbd4a5acce47b113917ee109b80ee42de27a84c1452d9c2c",
+      "review_only_audio_compressed": true,
+      "audio_pcm_sha256": "4b60c7d127938396a06635a4160f8682359b30a973006772debdd7760d59fe12",
+      "frames": 121
+    },
+    {
+      "id": "advance",
+      "video_stream_sha256": "912b79078dff4c16eda5826e42362732321b425aa6db401ebc10634ed2e0df39",
+      "review_only_audio_compressed": true,
+      "audio_pcm_sha256": "4b60c7d127938396a06635a4160f8682359b30a973006772debdd7760d59fe12",
+      "frames": 121
+    },
+    {
+      "id": "seed",
+      "video_stream_sha256": "040a97ae9f6c0f040dd30f2ed64153231f71136dbf13331d14991819763fd20e",
+      "review_only_audio_compressed": true,
+      "audio_pcm_sha256": "4b60c7d127938396a06635a4160f8682359b30a973006772debdd7760d59fe12",
+      "frames": 121
+    },
+    {
+      "id": "target",
+      "video_stream_sha256": "16a9f3d8a4cb5fccb733e7d9af1d59d6db4c57c40a2a4fff02e5b6cc4573f3d7",
+      "review_only_audio_compressed": true,
+      "audio_pcm_sha256": "4b60c7d127938396a06635a4160f8682359b30a973006772debdd7760d59fe12",
+      "frames": 121
+    }
+  ],
+  "runtime": [
+    {
+      "container": "3eab2aed251a81e298352c3b3ee287216a962b0d1263f9c2faec36b41cf4fcda",
+      "name": "/polyglot-ltx-alignment-offsetmm3mseedm42-1791638611",
+      "started": "2026-10-10T13:23:31.493745365Z",
+      "finished": "2026-10-10T13:25:46.425155449Z",
+      "exit": 0,
+      "image": "sha256:edc07e736594df827a5678fba3b844d0854d66ae188d7a99460a39962357daaa",
+      "device_requests": [
+        {
+          "Driver": "",
+          "Count": 0,
+          "DeviceIDs": [
+            "GPU-b0c8474d-c2a4-c35d-36a6-51806531856a"
+          ],
+          "Capabilities": [
+            [
+              "gpu"
+            ]
+          ],
+          "Options": {}
+        }
+      ]
+    },
+    {
+      "container": "d64599dee4f05eeeb53a55ccfa0f759b4f4b33bef36f3b47a56205344fd47552",
+      "name": "/polyglot-ltx-alignment-offsetmp3mseedm42-1791638476",
+      "started": "2026-10-10T13:21:16.667441278Z",
+      "finished": "2026-10-10T13:23:31.211541765Z",
+      "exit": 0,
+      "image": "sha256:edc07e736594df827a5678fba3b844d0854d66ae188d7a99460a39962357daaa",
+      "device_requests": [
+        {
+          "Driver": "",
+          "Count": 0,
+          "DeviceIDs": [
+            "GPU-b0c8474d-c2a4-c35d-36a6-51806531856a"
+          ],
+          "Capabilities": [
+            [
+              "gpu"
+            ]
+          ],
+          "Options": {}
+        }
+      ]
+    },
+    {
+      "container": "5974643fd6e650ba683ce9c904c8835e9545abb4f1d8b8e924d12ec8b6d376f7",
+      "name": "/polyglot-ltx-alignment-offsetmp3mseedm42mrefmtarget-1791639025",
+      "started": "2026-10-10T13:30:25.932670013Z",
+      "finished": "2026-10-10T13:32:29.691145034Z",
+      "exit": 0,
+      "image": "sha256:edc07e736594df827a5678fba3b844d0854d66ae188d7a99460a39962357daaa",
+      "device_requests": [
+        {
+          "Driver": "",
+          "Count": 0,
+          "DeviceIDs": [
+            "GPU-b0c8474d-c2a4-c35d-36a6-51806531856a"
+          ],
+          "Capabilities": [
+            [
+              "gpu"
+            ]
+          ],
+          "Options": {}
+        }
+      ]
+    },
+    {
+      "container": "352f4b96469a2623906b512cf280d110d62ca21f7177becc421a68f519ca38c2",
+      "name": "/polyglot-ltx-alignment-offsetmp0mseedm42-1791638341",
+      "started": "2026-10-10T13:19:01.995014036Z",
+      "finished": "2026-10-10T13:21:16.351317015Z",
+      "exit": 0,
+      "image": "sha256:edc07e736594df827a5678fba3b844d0854d66ae188d7a99460a39962357daaa",
+      "device_requests": [
+        {
+          "Driver": "",
+          "Count": 0,
+          "DeviceIDs": [
+            "GPU-b0c8474d-c2a4-c35d-36a6-51806531856a"
+          ],
+          "Capabilities": [
+            [
+              "gpu"
+            ]
+          ],
+          "Options": {}
+        }
+      ]
+    },
+    {
+      "container": "0059077b36cd8a8d04f67fd6cd499074974ed838f290d23de7ecc76760ca98ac",
+      "name": "/polyglot-ltx-alignment-offsetmp3mseedm1051-1791638891",
+      "started": "2026-10-10T13:28:11.245523089Z",
+      "finished": "2026-10-10T13:30:25.634708542Z",
+      "exit": 0,
+      "image": "sha256:edc07e736594df827a5678fba3b844d0854d66ae188d7a99460a39962357daaa",
+      "device_requests": [
+        {
+          "Driver": "",
+          "Count": 0,
+          "DeviceIDs": [
+            "GPU-b0c8474d-c2a4-c35d-36a6-51806531856a"
+          ],
+          "Capabilities": [
+            [
+              "gpu"
+            ]
+          ],
+          "Options": {}
+        }
+      ]
+    },
+    {
+      "container": "705b0ad9341d8bb419e40b0291cf274f556b25f1314afa9b35f9fcb0542cdf19",
+      "name": "/polyglot-ltx-alignment-benchmark-1791638753",
+      "started": "2026-10-10T13:25:53.759598779Z",
+      "finished": "2026-10-10T13:27:21.054926397Z",
+      "exit": 0,
+      "image": "sha256:e7ddb9ffb6fabd848779a3dff196e2e458c1763c01c115da1a2845e862e3d7d7",
+      "device_requests": [
+        {
+          "Driver": "",
+          "Count": 0,
+          "DeviceIDs": [
+            "GPU-b0c8474d-c2a4-c35d-36a6-51806531856a"
+          ],
+          "Capabilities": [
+            [
+              "gpu"
+            ]
+          ],
+          "Options": {}
+        }
+      ]
+    },
+    {
+      "container": "482e3d276b36a4049de71fb9886a105df30bd5f50e8b54767b268471e632d386",
+      "name": "/polyglot-ltx-alignment-benchmark-1791639173",
+      "started": "2026-10-10T13:32:53.58347047Z",
+      "finished": "2026-10-10T13:34:42.005025238Z",
+      "exit": 0,
+      "image": "sha256:e7ddb9ffb6fabd848779a3dff196e2e458c1763c01c115da1a2845e862e3d7d7",
+      "device_requests": [
+        {
+          "Driver": "",
+          "Count": 0,
+          "DeviceIDs": [
+            "GPU-b0c8474d-c2a4-c35d-36a6-51806531856a"
+          ],
+          "Capabilities": [
+            [
+              "gpu"
+            ]
+          ],
+          "Options": {}
+        }
+      ]
+    }
+  ],
+  "local_tests_passed": 22,
+  "benchmark_seconds": 106.85924818692729,
+  "historical_six_variant_reproduction_exact": true,
+  "perceptual_quality_certified": false,
+  "quality_floor_pass": null,
+  "production_promotion": false,
+  "reserved_gpu_indexes": [
+    2
+  ]
+}

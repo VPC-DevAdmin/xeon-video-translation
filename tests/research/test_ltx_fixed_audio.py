@@ -43,3 +43,44 @@ def test_mux_preserves_real_pcm_samples_and_refuses_overwrite(tmp_path):
     before,after=ltx_fixed_audio.mux_audio(video,audio,out)
     assert before==after and before['bytes']==24000*4
     with pytest.raises(ValueError,match='existing output'):ltx_fixed_audio.mux_audio(video,audio,out)
+
+
+def test_conditioning_delay_has_correct_sign_and_no_wrap_or_input_mutation():
+    torch=pytest.importorskip('torch')
+    original=torch.arange(100,dtype=torch.float32).reshape(1,1,100)
+    saved=original.clone()
+    delayed=ltx_fixed_audio.shift_conditioning(original,250,3)
+    advanced=ltx_fixed_audio.shift_conditioning(original,250,-3)
+    assert torch.equal(delayed[...,:30],torch.zeros(1,1,30))
+    assert torch.equal(delayed[...,30:],original[...,:70])
+    assert torch.equal(advanced[...,:70],original[...,30:])
+    assert torch.equal(advanced[...,70:],torch.zeros(1,1,30))
+    assert torch.equal(original,saved)
+    zero=ltx_fixed_audio.shift_conditioning(original,250,0)
+    zero.zero_()
+    assert torch.equal(original,saved)
+
+
+def test_contiguous_core_crop_handles_decoder_chunk_boundaries():
+    torch=pytest.importorskip('torch')
+    frames=torch.arange(137).reshape(137,1,1,1)
+    chunks=[frames[:5],frames[5:100],frames[100:]]
+    result=torch.cat(list(ltx_fixed_audio.crop_video_chunks(iter(chunks),137,8,121)))
+    assert torch.equal(result,frames[8:129])
+    with pytest.raises(ValueError,match='coverage'):
+        list(ltx_fixed_audio.crop_video_chunks(iter(chunks[:-1]),137,8,121))
+
+
+def test_shifts_require_real_context_and_sealed_conditioning(config):
+    for changed in ({'conditioning_offset_frames':3}, {'output_start_frame':-1},
+                    {'output_frames':122}, {'conditioning_offset_frames':True}):
+        with pytest.raises(ValueError):ltx_trial.command({**config,**changed})
+    context={**config,'frames':137,'output_start_frame':8,'output_frames':121,
+             'conditioning_offset_frames':3,'conditioning_audio':str(Path(config['jobs_root'])/'context.m4a'),
+             'conditioning_audio_sha256':'b'*64}
+    argv=ltx_trial.command(context)
+    assert argv[argv.index('--conditioning-offset-frames')+1]=='3'
+    assert argv[argv.index('--output-start-frame')+1]=='8'
+    for delta in ({'conditioning_audio_sha256':None},{'conditioning_audio':config['output_video']},
+                  {'output_frames':130},{'conditioning_offset_frames':7}):
+        with pytest.raises(ValueError):ltx_trial.command({**context,**delta})

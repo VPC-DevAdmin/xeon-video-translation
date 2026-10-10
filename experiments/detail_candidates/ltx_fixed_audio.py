@@ -29,6 +29,55 @@ def mux_audio(video,audio,output):
     return before,after
 
 
+def output_window(total_frames, start, count, offset_frames=0):
+    """Require real context on both sides of a bounded conditioning shift."""
+    count = total_frames if count is None else count
+    if (any(type(v) != int for v in (total_frames, start, count, offset_frames))
+        or total_frames < 1 or start < 0 or count < 1 or start + count > total_frames
+        or abs(offset_frames) > 6):
+        raise ValueError('Invalid core frame window or conditioning offset')
+    if min(start, total_frames-start-count) < abs(offset_frames):
+        raise ValueError('Conditioning shifts require real context on both clip boundaries')
+    return start, count
+
+
+def shift_conditioning(waveform, sample_rate, offset_frames, fps=25):
+    """Positive offsets delay conditioning; zero-pad, never wrap or alter input."""
+    import torch
+    if (type(sample_rate) != int or sample_rate < 1 or type(offset_frames) != int
+        or abs(offset_frames) > 6 or fps != 25 or waveform.ndim != 3
+        or waveform.shape[0] != 1 or waveform.shape[1] not in (1, 2)):
+        raise ValueError('Invalid audio conditioning layout or offset')
+    samples = round(sample_rate*offset_frames/fps)
+    if abs(samples) >= waveform.shape[-1]:
+        raise ValueError('Conditioning offset exceeds waveform duration')
+    result = torch.zeros_like(waveform)
+    if samples > 0:
+        result[..., samples:] = waveform[..., :-samples]
+    elif samples < 0:
+        result[..., :samples] = waveform[..., -samples:]
+    else:
+        result.copy_(waveform)
+    return result
+
+
+def crop_video_chunks(chunks, total_frames, start, count):
+    """Keep a contiguous core on its original device, across decoder chunks."""
+    output_window(total_frames, start, count)
+    cursor = kept = 0
+    for chunk in chunks:
+        if chunk.ndim != 4:
+            raise ValueError('Expected decoded video [frames, height, width, channels]')
+        length = chunk.shape[0]
+        left, right = max(0, start-cursor), min(length, start+count-cursor)
+        if right > left:
+            kept += right-left
+            yield chunk[left:right]
+        cursor += length
+    if cursor != total_frames or kept != count:
+        raise ValueError('Decoded video coverage differs from the declared core timeline')
+
+
 def pipeline_class(upstream):
     import torch
     from ltx_core.model.audio_vae import encode_audio as vae_encode_audio
@@ -38,7 +87,7 @@ def pipeline_class(upstream):
     class FixedAudioDubIt(upstream.DubItPipeline):
         @torch.inference_mode()
         def stream_chunks(self,*,prompt,seed,height,width,images,reference_video_path,target_audio_path,
-                          audio_reference_mode='target',reference_strength=1.0,enhance_prompt=False,
+                          audio_reference_mode='target',conditioning_offset_frames=0,reference_strength=1.0,enhance_prompt=False,
                           enhance_static_cache=False,vae_dtype=None,tiling_config=upstream.AUTO_TILING,
                           stage_1_sigmas=upstream.DISTILLED_SIGMAS,
                           stage_2_sigmas=upstream.STAGE_2_DISTILLED_SIGMAS,
@@ -57,6 +106,8 @@ def pipeline_class(upstream):
             duration=decoded.waveform.shape[-1]/decoded.sampling_rate
             if abs(duration-ctx.num_frames/ctx.frame_rate)>1/decoded.sampling_rate:
                 raise ValueError('Accepted audio must cover exactly the source frame timeline')
+            decoded=Audio(waveform=shift_conditioning(decoded.waveform, decoded.sampling_rate,
+                conditioning_offset_frames), sampling_rate=decoded.sampling_rate)
             channels=decoded.waveform.shape[-2]
             if channels not in (1,2):raise ValueError('Target audio must be mono or stereo')
             self.channel_policy='mono duplicated on CUDA for conditioning only' if channels==1 else 'stereo unchanged'
@@ -127,6 +178,10 @@ def main():
     parser=upstream.dubit_arg_parser(params=upstream.resolve_cli_params(distilled=True))
     parser.add_argument('--target-audio',required=True)
     parser.add_argument('--audio-reference-mode',choices=('target','source'),default='target')
+    parser.add_argument('--conditioning-audio',help='Sealed context-expanded accepted audio; delivery remains target-audio')
+    parser.add_argument('--conditioning-offset-frames',type=int,default=0)
+    parser.add_argument('--output-start-frame',type=int,default=0)
+    parser.add_argument('--output-frames',type=int)
     args=parser.parse_args()
     if not torch.cuda.is_available():raise RuntimeError('CUDA required')
     if args.offload_mode!=upstream.OffloadMode.NONE:raise ValueError('Weight offload is disabled')
@@ -142,13 +197,23 @@ def main():
             diffvae_optimization=args.diffvae_optimization)
         chunks,frames,tiling=pipeline.stream_chunks(prompt=args.prompt,seed=args.seed,height=args.height,
             width=args.width,images=[],reference_video_path=args.reference_video,
-            reference_strength=args.reference_strength,target_audio_path=args.target_audio,
-            audio_reference_mode=args.audio_reference_mode,tiling_config=upstream.AUTO_TILING)
+            reference_strength=args.reference_strength,target_audio_path=args.conditioning_audio or args.target_audio,
+            audio_reference_mode=args.audio_reference_mode,conditioning_offset_frames=args.conditioning_offset_frames,
+            tiling_config=upstream.AUTO_TILING)
+        start,count=output_window(frames,args.output_start_frame,args.output_frames,args.conditioning_offset_frames)
+        delivery=upstream.decode_audio_from_file(args.target_audio,pipeline.device)
+        if delivery is None or abs(delivery.waveform.shape[-1]/delivery.sampling_rate-count/25)>1/delivery.sampling_rate:
+            raise ValueError('Delivery audio must cover exactly the cropped output timeline')
         result=upstream.pipeline_output_from_chunks(chunks,num_frames=frames,tiling_config=tiling)
-        upstream.encode_video(video=result.video,fps=25,audio=None,output_path=str(video),
+        upstream.encode_video(video=crop_video_chunks(result.video,frames,start,count),fps=25,audio=None,output_path=str(video),
             video_chunks_number=upstream.get_video_chunks_number(result.num_frames,result.tiling_config),color_space=None)
         before,after=mux_audio(video,args.target_audio,output)
-        report={'policy':'experimental-ltx-fixed-audio-v1','audio_reference_mode':args.audio_reference_mode,
+        report={'policy':'experimental-ltx-fixed-audio-v2','audio_reference_mode':args.audio_reference_mode,
+            'conditioning_offset_frames':args.conditioning_offset_frames,
+            'conditioning_offset_seconds':args.conditioning_offset_frames/25,
+            'conditioning_audio_path':args.conditioning_audio or args.target_audio,
+            'inference_frames':frames,'output_start_frame':start,'output_frames':count,
+            'video_core_policy':'contiguous CUDA slice before first encode; no retiming or repeated frames',
             'stages':pipeline.audio_audit,'conditioning_channels':pipeline.channel_policy,
             'audio_decoder_used':False,'audio_stream_copied':True,
             'input_pcm_sha256':before['sha256'],'output_pcm_sha256':after['sha256'],

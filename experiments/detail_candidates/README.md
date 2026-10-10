@@ -286,3 +286,27 @@ deliveries, and validate several previously unseen videos before promotion.
 Start with the reviewed difficult passages around 20–28, 36–40 and 105–111 seconds,
 using the pipeline's actual speaker windows rather than arbitrary crossing cuts.
 ComplexSync remains a watchlist entry because inference code/weights are absent.
+
+
+### Conditioning alignment experiments (October 10)
+
+The fixed-audio adapter now accepts a sealed `conditioning_audio` distinct from
+`target_audio`, a signed `conditioning_offset_frames` (at most six frames at
+25 fps), and an `output_start_frame` / `output_frames` core window. Positive
+offsets delay only the waveform encoded for video conditioning. Delivery copies
+the accepted audio stream unchanged. Both denoising stages still freeze its
+conditioning latent, and the audio VAE decoder stays disabled.
+
+A shifted trial must include real source footage and accepted audio context on
+both sides, at least as long as the requested shift. A CUDA slice exports the
+contiguous core before its first video encode. It never retimes source motion,
+wraps waveform samples, duplicates video frames, or shifts the delivered audio.
+The adapter checks source and core frame counts, conditioning and delivery file
+checksums, exact core audio duration, stage latent equality, and delivery PCM.
+
+Test zero and both shift signs with the same seed. Then test another seed at the
+best measured alignment. Compare global and subwindow SyncNet estimates plus
+mouth/face averages, fifth percentiles and minimum frames. An average image score
+cannot establish consistent lip sync. These estimates need human review and
+additional passages; no offset is a universal setting and no result automatically
+promotes a candidate to production.
