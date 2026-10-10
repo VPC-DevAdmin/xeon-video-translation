@@ -38,7 +38,9 @@ no new model was substituted into production during local implementation.
   is at least the accepted floor. Keep timings/VRAM measured, not inferred.
 
 ComplexSync integration is blocked on its unreleased inference code and weights.
-LTX execution is blocked on unavailable gated assets. Neither is marked working.
+LTX gated assets were provisioned and verified on October 10; its inference and
+visual acceptance remain separate from that access check. ComplexSync is not
+marked working.
 No new quality gain is claimed from local unit tests.
 
 ## Local evidence
@@ -68,3 +70,24 @@ It does not test model inference. Compose configuration and Python syntax valida
 See [trial commands and protocol](../../experiments/detail_candidates/README.md).
 The existing [full-video benchmark](video-benchmark-2026-10-09.md) remains the
 reference for measured quality, with its stated limitations.
+
+## October 10: LTX provisioning and isolation
+
+After the user accepted Dub-It and Gemma access, the XE7740 credential successfully
+retrieved 24 pinned files totaling 74.03 GB. Every LFS file matched the provider's
+SHA256 and every ordinary file matched its Git blob digest. Assets, immutable
+reference excerpts, source checkout and runtime evidence are isolated under
+`/data3/xeon-video-detail-trials-20261010`; production model defaults remain unchanged.
+
+The standalone runtime build and CLI/import checks pass with CUDA GPUs hidden.
+Its first launcher startup revealed a missing Git provenance utility; that was
+added to the isolated image and the failure log retained. A separate GPU check
+found physical GPU 7 appears as runtime GPU 0 when only its UUID is exposed.
+The launcher now requires a fresh host inventory, verifies the physical UUID
+assignment including reserved GPU 2, then resolves the container-visible UUID.
+All 17 candidate-suite checks pass, including remapping, stale/future inventory,
+duplicate/missing devices and attempts to disguise the reserved GPU's UUID.
+
+The first inference comparison uses 121 real frames (4.84 seconds) of Seamus's
+opening explanation, one visible speaker, original English audio, and the accepted
+Spanish sentence. Output quality is unassessed until inference and review finish.

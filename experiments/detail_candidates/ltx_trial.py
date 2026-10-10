@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 try:from .plan import digest,path_inside
 except ImportError:from plan import digest,path_inside
@@ -49,7 +50,28 @@ def command(config):
         '--prompt',prompt,'--offload','none','--output-path',str(output)]
 
 
-def run(config,source_root):
+def visible_gpu_index(config,inventory,visible):
+    """Verify physical ownership on the host, then resolve container remapping."""
+    if (not isinstance(inventory,dict)
+        or type(inventory.get('captured_unix')) not in (int,float)
+        or not 0<=time.time()-inventory['captured_unix']<=300):
+        raise ValueError('Capture a fresh physical GPU inventory on the host')
+    devices=inventory.get('gpus',{})
+    if (not isinstance(devices,dict) or set(devices)!=set(map(str,range(8)))
+        or any(not isinstance(u,str) or not u for u in devices.values())
+        or len(set(devices.values()))!=8):
+        raise ValueError('Host inventory must identify all eight physical GPUs')
+    if (type(config.get('gpu_index'))!=int or config['gpu_index']==2
+        or config.get('gpu_uuid')==devices['2']
+        or devices.get(str(config['gpu_index']))!=config.get('gpu_uuid')):
+        raise ValueError('Physical GPU UUID/index mismatch or reserved GPU 2 assignment')
+    matches=[i for i,u in visible.items() if u==config['gpu_uuid']]
+    if len(matches)!=1:
+        raise ValueError('Assigned GPU UUID is not uniquely visible in the trial runtime')
+    return matches[0]
+
+
+def run(config,source_root,*,inventory):
     argv=command(config);source_root=Path(source_root).resolve()
     actual=subprocess.check_output(['git','rev-parse','HEAD'],cwd=source_root,text=True).strip()
     dirty=subprocess.check_output(['git','status','--porcelain'],cwd=source_root,text=True).strip()
@@ -73,7 +95,7 @@ def run(config,source_root):
     if not any(s['codec_type']=='audio' for s in info['streams']):raise ValueError('LTX requires original voice audio in the source')
     devices=subprocess.check_output(['nvidia-smi','--query-gpu=index,uuid','--format=csv,noheader'],text=True)
     assignment={int(i.strip()):u.strip() for i,u in (line.split(',',1) for line in devices.strip().splitlines())}
-    if assignment.get(config['gpu_index'])!=config['gpu_uuid']:raise ValueError('Physical GPU UUID changed')
+    runtime_index=visible_gpu_index(config,inventory,assignment)
     out=Path(config['output_video'])
     if out.exists():raise ValueError('LTX output already exists')
     out.parent.mkdir(parents=True,exist_ok=True)
@@ -91,6 +113,7 @@ def run(config,source_root):
         'output_sha256':digest(out),'joint_audio_video':True,'fixed_audio_comparable':False,
         'weight_offload':'none','cuda_media_io_validated':False,'production_promotion':False,
         'frames':config['frames'],'gpu_uuid':config['gpu_uuid'],'config':config,
+        'physical_gpu_index':config['gpu_index'],'runtime_gpu_index':runtime_index,'host_gpu_inventory':inventory,
         'required_reviews':['Spanish content and pronunciation','speaker identity','timing','naturalness','head turns']}
     out.with_suffix('.trial.json').write_text(json.dumps(report,indent=2))
     return report
@@ -99,10 +122,11 @@ def run(config,source_root):
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('config',type=Path)
     p.add_argument('--source-root',type=Path);p.add_argument('--plan-only',action='store_true')
+    p.add_argument('--inventory',type=Path,help='Fresh inventory captured on the host with all eight GPUs visible')
     args=p.parse_args();config=json.loads(args.config.read_text())
     if args.plan_only:print(json.dumps({'command':command(config),'generation_started':False},indent=2));return
-    if args.source_root is None:p.error('--source-root is required')
-    run(config,args.source_root)
+    if args.source_root is None or args.inventory is None:p.error('--source-root and --inventory are required')
+    run(config,args.source_root,inventory=json.loads(args.inventory.read_text()))
 
 
 if __name__=='__main__':main()

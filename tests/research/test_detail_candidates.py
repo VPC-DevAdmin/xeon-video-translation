@@ -109,6 +109,35 @@ def test_ltx_rejects_silent_frame_truncation_and_reserved_gpu(tmp_path):
     with pytest.raises(ValueError,match='reserved'):ltx_trial.command(cfg)
 
 
+def test_ltx_physical_assignment_survives_container_remapping():
+    inventory={'captured_unix':time.time(),'gpus':{str(i):f'GPU-{i}' for i in range(8)}}
+    config={'gpu_index':7,'gpu_uuid':'GPU-7'}
+    assert ltx_trial.visible_gpu_index(config,inventory,{0:'GPU-7'})==0
+    assert ltx_trial.visible_gpu_index(config,inventory,{i:f'GPU-{i}' for i in range(8)})==7
+    with pytest.raises(ValueError,match='reserved'):
+        ltx_trial.visible_gpu_index({'gpu_index':7,'gpu_uuid':'GPU-2'},inventory,{0:'GPU-2'})
+    with pytest.raises(ValueError,match='reserved'):
+        ltx_trial.visible_gpu_index({'gpu_index':2,'gpu_uuid':'GPU-2'},inventory,{0:'GPU-2'})
+    with pytest.raises(ValueError,match='mismatch'):
+        ltx_trial.visible_gpu_index({'gpu_index':6,'gpu_uuid':'GPU-7'},inventory,{0:'GPU-7'})
+    with pytest.raises(ValueError,match='visible'):
+        ltx_trial.visible_gpu_index(config,inventory,{0:'GPU-6'})
+    with pytest.raises(ValueError,match='uniquely'):
+        ltx_trial.visible_gpu_index(config,inventory,{0:'GPU-7',1:'GPU-7'})
+
+
+@pytest.mark.parametrize('change', ['stale','future','missing','duplicate','invalid_timestamp'])
+def test_ltx_rejects_untrustworthy_host_inventory(change):
+    inventory={'captured_unix':time.time(),'gpus':{str(i):f'GPU-{i}' for i in range(8)}}
+    if change=='stale':inventory['captured_unix']-=301
+    elif change=='future':inventory['captured_unix']+=30
+    elif change=='missing':del inventory['gpus']['2']
+    elif change=='duplicate':inventory['gpus']['2']='GPU-7'
+    else:inventory['captured_unix']='today'
+    with pytest.raises(ValueError):
+        ltx_trial.visible_gpu_index({'gpu_index':7,'gpu_uuid':'GPU-7'},inventory,{0:'GPU-7'})
+
+
 def test_complete_media_pipeline_mux_and_blind_review(suite,tmp_path,monkeypatch):
     if shutil.which('ffmpeg') is None:pytest.skip('FFmpeg required for media contract integration')
     video=Path(suite['cases'][0]['payload']['video_path']);audio=Path(suite['cases'][0]['payload']['audio_path'])

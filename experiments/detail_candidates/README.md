@@ -171,11 +171,20 @@ also pass before any future TTS default replacement.
 ## 4. LTX Dub-It joint audio/video trial
 
 `ltx_trial.py` implements a separate pinned LTX-2.3 trial launcher. Provider access
-to the gated Dub-It adapter is pending; no agreement is submitted by these tools.
+to Dub-It and Gemma was verified on October 10 after the user accepted their terms.
+The required 24 files (74.03 GB) were downloaded and checked against their pinned
+Hugging Face LFS SHA256 or Git blob digests on the XE7740. This establishes asset
+availability; inference and perceptual quality require separate trial evidence.
 Use an untouched source checkout at
 `9ec55f9f22798a3198d9c923856824821bc3317e`, its isolated upstream dependency
 environment, and locally sealed compatible base checkpoint, Gemma, spatial
 upsampler and adapter files. Capture the installed runtime and image ID.
+Provisioned assets live under `/data3/xeon-video-detail-trials-20261010/models`.
+Base/upsampler revision is `3c6a4e66e5d0a684231950b9c74dd4ded7b6fadc`;
+Gemma revision is `96b6f1eccf38110c56df3a15bffe176da04bfd80`. The isolated
+runtime retains Torch 2.8.0+cu128 and uses torchvision 0.23.0+cu128 and
+Transformers 5.14.1. Its dependency freeze and asset manifest are recorded in
+the sibling `provision` directory. The active services keep their own runtime.
 
 Config includes `model_family: "LTX-2.3"`, `dubit_revision:
 "1456334c3d69924de5083e553733b108ed1147f2"`, absolute `models` paths under keys
@@ -187,7 +196,9 @@ and `lease_confirmed: true`.
 
 ```sh
 python experiments/detail_candidates/ltx_trial.py ltx-config.json --plan-only
-python experiments/detail_candidates/ltx_trial.py ltx-config.json --source-root /opt/LTX-2
+# Capture on the host, with all eight physical GPUs visible, immediately before running.
+python experiments/detail_candidates/gpu_inventory.py --output ltx-gpu-inventory.json
+python experiments/detail_candidates/ltx_trial.py ltx-config.json --source-root /opt/LTX-2 --inventory ltx-gpu-inventory.json
 ```
 
 The source must have its original voice audio and exactly `8k+1` real frames,
@@ -197,6 +208,11 @@ weight offload and no prompt enhancement. The output must retain the exact frame
 count/fps and contain audio. This is joint AV generation, so fixed-waveform scores
 are not directly comparable. Upstream media I/O is still experimental and requires
 a CUDA I/O port/audit before production use. No trial output is promoted.
+The host inventory must be at most five minutes old and identify all eight GPUs.
+The launcher verifies the physical assignment against that inventory and resolves
+the UUID inside the container; physical GPU 7 may appear as runtime GPU 0. GPU 2
+cannot be assigned under a different index. Restrict the trial container to the
+assigned UUID rather than exposing every GPU.
 
 ## 5. Review and qualify
 
