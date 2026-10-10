@@ -59,10 +59,19 @@ def test_isolated_workers_select_each_dataset_once_without_recursive_spawning():
     from argparse import Namespace
     args=Namespace(references=True,languages='ja,hi',media=Path('/jobs/trials'),
         output=Path('/results'),cache=Path('/cache'),worker='2',
-        baseline=Path('/jobs/baseline.mp4'),source_audio=Path('/jobs/input.mp4'))
+        baseline=Path('/jobs/baseline.mp4'),source_audio=Path('/jobs/input.mp4'),anchor_report=None)
     commands=m.isolated_commands(args,reports())
     names=[c[c.index('--dataset')+1] for c in commands]
     assert len(names)==len(set(names))==6
     assert names[:2]==['source','baseline']
     assert all(n.startswith(('ja-','hi-')) for n in names[2:])
     assert all('--isolated' not in c and '--references' in c for c in commands)
+
+
+def test_incremental_language_batch_keeps_original_spanish_crops():
+    original=[r for r in reports() if r['language'] in {'es','fr','de','pt','ja','zh','hi'}]
+    korean=[r for r in reports() if r['language']=='ko']
+    windows,refs=m.plan(korean,original,{'ko'})
+    assert len(windows)==2 and all(r['rois'][0]==[100,0,480] for r in refs)
+    with pytest.raises(ValueError,match='anchors'): m.plan(korean)
+    with pytest.raises(ValueError,match='two distinct'): m.plan(korean,original,{'ko','gu'})

@@ -1,0 +1,1456 @@
+{
+  "date": "2026-10-10",
+  "source_job": "570c7924398c41a8bb026821e50e7848",
+  "speech_trials": 20,
+  "distinct_new_audio_checksums": 17,
+  "new_video_samples": 8,
+  "total_languages": 11,
+  "total_video_samples": 22,
+  "total_speech_trials": 55,
+  "policy": "incremental-language-evaluation-v1",
+  "benchmark_report_sha256": {
+    "prior": "4f3c9ca843be98ac531720e542098d03c471fb4bb116a909a5b1a9bb27644d6d",
+    "korean": "f03f7d55a7590570964c6594704cc38074ed75775ae115af4d596fc69ff2e1ac",
+    "indic": "7810676c52ea1b51bd9966a5f4871eac29d5656f5d54a47f8961ebf81180b89a"
+  },
+  "matched_reference_and_scoring_models_verified": true,
+  "all_new_voice_identity_margins_positive": true,
+  "cpu_neural_operations_in_indic_asr": 0,
+  "cpu_bookkeeping": "Bounded integer shape operations and boolean attention masks; no floating neural layers on CPU.",
+  "models": {
+    "ko": "MOSS v1.5 + Qwen3 ASR",
+    "gu/ta/pa": "IndicF5 + IndicConformer CTC"
+  },
+  "comparisons": [
+    {
+      "case": "ko-seamus-context-natural",
+      "language": "ko",
+      "speaker": "S0",
+      "matched_frames": 122,
+      "full_frames": 156,
+      "metrics": {
+        "global_aesthetic": {
+          "baseline": 5.647931005133957,
+          "candidate": 5.647435293822992,
+          "difference": -0.0004957113109647082,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "mouth_quality": {
+          "baseline": 18.397964962193225,
+          "candidate": 18.755615976990246,
+          "difference": 0.3576510147970211,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "face_quality": {
+          "baseline": 0.344246541378928,
+          "candidate": 0.3416827435864777,
+          "difference": -0.0025637977924503064,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "lip_dynamics": {
+          "baseline": 1.3378893589355234,
+          "candidate": 1.3874730575730743,
+          "difference": 0.049583698637550855,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "head_motion_dynamics": {
+          "baseline": 12.320744805892183,
+          "candidate": 12.152445764202806,
+          "difference": -0.1682990416893766,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "eyebrow_dynamics": {
+          "baseline": 0.0069844892209692125,
+          "candidate": 0.006955943410325609,
+          "difference": -2.854581064360394e-05,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "silent_lip_stability": {
+          "baseline": null,
+          "candidate": null,
+          "difference": null,
+          "fully_assessed_pair": false,
+          "baseline_coverage": null,
+          "candidate_coverage": null
+        },
+        "lip_sync": {
+          "baseline": 0.2995376377023421,
+          "candidate": 0.22972218559702,
+          "difference": -0.06981545210532208,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        }
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 5.70555305480957,
+        "min_distance": 8.762059211730957,
+        "speech_windows": 114,
+        "mouth_motion": 5.732149124145508,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "appearance": {
+        "kind": "source-relative chin texture and upper-face proxies",
+        "perceptual_rating": false,
+        "chin_texture_review_frames": [
+          70,
+          126,
+          141,
+          142,
+          143,
+          144,
+          145,
+          146
+        ],
+        "upper_face_review_frames": [],
+        "chin_texture_ratio_median": 0.6788924336433411,
+        "chin_texture_assessed": false,
+        "chin_texture_scope": "source-segmented peri-oral skin/hair texture proxy",
+        "upper_face_delta_mean": 1.0443298816680908,
+        "learned_beard_mask": false,
+        "learned_identity_check": false
+      },
+      "temporal": {
+        "kind": "lower-face pixel discontinuity proxy",
+        "units": "mean RGB difference / 255",
+        "perceptual_rating": false,
+        "automatic_selection": false,
+        "first_frame": 0,
+        "last_frame_exclusive": 156,
+        "source_max_delta": 17.816068649291992,
+        "generated_max_delta": 23.971477508544922,
+        "review_frames": [
+          46,
+          47,
+          59,
+          60,
+          76,
+          77
+        ],
+        "review_seconds": [
+          1.8399999141693115,
+          1.8799999952316284,
+          2.359999895095825,
+          2.3999998569488525,
+          3.0399999618530273,
+          3.0799999237060547
+        ],
+        "source_motion_mean": 5.489416122436523,
+        "generated_motion_mean": 6.0723137855529785
+      },
+      "renderer_seconds": 18.155280536040664
+    },
+    {
+      "case": "ko-chris-technical-timed",
+      "language": "ko",
+      "speaker": "S1",
+      "matched_frames": 188,
+      "full_frames": 194,
+      "metrics": {
+        "global_aesthetic": {
+          "baseline": 5.617044093761038,
+          "candidate": 5.595689022794683,
+          "difference": -0.02135507096635525,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "mouth_quality": {
+          "baseline": 17.22678418869668,
+          "candidate": 17.457607238850695,
+          "difference": 0.23082305015401516,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "face_quality": {
+          "baseline": 0.36173723099079536,
+          "candidate": 0.3666675726466991,
+          "difference": 0.004930341655903725,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "lip_dynamics": {
+          "baseline": 2.1147672768812185,
+          "candidate": 2.019912003421855,
+          "difference": -0.09485527345936351,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "head_motion_dynamics": {
+          "baseline": 13.127021538286812,
+          "candidate": 13.011326591231246,
+          "difference": -0.11569494705556593,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "eyebrow_dynamics": {
+          "baseline": 0.014417880232943969,
+          "candidate": 0.01380385949332542,
+          "difference": -0.0006140207396185485,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "silent_lip_stability": {
+          "baseline": null,
+          "candidate": null,
+          "difference": null,
+          "fully_assessed_pair": false,
+          "baseline_coverage": null,
+          "candidate_coverage": null
+        },
+        "lip_sync": {
+          "baseline": 0.23788160752007673,
+          "candidate": 0.22724914765048732,
+          "difference": -0.010632459869589411,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        }
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 4.476097106933594,
+        "min_distance": 10.542006492614746,
+        "speech_windows": 152,
+        "mouth_motion": 5.407184600830078,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "appearance": {
+        "kind": "source-relative chin texture and upper-face proxies",
+        "perceptual_rating": false,
+        "chin_texture_review_frames": [
+          40,
+          41,
+          42,
+          58,
+          82,
+          83,
+          85,
+          124,
+          173,
+          174
+        ],
+        "upper_face_review_frames": [],
+        "chin_texture_ratio_median": 0.6382720470428467,
+        "chin_texture_assessed": true,
+        "chin_texture_scope": "source-segmented peri-oral skin/hair texture proxy",
+        "upper_face_delta_mean": 1.201299786567688,
+        "learned_beard_mask": false,
+        "learned_identity_check": false
+      },
+      "temporal": {
+        "kind": "lower-face pixel discontinuity proxy",
+        "units": "mean RGB difference / 255",
+        "perceptual_rating": false,
+        "automatic_selection": false,
+        "first_frame": 0,
+        "last_frame_exclusive": 194,
+        "source_max_delta": 20.694599151611328,
+        "generated_max_delta": 21.62972068786621,
+        "review_frames": [
+          61,
+          62,
+          93,
+          125,
+          163,
+          185
+        ],
+        "review_seconds": [
+          2.440000057220459,
+          2.4800000190734863,
+          3.7200000286102295,
+          5.0,
+          6.519999980926514,
+          7.399999618530273
+        ],
+        "source_motion_mean": 5.1770758628845215,
+        "generated_motion_mean": 5.424837589263916
+      },
+      "renderer_seconds": 17.147447399329394
+    },
+    {
+      "case": "gu-seamus-context-natural",
+      "language": "gu",
+      "speaker": "S0",
+      "matched_frames": 122,
+      "full_frames": 127,
+      "metrics": {
+        "global_aesthetic": {
+          "baseline": 5.647931005133957,
+          "candidate": 5.644081709814853,
+          "difference": -0.0038492953191040513,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "mouth_quality": {
+          "baseline": 18.397964962193225,
+          "candidate": 18.293670286897754,
+          "difference": -0.10429467529547054,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "face_quality": {
+          "baseline": 0.344246541378928,
+          "candidate": 0.3444715027437835,
+          "difference": 0.00022496136485550267,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "lip_dynamics": {
+          "baseline": 1.3378893589355234,
+          "candidate": 1.2320930116869473,
+          "difference": -0.10579634724857612,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "head_motion_dynamics": {
+          "baseline": 12.320744805892183,
+          "candidate": 12.218363502452073,
+          "difference": -0.10238130344010976,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "eyebrow_dynamics": {
+          "baseline": 0.0069844892209692125,
+          "candidate": 0.006954884026400476,
+          "difference": -2.960519456873638e-05,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "silent_lip_stability": {
+          "baseline": null,
+          "candidate": null,
+          "difference": null,
+          "fully_assessed_pair": false,
+          "baseline_coverage": null,
+          "candidate_coverage": null
+        },
+        "lip_sync": {
+          "baseline": 0.2995376377023421,
+          "candidate": 0.2928936941495403,
+          "difference": -0.00664394355280179,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        }
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 4.419974327087402,
+        "min_distance": 10.413032531738281,
+        "speech_windows": 85,
+        "mouth_motion": 5.643217086791992,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "appearance": {
+        "kind": "source-relative chin texture and upper-face proxies",
+        "perceptual_rating": false,
+        "chin_texture_review_frames": [],
+        "upper_face_review_frames": [],
+        "chin_texture_ratio_median": 0.6674442291259766,
+        "chin_texture_assessed": true,
+        "chin_texture_scope": "source-segmented peri-oral skin/hair texture proxy",
+        "upper_face_delta_mean": 1.1835755109786987,
+        "learned_beard_mask": false,
+        "learned_identity_check": false
+      },
+      "temporal": {
+        "kind": "lower-face pixel discontinuity proxy",
+        "units": "mean RGB difference / 255",
+        "perceptual_rating": false,
+        "automatic_selection": false,
+        "first_frame": 0,
+        "last_frame_exclusive": 127,
+        "source_max_delta": 22.05823516845703,
+        "generated_max_delta": 21.165307998657227,
+        "review_frames": [
+          43,
+          61,
+          105,
+          106,
+          119,
+          120
+        ],
+        "review_seconds": [
+          1.71999990940094,
+          2.440000057220459,
+          4.199999809265137,
+          4.239999771118164,
+          4.759999752044678,
+          4.799999713897705
+        ],
+        "source_motion_mean": 4.844552516937256,
+        "generated_motion_mean": 5.43892240524292
+      },
+      "renderer_seconds": 11.975315029267222
+    },
+    {
+      "case": "gu-chris-technical-timed",
+      "language": "gu",
+      "speaker": "S1",
+      "matched_frames": 188,
+      "full_frames": 192,
+      "metrics": {
+        "global_aesthetic": {
+          "baseline": 5.617044093761038,
+          "candidate": 5.595694694113224,
+          "difference": -0.021349399647814238,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "mouth_quality": {
+          "baseline": 17.22678418869668,
+          "candidate": 17.75419157109362,
+          "difference": 0.527407382396941,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "face_quality": {
+          "baseline": 0.36173723099079536,
+          "candidate": 0.36389496114025727,
+          "difference": 0.0021577301494619117,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "lip_dynamics": {
+          "baseline": 2.1147672768812185,
+          "candidate": 2.030107809776572,
+          "difference": -0.08465946710464634,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "head_motion_dynamics": {
+          "baseline": 13.127021538286812,
+          "candidate": 13.152048781847363,
+          "difference": 0.02502724356055097,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "eyebrow_dynamics": {
+          "baseline": 0.014417880232943969,
+          "candidate": 0.013658727179126558,
+          "difference": -0.0007591530538174109,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "silent_lip_stability": {
+          "baseline": null,
+          "candidate": 0.034834965572339394,
+          "difference": null,
+          "fully_assessed_pair": false,
+          "baseline_coverage": null,
+          "candidate_coverage": 1.0
+        },
+        "lip_sync": {
+          "baseline": 0.23788160752007673,
+          "candidate": 0.24891376770006152,
+          "difference": 0.01103216017998479,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        }
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 3.893692970275879,
+        "min_distance": 11.370112419128418,
+        "speech_windows": 146,
+        "mouth_motion": 5.283710479736328,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "appearance": {
+        "kind": "source-relative chin texture and upper-face proxies",
+        "perceptual_rating": false,
+        "chin_texture_review_frames": [
+          39,
+          40,
+          41,
+          42,
+          124,
+          173,
+          174,
+          176,
+          177
+        ],
+        "upper_face_review_frames": [],
+        "chin_texture_ratio_median": 0.6585885286331177,
+        "chin_texture_assessed": true,
+        "chin_texture_scope": "source-segmented peri-oral skin/hair texture proxy",
+        "upper_face_delta_mean": 1.3462932109832764,
+        "learned_beard_mask": false,
+        "learned_identity_check": false
+      },
+      "temporal": {
+        "kind": "lower-face pixel discontinuity proxy",
+        "units": "mean RGB difference / 255",
+        "perceptual_rating": false,
+        "automatic_selection": false,
+        "first_frame": 0,
+        "last_frame_exclusive": 192,
+        "source_max_delta": 20.694599151611328,
+        "generated_max_delta": 21.861736297607422,
+        "review_frames": [
+          129
+        ],
+        "review_seconds": [
+          5.159999847412109
+        ],
+        "source_motion_mean": 5.330140590667725,
+        "generated_motion_mean": 5.320783615112305
+      },
+      "renderer_seconds": 17.20495600067079
+    },
+    {
+      "case": "ta-seamus-context-natural",
+      "language": "ta",
+      "speaker": "S0",
+      "matched_frames": 122,
+      "full_frames": 127,
+      "metrics": {
+        "global_aesthetic": {
+          "baseline": 5.647931005133957,
+          "candidate": 5.652335264643685,
+          "difference": 0.004404259509727559,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "mouth_quality": {
+          "baseline": 18.397964962193225,
+          "candidate": 18.43360622593614,
+          "difference": 0.035641263742913765,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "face_quality": {
+          "baseline": 0.344246541378928,
+          "candidate": 0.3449160002294134,
+          "difference": 0.0006694588504853605,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "lip_dynamics": {
+          "baseline": 1.3378893589355234,
+          "candidate": 1.189007021251102,
+          "difference": -0.1488823376844215,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "head_motion_dynamics": {
+          "baseline": 12.320744805892183,
+          "candidate": 12.147762389679661,
+          "difference": -0.17298241621252153,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "eyebrow_dynamics": {
+          "baseline": 0.0069844892209692125,
+          "candidate": 0.006593414384649493,
+          "difference": -0.00039107483631971914,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "silent_lip_stability": {
+          "baseline": null,
+          "candidate": 0.024600929028680052,
+          "difference": null,
+          "fully_assessed_pair": false,
+          "baseline_coverage": null,
+          "candidate_coverage": 1.0
+        },
+        "lip_sync": {
+          "baseline": 0.2995376377023421,
+          "candidate": 0.20809316925171203,
+          "difference": -0.09144446845063006,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        }
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 5.0624589920043945,
+        "min_distance": 9.80282211303711,
+        "speech_windows": 83,
+        "mouth_motion": 5.409265518188477,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "appearance": {
+        "kind": "source-relative chin texture and upper-face proxies",
+        "perceptual_rating": false,
+        "chin_texture_review_frames": [],
+        "upper_face_review_frames": [],
+        "chin_texture_ratio_median": 0.7107706665992737,
+        "chin_texture_assessed": true,
+        "chin_texture_scope": "source-segmented peri-oral skin/hair texture proxy",
+        "upper_face_delta_mean": 1.2596288919448853,
+        "learned_beard_mask": false,
+        "learned_identity_check": false
+      },
+      "temporal": {
+        "kind": "lower-face pixel discontinuity proxy",
+        "units": "mean RGB difference / 255",
+        "perceptual_rating": false,
+        "automatic_selection": false,
+        "first_frame": 0,
+        "last_frame_exclusive": 127,
+        "source_max_delta": 20.61591339111328,
+        "generated_max_delta": 21.52074432373047,
+        "review_frames": [
+          61,
+          62,
+          79,
+          115,
+          116
+        ],
+        "review_seconds": [
+          2.440000057220459,
+          2.4800000190734863,
+          3.1599998474121094,
+          4.599999904632568,
+          4.639999866485596
+        ],
+        "source_motion_mean": 4.900076866149902,
+        "generated_motion_mean": 5.29144287109375
+      },
+      "renderer_seconds": 9.884444285184145
+    },
+    {
+      "case": "ta-chris-technical-timed",
+      "language": "ta",
+      "speaker": "S1",
+      "matched_frames": 188,
+      "full_frames": 192,
+      "metrics": {
+        "global_aesthetic": {
+          "baseline": 5.617044093761038,
+          "candidate": 5.597259323647681,
+          "difference": -0.019784770113356664,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "mouth_quality": {
+          "baseline": 17.22678418869668,
+          "candidate": 17.34984221864254,
+          "difference": 0.12305802994585946,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "face_quality": {
+          "baseline": 0.36173723099079536,
+          "candidate": 0.36472739200008675,
+          "difference": 0.002990161009291392,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "lip_dynamics": {
+          "baseline": 2.1147672768812185,
+          "candidate": 2.0113006449361954,
+          "difference": -0.10346663194502304,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "head_motion_dynamics": {
+          "baseline": 13.127021538286812,
+          "candidate": 13.100888229809748,
+          "difference": -0.026133308477064077,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "eyebrow_dynamics": {
+          "baseline": 0.014417880232943969,
+          "candidate": 0.014713639995442384,
+          "difference": 0.0002957597624984147,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "silent_lip_stability": {
+          "baseline": null,
+          "candidate": 0.032050104071675724,
+          "difference": null,
+          "fully_assessed_pair": false,
+          "baseline_coverage": null,
+          "candidate_coverage": 1.0
+        },
+        "lip_sync": {
+          "baseline": 0.23788160752007673,
+          "candidate": 0.25506871522516933,
+          "difference": 0.017187107705092602,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        }
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 3.976468086242676,
+        "min_distance": 10.546669006347656,
+        "speech_windows": 144,
+        "mouth_motion": 5.375339031219482,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "appearance": {
+        "kind": "source-relative chin texture and upper-face proxies",
+        "perceptual_rating": false,
+        "chin_texture_review_frames": [
+          38,
+          40,
+          41,
+          160,
+          164,
+          173
+        ],
+        "upper_face_review_frames": [],
+        "chin_texture_ratio_median": 0.6573163866996765,
+        "chin_texture_assessed": true,
+        "chin_texture_scope": "source-segmented peri-oral skin/hair texture proxy",
+        "upper_face_delta_mean": 1.424351692199707,
+        "learned_beard_mask": false,
+        "learned_identity_check": false
+      },
+      "temporal": {
+        "kind": "lower-face pixel discontinuity proxy",
+        "units": "mean RGB difference / 255",
+        "perceptual_rating": false,
+        "automatic_selection": false,
+        "first_frame": 0,
+        "last_frame_exclusive": 192,
+        "source_max_delta": 20.694599151611328,
+        "generated_max_delta": 21.420690536499023,
+        "review_frames": [
+          67,
+          68,
+          69,
+          70
+        ],
+        "review_seconds": [
+          2.679999828338623,
+          2.7200000286102295,
+          2.759999990463257,
+          2.799999952316284
+        ],
+        "source_motion_mean": 5.409178256988525,
+        "generated_motion_mean": 5.402857780456543
+      },
+      "renderer_seconds": 14.612856406718493
+    },
+    {
+      "case": "pa-seamus-context-natural",
+      "language": "pa",
+      "speaker": "S0",
+      "matched_frames": 122,
+      "full_frames": 127,
+      "metrics": {
+        "global_aesthetic": {
+          "baseline": 5.647931005133957,
+          "candidate": 5.652656426195239,
+          "difference": 0.004725421061281487,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "mouth_quality": {
+          "baseline": 18.397964962193225,
+          "candidate": 18.375855430227812,
+          "difference": -0.022109531965412543,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "face_quality": {
+          "baseline": 0.344246541378928,
+          "candidate": 0.34436855672812855,
+          "difference": 0.0001220153492005327,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "lip_dynamics": {
+          "baseline": 1.3378893589355234,
+          "candidate": 1.1755049938421498,
+          "difference": -0.16238436509337362,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "head_motion_dynamics": {
+          "baseline": 12.320744805892183,
+          "candidate": 12.093007048925243,
+          "difference": -0.2277377569669401,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "eyebrow_dynamics": {
+          "baseline": 0.0069844892209692125,
+          "candidate": 0.007149820761376981,
+          "difference": 0.00016533154040776835,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "silent_lip_stability": {
+          "baseline": null,
+          "candidate": null,
+          "difference": null,
+          "fully_assessed_pair": false,
+          "baseline_coverage": null,
+          "candidate_coverage": null
+        },
+        "lip_sync": {
+          "baseline": 0.2995376377023421,
+          "candidate": 0.2864199851778543,
+          "difference": -0.013117652524487822,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        }
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 3.99075984954834,
+        "min_distance": 10.919954299926758,
+        "speech_windows": 83,
+        "mouth_motion": 5.810618877410889,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "appearance": {
+        "kind": "source-relative chin texture and upper-face proxies",
+        "perceptual_rating": false,
+        "chin_texture_review_frames": [
+          4,
+          5,
+          7,
+          71
+        ],
+        "upper_face_review_frames": [],
+        "chin_texture_ratio_median": 0.6815193891525269,
+        "chin_texture_assessed": true,
+        "chin_texture_scope": "source-segmented peri-oral skin/hair texture proxy",
+        "upper_face_delta_mean": 1.5940799713134766,
+        "learned_beard_mask": false,
+        "learned_identity_check": false
+      },
+      "temporal": {
+        "kind": "lower-face pixel discontinuity proxy",
+        "units": "mean RGB difference / 255",
+        "perceptual_rating": false,
+        "automatic_selection": false,
+        "first_frame": 0,
+        "last_frame_exclusive": 127,
+        "source_max_delta": 19.12123680114746,
+        "generated_max_delta": 21.135421752929688,
+        "review_frames": [
+          1,
+          2,
+          61,
+          65,
+          66,
+          77,
+          78,
+          88,
+          95,
+          96,
+          99,
+          100,
+          109,
+          110,
+          123,
+          124
+        ],
+        "review_seconds": [
+          0.03999999910593033,
+          0.07999999821186066,
+          2.440000057220459,
+          2.5999999046325684,
+          2.6399998664855957,
+          3.0799999237060547,
+          3.119999885559082,
+          3.5199999809265137,
+          3.799999952316284,
+          3.8399999141693115,
+          3.9599997997283936,
+          4.0,
+          4.360000133514404,
+          4.400000095367432,
+          4.920000076293945,
+          4.960000038146973
+        ],
+        "source_motion_mean": 5.104642868041992,
+        "generated_motion_mean": 5.909366130828857
+      },
+      "renderer_seconds": 9.875793859828264
+    },
+    {
+      "case": "pa-chris-technical-timed",
+      "language": "pa",
+      "speaker": "S1",
+      "matched_frames": 188,
+      "full_frames": 192,
+      "metrics": {
+        "global_aesthetic": {
+          "baseline": 5.617044093761038,
+          "candidate": 5.5967017539004065,
+          "difference": -0.020342339860631498,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "mouth_quality": {
+          "baseline": 17.22678418869668,
+          "candidate": 17.364150412539217,
+          "difference": 0.1373662238425375,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "face_quality": {
+          "baseline": 0.36173723099079536,
+          "candidate": 0.36298287596474305,
+          "difference": 0.0012456449739476905,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "lip_dynamics": {
+          "baseline": 2.1147672768812185,
+          "candidate": 2.21206844064508,
+          "difference": 0.09730116376386144,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "head_motion_dynamics": {
+          "baseline": 13.127021538286812,
+          "candidate": 13.049566672845385,
+          "difference": -0.07745486544142643,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "eyebrow_dynamics": {
+          "baseline": 0.014417880232943969,
+          "candidate": 0.016688970709339425,
+          "difference": 0.002271090476395456,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        },
+        "silent_lip_stability": {
+          "baseline": null,
+          "candidate": 0.04568662329284366,
+          "difference": null,
+          "fully_assessed_pair": false,
+          "baseline_coverage": null,
+          "candidate_coverage": 1.0
+        },
+        "lip_sync": {
+          "baseline": 0.23788160752007673,
+          "candidate": 0.23254633177843206,
+          "difference": -0.005335275741644663,
+          "fully_assessed_pair": true,
+          "baseline_coverage": 1.0,
+          "candidate_coverage": 1.0
+        }
+      },
+      "syncnet": {
+        "offset_frames": 0,
+        "offset_seconds": 0.0,
+        "confidence": 4.678525924682617,
+        "min_distance": 10.528846740722656,
+        "speech_windows": 136,
+        "mouth_motion": 5.362903594970703,
+        "reliable": true,
+        "threshold_is_calibrated": false
+      },
+      "appearance": {
+        "kind": "source-relative chin texture and upper-face proxies",
+        "perceptual_rating": false,
+        "chin_texture_review_frames": [
+          140,
+          164,
+          165
+        ],
+        "upper_face_review_frames": [],
+        "chin_texture_ratio_median": 0.6537005305290222,
+        "chin_texture_assessed": true,
+        "chin_texture_scope": "source-segmented peri-oral skin/hair texture proxy",
+        "upper_face_delta_mean": 1.5899690389633179,
+        "learned_beard_mask": false,
+        "learned_identity_check": false
+      },
+      "temporal": {
+        "kind": "lower-face pixel discontinuity proxy",
+        "units": "mean RGB difference / 255",
+        "perceptual_rating": false,
+        "automatic_selection": false,
+        "first_frame": 0,
+        "last_frame_exclusive": 192,
+        "source_max_delta": 20.694599151611328,
+        "generated_max_delta": 21.788074493408203,
+        "review_frames": [
+          57,
+          58,
+          65,
+          66
+        ],
+        "review_seconds": [
+          2.2799999713897705,
+          2.319999933242798,
+          2.5999999046325684,
+          2.6399998664855957
+        ],
+        "source_motion_mean": 5.549399375915527,
+        "generated_motion_mean": 5.353294849395752
+      },
+      "renderer_seconds": 14.622896702960134
+    }
+  ],
+  "speech_checks": [
+    {
+      "case": "ko-seamus-context-natural",
+      "language": "ko",
+      "speaker": "S0",
+      "character_error_rate": 0.13157894736842105,
+      "duration_ratio": 1.2448132780082988,
+      "audio_sha256": "f40c08fe45cb122ff6c239ccbe34083c791a294c1425846ca9f1081b0b96a45d",
+      "generation_seconds": 2.578536402899772
+    },
+    {
+      "case": "ko-chris-intro-natural",
+      "language": "ko",
+      "speaker": "S1",
+      "character_error_rate": 0.7777777777777778,
+      "duration_ratio": 1.438202247191011,
+      "audio_sha256": "31977edf3ce6d46c96f6c0629460ec03b426c32a0a4cdd27230805034d5541ff",
+      "generation_seconds": 2.5877921148203313
+    },
+    {
+      "case": "ko-chris-technical-natural",
+      "language": "ko",
+      "speaker": "S1",
+      "character_error_rate": 0.0,
+      "duration_ratio": 1.2043010752688166,
+      "audio_sha256": "3c7cdc84bbc24f110d140921f7c8d8edacaf40e306e2fb066d338eccaf2b28be",
+      "generation_seconds": 3.453160193283111
+    },
+    {
+      "case": "ko-seamus-question-natural",
+      "language": "ko",
+      "speaker": "S0",
+      "character_error_rate": 0.0,
+      "duration_ratio": 1.0454545454545467,
+      "audio_sha256": "e0b0eb14c98745756df1a4271d67aab14d13dbb4836b8181d46ab583eef72663",
+      "generation_seconds": 1.347054157871753
+    },
+    {
+      "case": "ko-chris-technical-timed",
+      "language": "ko",
+      "speaker": "S1",
+      "character_error_rate": 0.0,
+      "duration_ratio": 1.0107526881720423,
+      "audio_sha256": "ab3b412ea12f561ab608e4aa70d63941b5af870fbbfa64aa2834a698d4c73b71",
+      "generation_seconds": 2.9385644802823663
+    },
+    {
+      "case": "ta-chris-intro-natural",
+      "language": "ta",
+      "speaker": "S1",
+      "character_error_rate": 0.3333333333333333,
+      "duration_ratio": 1.0127340823970037,
+      "audio_sha256": "dfb5229f90433e2705163e6591ef1f6e6fee3d567cf7b1561576c84debf4c7f2",
+      "generation_seconds": 1.5451952922157943
+    },
+    {
+      "case": "gu-chris-technical-natural",
+      "language": "gu",
+      "speaker": "S1",
+      "character_error_rate": 0.10679611650485436,
+      "duration_ratio": 0.9992831541218632,
+      "audio_sha256": "1d03948e1523904550b69ca6e4e98dcea17fe9710bd8237836c8a4c7953a945f",
+      "generation_seconds": 2.5081612169742584
+    },
+    {
+      "case": "gu-seamus-question-natural",
+      "language": "gu",
+      "speaker": "S0",
+      "character_error_rate": 0.25,
+      "duration_ratio": 0.9939393939393951,
+      "audio_sha256": "d34fa4bcf2a8e337431981abbcddb036805bf7258c085e8e43394969bd160cee",
+      "generation_seconds": 1.5632002307102084
+    },
+    {
+      "case": "pa-chris-technical-timed",
+      "language": "pa",
+      "speaker": "S1",
+      "character_error_rate": 0.04716981132075472,
+      "duration_ratio": 0.9992831541218632,
+      "audio_sha256": "cb07ec47514671e32535cb06c8715e2d67b86f22f630922179b371b657e3c8d7",
+      "generation_seconds": 2.4315047417767346
+    },
+    {
+      "case": "ta-seamus-context-natural",
+      "language": "ta",
+      "speaker": "S0",
+      "character_error_rate": 0.05747126436781609,
+      "duration_ratio": 0.9980636237897649,
+      "audio_sha256": "c164079bd799a56264b17ff0d2c80d7f97ffe0ee7feb96d0d1bb33475c75094c",
+      "generation_seconds": 1.7078542257659137
+    },
+    {
+      "case": "gu-seamus-context-natural",
+      "language": "gu",
+      "speaker": "S0",
+      "character_error_rate": 0.037037037037037035,
+      "duration_ratio": 0.9980636237897649,
+      "audio_sha256": "a601784911fca1dde1a76d9eccd7f5b459ffa6074cc3d85805d293beac84c9a0",
+      "generation_seconds": 1.7948323679156601
+    },
+    {
+      "case": "ta-chris-technical-timed",
+      "language": "ta",
+      "speaker": "S1",
+      "character_error_rate": 0.20967741935483872,
+      "duration_ratio": 0.9992831541218632,
+      "audio_sha256": "606c70b7216fcac5beea992dbdb61a78ce8a83b84a1c2ad5064f2bd489cde956",
+      "generation_seconds": 2.431611966341734
+    },
+    {
+      "case": "gu-chris-intro-natural",
+      "language": "gu",
+      "speaker": "S1",
+      "character_error_rate": 0.06896551724137931,
+      "duration_ratio": 0.994756554307116,
+      "audio_sha256": "f64e567e7b8137e65baef71d92123c43dc0f00925ba2a4be84e2d17f1b0672ef",
+      "generation_seconds": 2.1559538478031754
+    },
+    {
+      "case": "gu-chris-technical-timed",
+      "language": "gu",
+      "speaker": "S1",
+      "character_error_rate": 0.10679611650485436,
+      "duration_ratio": 0.9992831541218632,
+      "audio_sha256": "1d03948e1523904550b69ca6e4e98dcea17fe9710bd8237836c8a4c7953a945f",
+      "generation_seconds": 2.474313206039369
+    },
+    {
+      "case": "pa-chris-intro-natural",
+      "language": "pa",
+      "speaker": "S1",
+      "character_error_rate": 0.07142857142857142,
+      "duration_ratio": 0.994756554307116,
+      "audio_sha256": "a0996cda1837c73c8e6eca652e33f8dd961ea3b8e3be57a57ef1fe26951ef0e1",
+      "generation_seconds": 1.516666105017066
+    },
+    {
+      "case": "ta-chris-technical-natural",
+      "language": "ta",
+      "speaker": "S1",
+      "character_error_rate": 0.20967741935483872,
+      "duration_ratio": 0.9992831541218632,
+      "audio_sha256": "606c70b7216fcac5beea992dbdb61a78ce8a83b84a1c2ad5064f2bd489cde956",
+      "generation_seconds": 2.4107310832478106
+    },
+    {
+      "case": "ta-seamus-question-natural",
+      "language": "ta",
+      "speaker": "S0",
+      "character_error_rate": 0.0,
+      "duration_ratio": 0.9939393939393951,
+      "audio_sha256": "4110e12385640c54b7456793a0b4d24fc1815ca7cc9f8cdd5c7955c75d4eb558",
+      "generation_seconds": 1.493632033932954
+    },
+    {
+      "case": "pa-seamus-question-natural",
+      "language": "pa",
+      "speaker": "S0",
+      "character_error_rate": 0.0,
+      "duration_ratio": 0.9939393939393951,
+      "audio_sha256": "ab16050fbb7a3e07148c5e143a22ca42e198e23ae7385cb1c1ba3321667b12b9",
+      "generation_seconds": 1.4927119920030236
+    },
+    {
+      "case": "pa-seamus-context-natural",
+      "language": "pa",
+      "speaker": "S0",
+      "character_error_rate": 0.02666666666666667,
+      "duration_ratio": 0.9980636237897649,
+      "audio_sha256": "914f9df6789770734cab9a501f09cd197c417ad2fb730fdaeb332a60676da527",
+      "generation_seconds": 1.7084620739333332
+    },
+    {
+      "case": "pa-chris-technical-natural",
+      "language": "pa",
+      "speaker": "S1",
+      "character_error_rate": 0.04716981132075472,
+      "duration_ratio": 0.9992831541218632,
+      "audio_sha256": "cb07ec47514671e32535cb06c8715e2d67b86f22f630922179b371b657e3c8d7",
+      "generation_seconds": 2.4105509580112994
+    }
+  ],
+  "voice_identity": [
+    {
+      "case": "ko-chris-intro-natural",
+      "language": "ko",
+      "speaker": "S1",
+      "cosine_similarity": 0.6066297292709351,
+      "other_speaker_similarity": -0.0539969727396965,
+      "identity_margin": 0.6606267020106316,
+      "audio_sha256": "31977edf3ce6d46c96f6c0629460ec03b426c32a0a4cdd27230805034d5541ff"
+    },
+    {
+      "case": "ko-chris-technical-natural",
+      "language": "ko",
+      "speaker": "S1",
+      "cosine_similarity": 0.6314091086387634,
+      "other_speaker_similarity": -0.07032740116119385,
+      "identity_margin": 0.7017365097999573,
+      "audio_sha256": "3c7cdc84bbc24f110d140921f7c8d8edacaf40e306e2fb066d338eccaf2b28be"
+    },
+    {
+      "case": "ko-chris-technical-timed",
+      "language": "ko",
+      "speaker": "S1",
+      "cosine_similarity": 0.6132347583770752,
+      "other_speaker_similarity": -0.0636681318283081,
+      "identity_margin": 0.6769028902053833,
+      "audio_sha256": "ab3b412ea12f561ab608e4aa70d63941b5af870fbbfa64aa2834a698d4c73b71"
+    },
+    {
+      "case": "ko-seamus-context-natural",
+      "language": "ko",
+      "speaker": "S0",
+      "cosine_similarity": 0.4458257853984833,
+      "other_speaker_similarity": -0.03786284849047661,
+      "identity_margin": 0.4836886338889599,
+      "audio_sha256": "f40c08fe45cb122ff6c239ccbe34083c791a294c1425846ca9f1081b0b96a45d"
+    },
+    {
+      "case": "ko-seamus-question-natural",
+      "language": "ko",
+      "speaker": "S0",
+      "cosine_similarity": 0.4466457962989807,
+      "other_speaker_similarity": -0.10692760348320007,
+      "identity_margin": 0.5535733997821808,
+      "audio_sha256": "e0b0eb14c98745756df1a4271d67aab14d13dbb4836b8181d46ab583eef72663"
+    },
+    {
+      "case": "gu-chris-intro-natural",
+      "language": "gu",
+      "speaker": "S1",
+      "cosine_similarity": 0.3911232650279999,
+      "other_speaker_similarity": -0.017484650015830994,
+      "identity_margin": 0.40860791504383087,
+      "audio_sha256": "f64e567e7b8137e65baef71d92123c43dc0f00925ba2a4be84e2d17f1b0672ef"
+    },
+    {
+      "case": "gu-chris-technical-natural",
+      "language": "gu",
+      "speaker": "S1",
+      "cosine_similarity": 0.5585668087005615,
+      "other_speaker_similarity": 0.008767034858465195,
+      "identity_margin": 0.5497997738420963,
+      "audio_sha256": "1d03948e1523904550b69ca6e4e98dcea17fe9710bd8237836c8a4c7953a945f"
+    },
+    {
+      "case": "gu-chris-technical-timed",
+      "language": "gu",
+      "speaker": "S1",
+      "cosine_similarity": 0.5585668087005615,
+      "other_speaker_similarity": 0.008767034858465195,
+      "identity_margin": 0.5497997738420963,
+      "audio_sha256": "1d03948e1523904550b69ca6e4e98dcea17fe9710bd8237836c8a4c7953a945f"
+    },
+    {
+      "case": "gu-seamus-context-natural",
+      "language": "gu",
+      "speaker": "S0",
+      "cosine_similarity": 0.4612162411212921,
+      "other_speaker_similarity": -0.06220283731818199,
+      "identity_margin": 0.5234190784394741,
+      "audio_sha256": "a601784911fca1dde1a76d9eccd7f5b459ffa6074cc3d85805d293beac84c9a0"
+    },
+    {
+      "case": "gu-seamus-question-natural",
+      "language": "gu",
+      "speaker": "S0",
+      "cosine_similarity": 0.3870247006416321,
+      "other_speaker_similarity": -0.07325705885887146,
+      "identity_margin": 0.46028175950050354,
+      "audio_sha256": "d34fa4bcf2a8e337431981abbcddb036805bf7258c085e8e43394969bd160cee"
+    },
+    {
+      "case": "pa-chris-intro-natural",
+      "language": "pa",
+      "speaker": "S1",
+      "cosine_similarity": 0.431477814912796,
+      "other_speaker_similarity": 0.02898465096950531,
+      "identity_margin": 0.4024931639432907,
+      "audio_sha256": "a0996cda1837c73c8e6eca652e33f8dd961ea3b8e3be57a57ef1fe26951ef0e1"
+    },
+    {
+      "case": "pa-chris-technical-natural",
+      "language": "pa",
+      "speaker": "S1",
+      "cosine_similarity": 0.5817868709564209,
+      "other_speaker_similarity": -0.012412097305059433,
+      "identity_margin": 0.5941989682614803,
+      "audio_sha256": "cb07ec47514671e32535cb06c8715e2d67b86f22f630922179b371b657e3c8d7"
+    },
+    {
+      "case": "pa-chris-technical-timed",
+      "language": "pa",
+      "speaker": "S1",
+      "cosine_similarity": 0.5817868709564209,
+      "other_speaker_similarity": -0.012412097305059433,
+      "identity_margin": 0.5941989682614803,
+      "audio_sha256": "cb07ec47514671e32535cb06c8715e2d67b86f22f630922179b371b657e3c8d7"
+    },
+    {
+      "case": "pa-seamus-context-natural",
+      "language": "pa",
+      "speaker": "S0",
+      "cosine_similarity": 0.5356106162071228,
+      "other_speaker_similarity": -0.04979345202445984,
+      "identity_margin": 0.5854040682315826,
+      "audio_sha256": "914f9df6789770734cab9a501f09cd197c417ad2fb730fdaeb332a60676da527"
+    },
+    {
+      "case": "pa-seamus-question-natural",
+      "language": "pa",
+      "speaker": "S0",
+      "cosine_similarity": 0.44288304448127747,
+      "other_speaker_similarity": -0.05984751507639885,
+      "identity_margin": 0.5027305595576763,
+      "audio_sha256": "ab16050fbb7a3e07148c5e143a22ca42e198e23ae7385cb1c1ba3321667b12b9"
+    },
+    {
+      "case": "ta-chris-intro-natural",
+      "language": "ta",
+      "speaker": "S1",
+      "cosine_similarity": 0.6048332452774048,
+      "other_speaker_similarity": 0.11800637096166611,
+      "identity_margin": 0.4868268743157387,
+      "audio_sha256": "dfb5229f90433e2705163e6591ef1f6e6fee3d567cf7b1561576c84debf4c7f2"
+    },
+    {
+      "case": "ta-chris-technical-natural",
+      "language": "ta",
+      "speaker": "S1",
+      "cosine_similarity": 0.5389499664306641,
+      "other_speaker_similarity": 0.009330794215202332,
+      "identity_margin": 0.5296191722154617,
+      "audio_sha256": "606c70b7216fcac5beea992dbdb61a78ce8a83b84a1c2ad5064f2bd489cde956"
+    },
+    {
+      "case": "ta-chris-technical-timed",
+      "language": "ta",
+      "speaker": "S1",
+      "cosine_similarity": 0.5389499664306641,
+      "other_speaker_similarity": 0.009330794215202332,
+      "identity_margin": 0.5296191722154617,
+      "audio_sha256": "606c70b7216fcac5beea992dbdb61a78ce8a83b84a1c2ad5064f2bd489cde956"
+    },
+    {
+      "case": "ta-seamus-context-natural",
+      "language": "ta",
+      "speaker": "S0",
+      "cosine_similarity": 0.628162145614624,
+      "other_speaker_similarity": -0.007207922637462616,
+      "identity_margin": 0.6353700682520866,
+      "audio_sha256": "c164079bd799a56264b17ff0d2c80d7f97ffe0ee7feb96d0d1bb33475c75094c"
+    },
+    {
+      "case": "ta-seamus-question-natural",
+      "language": "ta",
+      "speaker": "S0",
+      "cosine_similarity": 0.4654843807220459,
+      "other_speaker_similarity": -0.07293316721916199,
+      "identity_margin": 0.5384175479412079,
+      "audio_sha256": "4110e12385640c54b7456793a0b4d24fc1815ca7cc9f8cdd5c7955c75d4eb558"
+    }
+  ],
+  "human_review_pending": true,
+  "languages_promoted": [],
+  "review_flags": [
+    "Tamil Chris technical passage and introduction",
+    "Gujarati question and Chris technical passage",
+    "Korean introduction (script/name mismatch) and context passage"
+  ],
+  "limitations": [
+    "Diagnostic translations and short clips; not full-video multilingual translation acceptance.",
+    "ASR CER is a screening cue; different scripts, proper names, recognizers and dialects limit comparison.",
+    "All new SyncNet estimates are 0 ms; confidence and offsets are provisional, not calibrated acceptance.",
+    "Image scores cannot establish native pronunciation, meaning, identity or conversational delivery.",
+    "IndicF5 natural/timed technical pairs are byte-identical because estimated duration hits the source-slot minimum.",
+    "Indic word forced alignment is unavailable; Punjabi uses Gurmukhi.",
+    "Silent-mouth and texture proxies can be unassessed; retain detailed coverage."
+  ],
+  "gpus_released": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "local_tests_passed": 41,
+  "indic_runtime_image": "sha256:e759bce1a4bed471c3d01ec5f8a1b511b603cf4aef099708731d796f2230d6cc"
+}

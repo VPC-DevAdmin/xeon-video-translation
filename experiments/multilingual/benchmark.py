@@ -23,7 +23,9 @@ BASELINE_SHA = '2521f18f9cc8e821ed518042a8e67c2e891cc555fa78bed275eb42b83b2b2c06
 SOURCE_SHA = 'daa5c97b5b3ed5756ac9d6823469c5abe02ce3cbe1455586cd95ba230c20641f'
 AUDIO_SHA = 'ae0194168fcea44fd2bd86ee54db9c4ab1c4eab1ea14e9d4c0ba3d36db62c18d'
 LANGUAGES = {'es':'Spanish','fr':'French','de':'German','pt':'Portuguese',
-             'ja':'Japanese','zh':'Mandarin','hi':'Hindi'}
+             'ja':'Japanese','zh':'Mandarin','hi':'Hindi','ko':'Korean',
+             'gu':'Gujarati','ta':'Tamil','pa':'Punjabi (Gurmukhi)'}
+ANCHOR_SHA = '76910fac5bb839909276b48c00e6a0812a3cf87f56e6b280b58cfcd0758ceb30'
 MATCHED = {'S0': (94, 216), 'S1': (992, 1180)}
 LIMITS = [
     'Raw scores are not realism percentages or a calibrated acceptance gate.',
@@ -37,16 +39,33 @@ LIMITS = [
 ]
 
 
-def plan(reports):
-    expected = {f'{lang}-{case}' for lang in LANGUAGES
+def plan(reports, anchor_reports=None, languages=None):
+    languages = set(languages) if languages is not None else {r['language'] for r in reports}
+    if not languages or not languages <= LANGUAGES.keys():
+        raise ValueError('Unknown or empty language sample set')
+    expected = {f'{lang}-{case}' for lang in languages
                 for case in ('seamus-context-natural','chris-technical-timed')}
-    if len(reports) != 14 or {r['case'] for r in reports} != expected:
-        raise ValueError('Require exactly the fourteen distinct exported samples')
+    if len(reports) != len(expected) or {r['case'] for r in reports} != expected:
+        raise ValueError('Require exactly two distinct exported samples per selected language')
     # Duration-dependent tracker smoothing can change exported ROIs slightly.
     # Use the Spanish sample's audited crop as a common measurement crop on
     # every language and the original/baseline frames, preserving paired IQA.
-    crops = {r['speaker']:r['render']['report']['frame_rois'][:MATCHED[r['speaker']][1]-MATCHED[r['speaker']][0]]
-             for r in reports if r['language']=='es'}
+    anchors = anchor_reports if anchor_reports is not None else reports
+    crops = {}
+    for r in anchors:
+        if r['language'] != 'es': continue
+        speaker=r['speaker']; start,end=MATCHED[speaker]
+        if speaker in crops or r['source_start_frame'] != start:
+            raise ValueError('Invalid or duplicated Spanish crop anchor')
+        crop=r['render']['report']['frame_rois'][:end-start]
+        if len(crop) != end-start:
+            raise ValueError('Incomplete Spanish crop anchor')
+        for x,y,size in crop:
+            if any(type(v) is not int for v in (x,y,size)) or min(x,y)<0 or size<50 or x+size>1920 or y+size>1080:
+                raise ValueError('Invalid Spanish crop anchor')
+        crops[speaker]=crop
+    if set(crops) != {'S0','S1'}:
+        raise ValueError('Both verified Spanish crop anchors are required')
     result = {}
     for row in reports:
         case, speaker, frames = row['case'], row['speaker'], row['frames']
@@ -91,13 +110,15 @@ def isolated_commands(args, reports):
             '--worker',args.worker,'--baseline',str(args.baseline),'--source-audio',str(args.source_audio),
             '--dataset',name]
         if args.references: command.append('--references')
+        if args.anchor_report: command += ['--anchor-report',str(args.anchor_report)]
         commands.append(command)
     return commands
 
 
-def finalize(output, media):
+def finalize(output, media, anchor_reports=None):
     reports = json.loads((media/'video/reports.json').read_text())
-    windows, _ = plan(reports)
+    manifest=json.loads((media/'manifest.json').read_text())
+    windows, _ = plan(reports,anchor_reports,manifest['languages'])
     source = json.loads((output/'source.json').read_text())
     baseline = json.loads((output/'baseline.json').read_text())
     for ref in (source,baseline):
@@ -140,7 +161,7 @@ def finalize(output, media):
             'renderer_seconds':row['render']['report']['wall_seconds']})
     result = {'policy':POLICY,'datasets':datasets,'comparisons':comparisons,'limitations':LIMITS,
               'overall_score':None,'perceptual_quality_certified':False,'languages_promoted':[],
-              'complete_samples':14,'matched_frame_grid_verified':True}
+              'complete_samples':len(reports),'matched_frame_grid_verified':True}
     write_json(output/'benchmark.json',result)
     with (output/'metrics.csv').open('w',newline='') as f:
         writer=csv.writer(f); writer.writerow(['dataset','window','metric','value','coverage','assessed_frames','eligible_frames','p05','minimum'])
@@ -165,8 +186,8 @@ def finalize(output, media):
             cells.append(f"<td>{fmt(m['candidate'])}<small>V8 {fmt(m['baseline'])} · Δ {delta} · coverage {m['candidate_coverage']:.0%}</small></td>")
         sync=c['syncnet']
         rows.append(f"<tr><th>{LANGUAGES[c['language']]} · {'Seamus' if c['speaker']=='S0' else 'Chris'}</th>{''.join(cells)}<td>{sync.get('offset_seconds',0)*1000:.0f} ms<small>confidence {sync['confidence']:.2f}; provisional</small></td><td><a href='../results/video/{html.escape(c['case'])}.mp4'>Watch clip</a></td></tr>")
-    page='''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Seven-language benchmark</title><style>body{background:#101925;color:#eef4fb;font:16px/1.5 system-ui;margin:0}main{max-width:1200px;margin:auto;padding:32px}table{width:100%;border-collapse:collapse;background:#172638}td,th{padding:12px;text-align:left;border-bottom:1px solid #344759}small{display:block;color:#b7c9da}a{color:#8ecfff}.scroll{overflow:auto}li{margin:8px 0}</style><main><h1>Seven-language video benchmark</h1><p>14 complete clips · matched source frames and active-face crops · accepted Spanish V8 comparison</p><p>Higher mouth and face scores indicate predicted image quality. Values are raw model scales, not percentages. A small delta does not establish a visible improvement.</p><div class="scroll"><table><tr><th>Sample</th><th>Mouth quality ↑</th><th>Face quality ↑</th><th>SyncNet offset</th><th>Review</th></tr>'''+''.join(rows)+'''</table></div><h2>Limits and remaining checks</h2><ul>'''+''.join('<li>'+html.escape(s)+'</li>' for s in LIMITS)+'''</ul><p><a href="benchmark.json">All eight metrics and provenance</a> · <a href="summary.csv">Matched and full-clip summary CSV</a> · <a href="metrics.csv">Coverage and per-window CSV</a> · <a href="../results/review.html">Audio and video review</a></p></main></html>'''
-    (output/'review.html').write_text(page)
+    page='''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Language video benchmark</title><style>body{background:#101925;color:#eef4fb;font:16px/1.5 system-ui;margin:0}main{max-width:1200px;margin:auto;padding:32px}table{width:100%;border-collapse:collapse;background:#172638}td,th{padding:12px;text-align:left;border-bottom:1px solid #344759}small{display:block;color:#b7c9da}a{color:#8ecfff}.scroll{overflow:auto}li{margin:8px 0}</style><main><h1>Language video benchmark</h1><p>COMPLETE_SAMPLE_COUNT complete clips · matched source frames and active-face crops · accepted Spanish V8 comparison</p><p>Higher mouth and face scores indicate predicted image quality. Values are raw model scales, not percentages. A small delta does not establish a visible improvement.</p><div class="scroll"><table><tr><th>Sample</th><th>Mouth quality ↑</th><th>Face quality ↑</th><th>SyncNet offset</th><th>Review</th></tr>'''+''.join(rows)+'''</table></div><h2>Limits and remaining checks</h2><ul>'''+''.join('<li>'+html.escape(s)+'</li>' for s in LIMITS)+'''</ul><p><a href="benchmark.json">All eight metrics and provenance</a> · <a href="summary.csv">Matched and full-clip summary CSV</a> · <a href="metrics.csv">Coverage and per-window CSV</a> · <a href="../results/review.html">Audio and video review</a></p></main></html>'''
+    (output/'review.html').write_text(page.replace('COMPLETE_SAMPLE_COUNT',str(len(reports))))
     return result
 
 
@@ -179,17 +200,23 @@ def main():
     p.add_argument('--references',action='store_true')
     p.add_argument('--isolated',action='store_true',help='Use a fresh CUDA decoder process per dataset')
     p.add_argument('--dataset',help=argparse.SUPPRESS)
+    p.add_argument('--anchor-report',type=Path,help='Verified original Spanish crop reports for incremental language batches')
     p.add_argument('--finalize',action='store_true')
     p.add_argument('--worker',default='7')
     p.add_argument('--baseline',type=Path,default=Path('/jobs/quality-enhancements-oct9/visual-v8-aligned-handoff/final.mp4'))
     p.add_argument('--source-audio',type=Path,default=Path('/jobs/570c7924398c41a8bb026821e50e7848/input.mp4'))
     args=p.parse_args(); args.output.mkdir(parents=True,exist_ok=True)
+    anchors=None
+    if args.anchor_report:
+        verified(args.anchor_report,ANCHOR_SHA)
+        anchors=json.loads(args.anchor_report.read_text())
     if args.finalize:
-        finalize(args.output,args.media); return
+        finalize(args.output,args.media,anchors); return
     languages=set(args.languages.split(','))
     if not languages or not languages <= LANGUAGES.keys(): p.error('Unknown language')
     reports=json.loads((args.media/'video/reports.json').read_text())
-    windows,refs=plan(reports)
+    manifest=json.loads((args.media/'manifest.json').read_text())
+    windows,refs=plan(reports,anchors,manifest['languages'])
     if args.isolated:
         if args.dataset: p.error('Cannot combine --isolated and --dataset')
         for command in isolated_commands(args,reports):
@@ -221,6 +248,7 @@ def main():
         evaluator=Evaluator(args.cache)
     decoder=load_decoder(Path('/app/app/decoder.py'))
     identity={'policy':POLICY,'model_sha256':evaluator.assets,'reports_sha256':digest(args.media/'video/reports.json'),
+        'anchor_reports_sha256':digest(args.anchor_report) if args.anchor_report else None,
         'adapter_sha256':{p.name:digest(p) for p in ADAPTER.glob('*.py')},
         'runner_sha256':digest(Path(__file__)),'decoder_sha256':digest(Path('/app/app/decoder.py')),
         'gpu':str(evaluator.torch.cuda.get_device_properties(0)), 'physical_gpu':args.worker,

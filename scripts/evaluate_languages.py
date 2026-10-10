@@ -70,8 +70,8 @@ def save(path, value):
 
 def validate_manifest(manifest):
     languages = set(manifest['languages'])
-    if languages != {'es', 'fr', 'de', 'pt', 'ja', 'zh', 'hi'}:
-        raise ValueError('This evaluation must cover all seven requested languages')
+    if not languages or not languages <= {'es', 'fr', 'de', 'pt', 'ja', 'zh', 'hi', 'ko'}:
+        raise ValueError('Use a nonempty subset of explicitly supported MOSS trial languages')
     seen = set()
     for case in manifest['cases']:
         if case['id'] in seen or case['speaker'] not in manifest['references']:

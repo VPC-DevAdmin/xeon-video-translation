@@ -224,3 +224,87 @@ Hindi and Japanese Chris are priority alignment reviews. The isolated runner
 was tested on both Hindi samples: identical metric values and coverage, normal
 process exits. Thirty-four local benchmark/language tests passed. All evaluation
 containers exited; GPUs 2 and 7, and the other six GPUs, reported zero usage.
+
+## Four-language expansion (October 10)
+
+`cases-expansion.json` adds Gujarati (`gu`), Korean (`ko`), Tamil (`ta`) and
+Punjabi in Gurmukhi (`pa`). Korean uses the pinned MOSS v1.5 and Qwen CUDA
+services with isolated `ko` opt-ins. MOSS does not support the other three;
+they use IndicF5 voice conditioning and IndicConformer CTC recognition. They
+remain research trials rather than enabled production languages.
+
+`cases-indic.json` and `indic_speech.py` run five speech trials per language,
+using the identical English voice references. The pinned release includes both
+the F5 flow model and Vocos weights; loading is strict. CUDA handles reference
+resampling/gain, mel analysis, flow sampling, waveform decoding, and both ASR
+networks. ONNX GPU I/O binding keeps encoder-to-decoder data on the GPU. CPU
+neural fallback is rejected by execution-profile auditing. ONNX Runtime executes
+small integer shape bookkeeping and boolean attention-mask construction on the
+host; the audit allows only bounded metadata/mask operations and rejects host
+neural tensor operations before returning
+recognition. Runtime provider fallback is disabled. File I/O, text tokenization
+and final CTC symbol decoding are also host operations. Models and Linux runtime packages are recorded
+with hashes in `indic-runtime-lock.json`. Build the isolated image with the
+locked packages in an `indic-wheelhouse` folder beside `Dockerfile.indic`.
+No existing runtime image is modified.
+
+IndicF5 requires the correct reference transcript and a generation duration.
+The reference transcript is independently recognized from the checksum-verified
+English reference audio. Duration estimation uses letter counts rather than
+UTF-8 bytes, with a source-slot minimum for matched benchmark coverage; timed
+trials explicitly target the source slot. These estimates are constraints, not
+a learned duration prediction. Natural and timed trials can therefore coincide.
+Output duration is quantized by the mel/vocoder frame size. Audio is never
+time-stretched to fit, and video retains the common 25 fps source cadence.
+Independent recognition, speech activity and listening remain necessary.
+
+```sh
+PYTHONPATH=/evaluation/scripts python /evaluation/indic_speech.py \
+  --models /evaluation/indic-speech-models \
+  --manifest /evaluation/cases-indic.json \
+  --reference-transcripts /evaluation/reference-transcripts.json \
+  --output /jobs/INDIC_JOB --qc-url http://127.0.0.1:8111
+```
+
+`--speech-only` and `--review-only` allow the independent phases to overlap
+provisioning without regenerating verified speech. Gujarati, Tamil and Punjabi
+receive independent recognition without claiming forced word alignment.
+Punjabi Shahmukhi and regional dialect quality have not been evaluated.
+
+Incremental benchmark batches pass `--anchor-report` with the original,
+checksum-verified Spanish `video/reports.json`. This retains the same 122-frame
+Seamus and 188-frame Chris source windows and the same crop geometry. Candidate
+frames, baseline, original and normalized source, speech, evaluator revisions
+and model weights are verified. Finalization expects every requested language
+and both speakers; partial results cannot appear as a complete benchmark.
+Use `--isolated` to retain the tested fresh-decoder-process lifecycle.
+
+ASR comparisons across two different recognizers cannot rank language quality.
+English reference conditioning in IndicF5 is an additional cross-language
+identity risk: compare each generated voice with its English reference and
+require native listening before promoting any language.
+
+### Completed expansion results
+
+`expansion-results-2026-10-10.json` records 20 additional speech trials and
+eight complete video benchmarks, bringing the review collection to 11 languages,
+55 speech trials and 22 video samples. The new audio contains 17 distinct
+waveforms; each Indic technical natural/timed pair is identical. All matched
+mouth/face image measurements have full coverage. New mouth IQA deltas range
+from -0.104 to +0.527 and face deltas from -0.00256 to +0.00493 relative to
+Spanish V8. These small mixed differences do not establish a perceptual gain.
+
+All eight new encoded-video SyncNet estimates are zero offset, with provisional
+confidence 3.89–5.71. Every new voice embedding is closer to its intended
+presenter than the other presenter. Neither observation certifies naturalness.
+Priority listening includes Tamil Chris technical speech (ASR character
+difference about 21%), Tamil names, the Gujarati question/Chris passage and
+Korean names/context. Script and proper-name differences can inflate ASR errors;
+ASR models also differ between batches. No language has been promoted.
+
+The audited Indic ASR encoder profile contains 1,757 CUDA operations, 480 small
+integer metadata operations and three boolean mask operations on CPU. Its CTC
+decoder contains two CUDA operations and no CPU operations. CPU neural execution
+is rejected. All evaluation containers exited successfully; GPUs 0–7 reported
+zero memory usage and zero utilization after release. Forty-one local tests
+passed, and all 55 audio/22 video hashes and video frame counts were verified.

@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "source_job": "570c7924398c41a8bb026821e50e7848",
+  "text_provenance": "Diagnostic translations prepared for evaluation; native-speaker meaning, accent and pronunciation review is required before acceptance.",
+  "references": {
+    "S0": {
+      "name": "Seamus",
+      "path": "/jobs/570c7924398c41a8bb026821e50e7848/stream-pieces/segments/speaker-profiles/f603b25178ec38aab42eabbd9bd0a9c11fc62356b29bbe459c13b24fc7cfc815/reference.wav",
+      "sha256": "7e6cc0bbc2b23ef5fbb4ea3c444e3caab8607e46eeee24ef87e89007ffa1c35f"
+    },
+    "S1": {
+      "name": "Chris",
+      "path": "/jobs/570c7924398c41a8bb026821e50e7848/stream-pieces/segments/speaker-profiles/848d7af519e895b188858a876cb9f7f24f1d72ea3101c787c3a34d37f2ea1734/reference.wav",
+      "sha256": "e4359fe4db10fd91e440e811086c57bcea58b8c1017593723c75219340db46f6"
+    }
+  },
+  "languages": {
+    "ko": "Korean"
+  },
+  "cases": [
+    {
+      "id": "chris-intro",
+      "speaker": "S1",
+      "start": 1.92,
+      "end": 3.7,
+      "english": "And I'm Chris Branch with VectorPath.",
+      "texts": {
+        "ko": "저는 Vector Path의 Chris Branch입니다."
+      }
+    },
+    {
+      "id": "seamus-context",
+      "speaker": "S0",
+      "start": 3.84,
+      "end": 8.66,
+      "english": "I invited Chris today to talk to us a little bit about some AI concepts.",
+      "texts": {
+        "ko": "오늘은 Chris를 초대해서 인공지능의 몇 가지 개념에 대해 이야기를 나눠 보려고 합니다."
+      }
+    },
+    {
+      "id": "seamus-question",
+      "speaker": "S0",
+      "start": 37.49,
+      "end": 39.25,
+      "english": "What is a model?",
+      "texts": {
+        "ko": "모델이란 무엇인가요?"
+      }
+    },
+    {
+      "id": "chris-technical",
+      "speaker": "S1",
+      "start": 39.76,
+      "end": 47.2,
+      "english": "Yeah, great question. And overall, when we're talking with companies, we see them wanting to move from cloud to on-prem a lot.",
+      "texts": {
+        "ko": "네, 좋은 질문입니다. 기업들과 이야기를 나누다 보면, 많은 기업이 클라우드에서 자체 인프라로 옮기고 싶어 한다는 것을 알 수 있습니다."
+      }
+    }
+  ],
+  "timed_cases": [
+    "chris-technical"
+  ],
+  "seed": 42,
+  "language_backends": {
+    "ko": {
+      "tts": "moss-v1.5",
+      "asr": "qwen3",
+      "word_alignment": true
+    }
+  }
+}

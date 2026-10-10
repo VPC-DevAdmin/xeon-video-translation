@@ -1,0 +1,4 @@
+FROM polyglot-quality/video-benchmark:oct9@sha256:e7ddb9ffb6fabd848779a3dff196e2e458c1763c01c115da1a2845e862e3d7d7
+COPY indic-wheelhouse /wheelhouse
+RUN python -m pip uninstall -y onnxruntime && python -m pip install --no-index --no-deps --no-build-isolation /wheelhouse/*.whl /wheelhouse/*.tar.gz && rm -rf /wheelhouse
+ENV HF_HUB_OFFLINE=1 HF_HUB_DISABLE_XET=1

@@ -27,10 +27,13 @@ def test_hindi_can_be_recognized_without_claiming_word_alignment(monkeypatch):
     monkeypatch.delenv('SPEECH_QC_EXPERIMENTAL_LANGUAGES', raising=False)
     with pytest.raises(ValueError):
         qc.language_config('hi')
-    monkeypatch.setenv('SPEECH_QC_EXPERIMENTAL_LANGUAGES', 'hi,ja,zh')
+    monkeypatch.setenv('SPEECH_QC_EXPERIMENTAL_LANGUAGES', 'hi,ja,zh,ko')
     assert qc.language_config('hi') == ('Hindi', False)
     assert qc.language_config('ja') == ('Japanese', True)
     assert qc.language_config('zh') == ('Chinese', True)
+    assert qc.language_config('ko') == ('Korean', True)
+    for code in ('gu','ta','pa'):
+        with pytest.raises(ValueError): qc.language_config(code)
 
 
 def test_script_aware_comparison_and_trial_coverage():
@@ -78,7 +81,7 @@ def test_http_service_rejects_unenabled_languages_and_accepts_isolated_trials(tm
     package = types.ModuleType(name)
     package.__path__ = [str(ROOT/'services/tts-moss/app')]
     monkeypatch.setitem(sys.modules, name, package)
-    monkeypatch.setenv('MOSS_EXPERIMENTAL_LANGUAGES', 'fr,de,pt,ja,zh,hi' if experimental else '')
+    monkeypatch.setenv('MOSS_EXPERIMENTAL_LANGUAGES', 'fr,de,pt,ja,zh,hi,ko' if experimental else '')
     monkeypatch.setenv('JOB_ARTIFACTS_DIR', str(tmp_path))
     service = importlib.import_module(name+'.main')
 
@@ -91,11 +94,15 @@ def test_http_service_rejects_unenabled_languages_and_accepts_isolated_trials(tm
     reference = tmp_path/'reference.wav'
     reference.write_bytes(b'fixture')
     client = TestClient(service.app)
-    for language in ['es','fr','de','pt','ja','zh','hi']:
+    for language in ['es','fr','de','pt','ja','zh','hi','ko']:
         response = client.post('/synthesize', json=dict(language=language,text='Spoken text',
             reference_path=str(reference),output_path=str(tmp_path/'output.wav')))
         assert response.status_code == (200 if experimental or language == 'es' else 422)
-    assert set(client.get('/ready').json()['experimental_languages']) == ({'fr','de','pt','ja','zh','hi'} if experimental else set())
+    assert set(client.get('/ready').json()['experimental_languages']) == ({'fr','de','pt','ja','zh','hi','ko'} if experimental else set())
+    for language in ('gu','ta','pa'):
+        response = client.post('/synthesize',json=dict(language=language,text='Spoken text',
+            reference_path=str(reference),output_path=str(tmp_path/'output.wav')))
+        assert response.status_code==422
     # Explicit language opt-in never broadens the shared-volume path boundary.
     response = client.post('/synthesize', json=dict(language='es',text='Spoken text',
         reference_path=str(reference),output_path='/outside-jobs/output.wav'))

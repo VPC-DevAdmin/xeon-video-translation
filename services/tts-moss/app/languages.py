@@ -3,7 +3,7 @@ import os
 
 APPROVED = {'en': 'English', 'es': 'Spanish'}
 CANDIDATES = {'fr': 'French', 'de': 'German', 'pt': 'Portuguese',
-              'ja': 'Japanese', 'zh': 'Chinese', 'hi': 'Hindi'}
+              'ja': 'Japanese', 'zh': 'Chinese', 'hi': 'Hindi', 'ko': 'Korean'}
 
 
 def enabled_languages(value=None):

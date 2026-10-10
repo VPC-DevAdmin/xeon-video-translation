@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "source_job": "570c7924398c41a8bb026821e50e7848",
+  "text_provenance": "Diagnostic translations prepared for evaluation; native-speaker meaning, accent and pronunciation review is required before acceptance.",
+  "references": {
+    "S0": {
+      "name": "Seamus",
+      "path": "/jobs/570c7924398c41a8bb026821e50e7848/stream-pieces/segments/speaker-profiles/f603b25178ec38aab42eabbd9bd0a9c11fc62356b29bbe459c13b24fc7cfc815/reference.wav",
+      "sha256": "7e6cc0bbc2b23ef5fbb4ea3c444e3caab8607e46eeee24ef87e89007ffa1c35f"
+    },
+    "S1": {
+      "name": "Chris",
+      "path": "/jobs/570c7924398c41a8bb026821e50e7848/stream-pieces/segments/speaker-profiles/848d7af519e895b188858a876cb9f7f24f1d72ea3101c787c3a34d37f2ea1734/reference.wav",
+      "sha256": "e4359fe4db10fd91e440e811086c57bcea58b8c1017593723c75219340db46f6"
+    }
+  },
+  "languages": {
+    "gu": "Gujarati",
+    "ko": "Korean",
+    "ta": "Tamil",
+    "pa": "Punjabi (Gurmukhi)"
+  },
+  "cases": [
+    {
+      "id": "chris-intro",
+      "speaker": "S1",
+      "start": 1.92,
+      "end": 3.7,
+      "english": "And I'm Chris Branch with VectorPath.",
+      "texts": {
+        "ko": "저는 Vector Path의 Chris Branch입니다.",
+        "gu": "હું વેક્ટર પાથનો ક્રિસ બ્રાન્ચ છું.",
+        "ta": "நான் வெக்டர் பாத் நிறுவனத்தைச் சேர்ந்த கிறிஸ் பிராஞ்ச்.",
+        "pa": "ਮੈਂ ਵੈਕਟਰ ਪਾਥ ਤੋਂ ਕ੍ਰਿਸ ਬ੍ਰਾਂਚ ਹਾਂ।"
+      }
+    },
+    {
+      "id": "seamus-context",
+      "speaker": "S0",
+      "start": 3.84,
+      "end": 8.66,
+      "english": "I invited Chris today to talk to us a little bit about some AI concepts.",
+      "texts": {
+        "ko": "오늘은 Chris를 초대해서 인공지능의 몇 가지 개념에 대해 이야기를 나눠 보려고 합니다.",
+        "gu": "આજે મેં ક્રિસને આમંત્રિત કર્યો છે, જેથી આપણે કૃત્રિમ બુદ્ધિના કેટલાક ખ્યાલો વિશે થોડી વાત કરી શકીએ.",
+        "ta": "செயற்கை நுண்ணறிவின் சில அடிப்படைக் கருத்துகளைப் பற்றி பேசுவதற்காக இன்று கிறிஸை அழைத்திருக்கிறேன்.",
+        "pa": "ਅੱਜ ਮੈਂ ਕ੍ਰਿਸ ਨੂੰ ਸੱਦਿਆ ਹੈ, ਤਾਂ ਜੋ ਅਸੀਂ ਕ੍ਰਿਤ੍ਰਿਮ ਬੁੱਧੀ ਦੇ ਕੁਝ ਸੰਕਲਪਾਂ ਬਾਰੇ ਥੋੜ੍ਹੀ ਗੱਲ ਕਰ ਸਕੀਏ।"
+      }
+    },
+    {
+      "id": "seamus-question",
+      "speaker": "S0",
+      "start": 37.49,
+      "end": 39.25,
+      "english": "What is a model?",
+      "texts": {
+        "ko": "모델이란 무엇인가요?",
+        "gu": "મોડેલ એટલે શું?",
+        "ta": "மாடல் என்றால் என்ன?",
+        "pa": "ਮਾਡਲ ਕੀ ਹੁੰਦਾ ਹੈ?"
+      }
+    },
+    {
+      "id": "chris-technical",
+      "speaker": "S1",
+      "start": 39.76,
+      "end": 47.2,
+      "english": "Yeah, great question. And overall, when we're talking with companies, we see them wanting to move from cloud to on-prem a lot.",
+      "texts": {
+        "ko": "네, 좋은 질문입니다. 기업들과 이야기를 나누다 보면, 많은 기업이 클라우드에서 자체 인프라로 옮기고 싶어 한다는 것을 알 수 있습니다.",
+        "gu": "હા, સારો પ્રશ્ન છે. કંપનીઓ સાથે વાત કરીએ ત્યારે ઘણી કંપનીઓ ક્લાઉડમાંથી પોતાની માળખાકીય વ્યવસ્થા પર જવા માગે છે એવું જોવા મળે છે.",
+        "ta": "ஆம், நல்ல கேள்வி. நிறுவனங்களுடன் பேசும்போது, பல நிறுவனங்கள் கிளவுடிலிருந்து தங்களுடைய சொந்த உள்கட்டமைப்புக்கு மாற விரும்புவதைப் பார்க்கிறோம்.",
+        "pa": "ਹਾਂ, ਵਧੀਆ ਸਵਾਲ ਹੈ। ਕੰਪਨੀਆਂ ਨਾਲ ਗੱਲ ਕਰਦੇ ਹੋਏ ਅਸੀਂ ਵੇਖਦੇ ਹਾਂ ਕਿ ਬਹੁਤ ਸਾਰੀਆਂ ਕੰਪਨੀਆਂ ਕਲਾਉਡ ਤੋਂ ਆਪਣੇ ਬੁਨਿਆਦੀ ਢਾਂਚੇ ਵੱਲ ਜਾਣਾ ਚਾਹੁੰਦੀਆਂ ਹਨ।"
+      }
+    }
+  ],
+  "timed_cases": [
+    "chris-technical"
+  ],
+  "seed": 42,
+  "language_backends": {
+    "ko": {
+      "tts": "moss-v1.5",
+      "asr": "qwen3",
+      "word_alignment": true
+    },
+    "gu": {
+      "tts": "indicf5",
+      "asr": "indic-conformer",
+      "word_alignment": false,
+      "status": "access verified; experimental evaluation"
+    },
+    "ta": {
+      "tts": "indicf5",
+      "asr": "indic-conformer",
+      "word_alignment": false,
+      "status": "access verified; experimental evaluation"
+    },
+    "pa": {
+      "tts": "indicf5",
+      "asr": "indic-conformer",
+      "word_alignment": false,
+      "status": "access verified; experimental evaluation"
+    }
+  }
+}
