@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "feature": "multilingual early playback",
+  "enabled": false,
+  "languages": ["es", "fr", "de", "pt", "ja", "zh", "hi"],
+  "max_active_languages": 3,
+  "max_active_languages_after_load_test": 5,
+  "source_fps": 25,
+  "shared_assets": ["normalized source", "English transcript", "speaker identities", "voice references", "face geometry", "source conditioning"],
+  "language_specific_assets": ["translation", "duration-rewrite candidates", "synthesized audio", "speech QC", "lip-sync", "delivery QC", "playlist", "download"],
+  "switch_policy": "Retain the shared source timestamp. Switch only when the selected language has validated media at that timestamp plus safety buffer; otherwise keep playing the current language and show pending readiness.",
+  "promotion_requires": ["both voices reviewed in every promoted language", "translation and timing gates", "no clipping or repeated speech", "individual lip-sync video review", "accepted Spanish regression comparison", "GPU throughput and fairness measurements", "buffer and switch integration tests"],
+  "evaluation_status": "individual language trials; combined stream is deferred"
+}

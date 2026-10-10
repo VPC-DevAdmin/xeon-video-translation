@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "source_job": "570c7924398c41a8bb026821e50e7848",
+  "text_provenance": "Diagnostic translations prepared for evaluation; native-speaker meaning, accent and pronunciation review is required before acceptance.",
+  "references": {
+    "S0": {"name": "Seamus", "path": "/jobs/570c7924398c41a8bb026821e50e7848/stream-pieces/segments/speaker-profiles/f603b25178ec38aab42eabbd9bd0a9c11fc62356b29bbe459c13b24fc7cfc815/reference.wav", "sha256": "7e6cc0bbc2b23ef5fbb4ea3c444e3caab8607e46eeee24ef87e89007ffa1c35f"},
+    "S1": {"name": "Chris", "path": "/jobs/570c7924398c41a8bb026821e50e7848/stream-pieces/segments/speaker-profiles/848d7af519e895b188858a876cb9f7f24f1d72ea3101c787c3a34d37f2ea1734/reference.wav", "sha256": "e4359fe4db10fd91e440e811086c57bcea58b8c1017593723c75219340db46f6"}
+  },
+  "languages": {"es":"Spanish", "fr":"French", "de":"German", "pt":"Portuguese", "ja":"Japanese", "zh":"Mandarin", "hi":"Hindi"},
+  "cases": [
+    {"id":"chris-intro", "speaker":"S1", "start":1.92, "end":3.70, "english":"And I'm Chris Branch with VectorPath.", "texts": {
+      "es":"Soy Chris Branch de Vector Path.",
+      "fr":"Je suis Chris Branch, de Vector Path.",
+      "de":"Ich bin Chris Branch von Vector Path.",
+      "pt":"Sou Chris Branch, da Vector Path.",
+      "ja":"Vector PathのChris Branchです。",
+      "zh":"我是Vector Path的Chris Branch。",
+      "hi":"मैं Vector Path से Chris Branch हूँ।"
+    }},
+    {"id":"seamus-context", "speaker":"S0", "start":3.84, "end":8.66, "english":"I invited Chris today to talk to us a little bit about some AI concepts.", "texts": {
+      "es":"Hoy invité a Chris para hablar un poco sobre algunos conceptos de inteligencia artificial.",
+      "fr":"J'ai invité Chris aujourd'hui pour nous parler un peu de quelques concepts d'intelligence artificielle.",
+      "de":"Ich habe Chris heute eingeladen, um mit uns über einige Konzepte der künstlichen Intelligenz zu sprechen.",
+      "pt":"Convidei o Chris hoje para falar um pouco sobre alguns conceitos de inteligência artificial.",
+      "ja":"今日はChrisを招いて、人工知能の基本的な考え方について少し話してもらいます。",
+      "zh":"今天我邀请了Chris，来和我们聊一聊人工智能的一些基本概念。",
+      "hi":"आज मैंने Chris को बुलाया है, ताकि हम कृत्रिम बुद्धिमत्ता की कुछ बुनियादी बातें समझ सकें।"
+    }},
+    {"id":"seamus-question", "speaker":"S0", "start":37.49, "end":39.25, "english":"What is a model?", "texts": {
+      "es":"¿Qué es un modelo?", "fr":"Qu'est-ce qu'un modèle ?", "de":"Was ist ein Modell?", "pt":"O que é um modelo?", "ja":"モデルとは何ですか？", "zh":"什么是模型？", "hi":"मॉडल क्या होता है?"
+    }},
+    {"id":"chris-technical", "speaker":"S1", "start":39.76, "end":47.20, "english":"Yeah, great question. And overall, when we're talking with companies, we see them wanting to move from cloud to on-prem a lot.", "texts": {
+      "es":"Sí, buena pregunta. En general, cuando hablamos con empresas, vemos que muchas quieren pasar de la nube a su propia infraestructura.",
+      "fr":"Oui, bonne question. En général, quand nous parlons avec les entreprises, beaucoup veulent passer du cloud à leur propre infrastructure.",
+      "de":"Ja, gute Frage. Wenn wir mit Unternehmen sprechen, sehen wir oft, dass sie von der Cloud auf ihre eigene Infrastruktur wechseln möchten.",
+      "pt":"Sim, boa pergunta. Em geral, quando falamos com empresas, muitas querem sair da nuvem e usar a sua própria infraestrutura.",
+      "ja":"はい、いい質問ですね。企業と話をしていると、クラウドから自社の設備に移行したいという声をよく聞きます。",
+      "zh":"对，这是个好问题。一般来说，我们和企业交流时，经常发现他们希望从云端转向自己部署的基础设施。",
+      "hi":"हाँ, अच्छा सवाल है। जब हम कंपनियों से बात करते हैं, तो अक्सर वे क्लाउड छोड़कर अपने यहाँ ही सिस्टम चलाना चाहती हैं।"
+    }}
+  ],
+  "timed_cases": ["chris-technical"],
+  "seed": 42
+}

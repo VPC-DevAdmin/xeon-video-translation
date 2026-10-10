@@ -1,0 +1,58 @@
+# Isolated, explicitly GPU-pinned trials. Never use this as a production overlay.
+# Set LANGUAGE_EVAL_ROOT to an uploaded checkout containing services/.
+# Set LANGUAGE_VIDEO_QC_DIR to verified assets from download_video_qc.py.
+services:
+  voice:
+    image: polyglot-demo/tts-moss:gpu
+    pull_policy: never
+    environment:
+      MOSS_EXPERIMENTAL_LANGUAGES: fr,de,pt,ja,zh,hi
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+      - ${LANGUAGE_EVAL_ROOT:?Set the isolated checkout}/services/tts-moss/app:/app/app:ro
+    shm_size: 8gb
+    ports: ["127.0.0.1:8110:8000"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, device_ids: ["6"], capabilities: [gpu]}]
+  speech-qc:
+    image: polyglot-demo/speech-qc:gpu
+    pull_policy: never
+    environment:
+      SPEECH_QC_EXPERIMENTAL_LANGUAGES: fr,de,pt,ja,zh,hi
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+      - ${LANGUAGE_EVAL_ROOT:?Set the isolated checkout}/services/speech-qc/app:/app/app:ro
+    shm_size: 8gb
+    ports: ["127.0.0.1:8111:8000"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, device_ids: ["7"], capabilities: [gpu]}]
+  renderer:
+    image: polyglot-quality/lipsync-tbdub:oct9
+    pull_policy: never
+    environment:
+      TBDUB_ENCODER: cuda
+      VIDEO_QC_MODEL_DIR: /diagnostics
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+      - ${LANGUAGE_VIDEO_QC_DIR:?Set the verified video QC assets}:/diagnostics:ro
+      - ${LANGUAGE_EVAL_ROOT:?Set the isolated checkout}/services/lipsync-tbdub/app:/app/app:ro
+      - ${LANGUAGE_EVAL_ROOT:?Set the isolated checkout}/scripts/render_language_samples.py:/app/render_language_samples.py:ro
+    shm_size: 16gb
+    ports: ["127.0.0.1:8112:8000"]
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, device_ids: ["3"], capabilities: [gpu]}]
+volumes:
+  jobs: {external: true, name: xeon-video-translation_jobs}
+  models: {external: true, name: xeon-video-translation_models}

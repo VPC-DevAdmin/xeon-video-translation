@@ -8,8 +8,7 @@ import time
 POLICY='moss-tts-v1.5-cuda-v1'
 MODEL_REVISION='cdd3b911b1585e3f2dbc7775ef10f9926f58850a'
 CODEC_REVISION='3cd226ba2947efa357ef453bcad111b6eafba782'
-# Expose languages tested here; broaden after fixtures are added.
-LANGUAGES={'en':'English','es':'Spanish'}
+from .languages import LANGUAGES, APPROVED
 
 
 def validate(root,revision):
@@ -89,7 +88,8 @@ class Engine:
         sf.write(pending,data,rate,subtype='PCM_24');pending.replace(output)
         report={'policy':POLICY,'model_revision':MODEL_REVISION,'codec_revision':CODEC_REVISION,
                 'dtype':'bfloat16','codec_dtype':'float32','devices':self.audit(),'cpu_offload':False,'gpu':self.gpu,
-                'reference_sha256':reference_hash,'language':req.language,'text':req.text,'style':req.style,'seed':req.seed,
+                'reference_sha256':reference_hash,'language':req.language,'experimental_language':req.language not in APPROVED,
+                'text':req.text,'style':req.style,'seed':req.seed,
                 'target_seconds':req.target_seconds,'requested_tokens':tokens,'token_rate':self.token_rate,
                 'mode':req.mode,'model_text':model_text,'phonemes':req.phonemes,'pauses':[p.model_dump() for p in req.pauses],
                 'decoding_profile':req.decoding_profile,'decoding_parameters':decoding,

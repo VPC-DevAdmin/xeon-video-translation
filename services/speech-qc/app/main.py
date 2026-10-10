@@ -8,6 +8,7 @@ import time
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict
+from .languages import language_config
 
 POLICY = "qwen3-speech-qc-v1"
 ASR_REVISION = "7278e1e70fe206f11671096ffdd38061171dd6e5"
@@ -131,7 +132,7 @@ def warm():
 def recognize(request: Request):
     try:
         path = checked_path(request.audio_path)
-        language = {"en": "English", "es": "Spanish"}[request.language]
+        language, alignment_available = language_config(request.language)
         import soundfile as sf
         import torch
         import torchaudio.functional as audio_ops
@@ -151,13 +152,15 @@ def recognize(request: Request):
                        "duration_seconds": len(data)/rate}
             # The package accepts numpy audio; log-mel extraction is routed to CUDA above.
             result = loaded.transcribe(audio=(samples.cpu().numpy(), 16000),
-                                       context="", language=language, return_time_stamps=True)[0]
+                                       context="", language=language, return_time_stamps=alignment_available)[0]
             words = [{"text": item.text, "start": float(item.start_time), "end": float(item.end_time)}
                      for item in (result.time_stamps.items if result.time_stamps is not None else [])]
         return {"policy": POLICY, "text": result.text, "language": result.language,
-                "words": words, "audio_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                "words": words, "alignment_available": alignment_available,
+                "alignment_unavailable_reason": None if alignment_available else "Pinned aligner does not support this language",
+                "audio_sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                 "asr_revision": ASR_REVISION, "align_revision": ALIGN_REVISION,
-                "devices": {"asr": "cuda", "aligner": "cuda", "log_mel": "cuda", "resampler": "cuda"},
+                "devices": {"asr": "cuda", "aligner": "cuda" if alignment_available else None, "log_mel": "cuda", "resampler": "cuda"},
                 "audio_metrics": metrics, "cpu_offload": False, "seconds": round(time.perf_counter() - started, 3)}
     except (ValueError, KeyError, FileNotFoundError) as exc:
         raise HTTPException(400, str(exc)) from exc

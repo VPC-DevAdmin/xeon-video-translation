@@ -8,6 +8,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from .engine import Engine, POLICY, MODEL_REVISION, LANGUAGES
+from .languages import APPROVED
 
 _engine = None
 _lock = threading.Lock()
@@ -88,7 +89,8 @@ def ready():
     if _engine is None:
         raise HTTPException(503, 'CUDA models are loading')
     return {'status':'ok', 'policy':POLICY, 'model_revision':MODEL_REVISION,
-            'devices':_engine.audit(), 'gpu':_engine.gpu, 'gpu_uuid':getattr(_engine,'gpu_uuid',None), 'cpu_offload':False}
+            'devices':_engine.audit(), 'gpu':_engine.gpu, 'gpu_uuid':getattr(_engine,'gpu_uuid',None), 'cpu_offload':False,
+            'languages':list(LANGUAGES), 'experimental_languages':sorted(set(LANGUAGES)-set(APPROVED))}
 
 @app.post('/synthesize')
 def synthesize(req: Request):
