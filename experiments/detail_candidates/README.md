@@ -185,6 +185,12 @@ Gemma revision is `96b6f1eccf38110c56df3a15bffe176da04bfd80`. The isolated
 runtime retains Torch 2.8.0+cu128 and uses torchvision 0.23.0+cu128 and
 Transformers 5.14.1. Its dependency freeze and asset manifest are recorded in
 the sibling `provision` directory. The active services keep their own runtime.
+`Dockerfile.ltx-trial` records the isolated build recipe. Use the pinned LTX
+checkout as its build context and pass a verified local CUDA base image tag with
+`--build-arg BASE_IMAGE=...`; record its full image ID before building. The launcher
+also needs Git, FFmpeg/ffprobe and nvidia-smi. Expose the leased GPU by UUID and
+set `CUDA_VISIBLE_DEVICES` to that UUID when running the image; its build-time
+default deliberately exposes no CUDA devices.
 
 Config includes `model_family: "LTX-2.3"`, `dubit_revision:
 "1456334c3d69924de5083e553733b108ed1147f2"`, absolute `models` paths under keys
@@ -213,6 +219,14 @@ The launcher verifies the physical assignment against that inventory and resolve
 the UUID inside the container; physical GPU 7 may appear as runtime GPU 0. GPU 2
 cannot be assigned under a different index. Restrict the trial container to the
 assigned UUID rather than exposing every GPU.
+The October 10 smoke trial completed on physical GPU 7 (runtime GPU 0): 121
+frames at 25 fps, 640 × 640, exact requested Spanish independently recognized.
+Cold container time was 133.326 seconds including all model checksum checks and
+loading; denoising progress logs show approximately 6 and 8 seconds for the two
+stages. These are cold single-case timings, not production throughput. Seven
+sampled frames look promising for facial-hair/mouth detail but show altered
+blinks/eye expression. Voice naturalness, phonetic lip sync, motion and unseen
+cases remain review work. The model has not replaced accepted production defaults.
 
 ## 5. Review and qualify
 

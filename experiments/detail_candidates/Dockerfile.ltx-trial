@@ -1,0 +1,17 @@
+# Build with the untouched pinned LTX-2 checkout as context. BASE_IMAGE must
+# identify a verified project CUDA image with Python 3.12 and Torch 2.8.0+cu128.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+ENV CUDA_VISIBLE_DEVICES="" PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN /opt/venv/bin/python -m pip install --no-cache-dir --no-deps \
+    --index-url https://download.pytorch.org/whl/cu128 'torchvision==0.23.0+cu128'
+RUN printf 'torch==2.8.0+cu128\ntorchaudio==2.8.0+cu128\ntorchvision==0.23.0+cu128\ntransformers==5.14.1\n' > /tmp/ltx-constraints.txt
+COPY packages/ltx-core /opt/LTX-2/packages/ltx-core
+COPY packages/ltx-pipelines /opt/LTX-2/packages/ltx-pipelines
+RUN /opt/venv/bin/python -m pip install --no-cache-dir -c /tmp/ltx-constraints.txt \
+    --report /opt/ltx-install-report.json /opt/LTX-2/packages/ltx-core /opt/LTX-2/packages/ltx-pipelines \
+    && /opt/venv/bin/python -m pip freeze > /opt/ltx-runtime-freeze.txt
+RUN /opt/venv/bin/python -m ltx_pipelines.dubit --help > /opt/ltx-cli-help.txt
+RUN apt-get update && apt-get install -y --no-install-recommends git \
+    && git --version > /opt/ltx-git-version.txt && rm -rf /var/lib/apt/lists/*
+ENTRYPOINT ["/opt/venv/bin/python"]

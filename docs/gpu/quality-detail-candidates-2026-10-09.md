@@ -90,4 +90,20 @@ duplicate/missing devices and attempts to disguise the reserved GPU's UUID.
 
 The first inference comparison uses 121 real frames (4.84 seconds) of Seamus's
 opening explanation, one visible speaker, original English audio, and the accepted
-Spanish sentence. Output quality is unassessed until inference and review finish.
+Spanish sentence. It completed on GPU 7 with 121 frames at 25 fps and 640 × 640.
+Independent CUDA recognition exactly matches the requested Spanish; clipping and
+click threshold fractions are zero. This does not certify absence of audible
+artifacts or correct phonetic lip sync. The cold container took 133.326 seconds
+including checksum checks and model loading. Two denoising stages took roughly
+6 and 8 seconds according to progress logs. These are not production throughput.
+
+Seven sampled frames suggest promising facial-hair and mouth detail, with changed
+blinks and eye expression visible. Human motion/voice/lip review and unseen clips
+remain acceptance gates. Upstream media I/O still needs its CUDA port/audit.
+The accepted quality floor is unassessed for this model; no defaults were promoted.
+The trial containers exited and were removed after evidence capture. GPU 7 returned
+to its pre-existing QC load, and reserved GPU 2 was excluded throughout.
+
+Trial output SHA256:
+`55a1849cedf9b11c7bb5f3e7dc711feb5137035e41f72bdbb42eba942090a773`.
+Local review files: `/Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/ltx-provision-oct10/`.
