@@ -1,7 +1,9 @@
 "use client";
 
-import { translationModes, mouthFallbackNotice } from "./lib/translationModes";
+import { translationModes, tbdubNotice } from "./lib/translationModes";
 import { useEffect, useRef, useState } from "react";
+import { ProjectShell } from "./components/ProjectShell";
+import { SourcePreview } from "./components/SourcePreview";
 import { Uploader } from "./components/Uploader";
 import { LanguagePicker } from "./components/LanguagePicker";
 
@@ -95,26 +97,18 @@ export default function HomePage() {
   const canSubmit = !!file && !submitting && !["queued", "running", "cancelling"].includes(job?.status ?? "");
 
   return (
-    <main className="max-w-5xl mx-auto px-6 py-10">
-      <header className="mb-8">
-        <h1 className="text-3xl font-semibold text-ink-200">polyglot-demo</h1>
-        <p className="text-ink-400 mt-1">
-          GPU video translation and live voice avatars
-        </p>
-        <nav className="flex gap-4 mt-4 text-accent"><a href="/studio">Jobs and editor</a><a href="/live">Translate from webcam</a><a href="/avatar">Live voice avatar</a></nav>
-      </header>
-
-      <section className="grid md:grid-cols-[1fr_280px] gap-6 items-start mb-6">
-        <Uploader file={file} onFile={setFile} />
-        <div className="flex flex-col gap-4">
+    <ProjectShell title="Translate video" description="A new language. The same people.">
+      <section className="project-translation-grid">
+        <div className="project-media-panel">{file && <SourcePreview file={file} />}<Uploader file={file} onFile={setFile} /></div>
+        <div className="project-panel project-translate-controls flex flex-col gap-4">
           <LanguagePicker value={target} onChange={setTarget} />
           <label className="text-sm">Translation mode
             <select aria-describedby="mode-tradeoffs" value={mode} onChange={e => setMode(e.target.value as typeof mode)} className="block w-full mt-1 bg-ink-800 border border-ink-600 rounded p-2">
               {Object.entries(translationModes).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
             </select>
           </label>
-          <p id="mode-tradeoffs" className="text-xs leading-relaxed text-ink-400">{translationModes[mode].description} {mode !== "dub" && mouthFallbackNotice}</p>
-          <details className="text-sm">
+          <p id="mode-tradeoffs" className="text-xs leading-relaxed text-ink-400">{translationModes[mode].description} {mode !== "dub" && tbdubNotice}</p>
+          <details className="project-disclosure text-sm">
             <summary className="cursor-pointer text-ink-400">Voice options</summary>
             <label className="block mt-2">Speech engine
               <select value={ttsBackend} onChange={e => setTtsBackend(e.target.value as TtsBackend)} className="block w-full mt-1 bg-ink-800 border border-ink-600 rounded p-2">
@@ -146,9 +140,7 @@ export default function HomePage() {
           <button
             onClick={onTranslate}
             disabled={!canSubmit}
-            className="bg-accent hover:bg-accent-soft disabled:bg-ink-600
-                       disabled:text-ink-400 text-white rounded px-4 py-2
-                       font-medium transition-colors"
+            className="project-primary"
           >
             {submitting ? "Uploading…" : "Translate"}
           </button>
@@ -161,25 +153,20 @@ export default function HomePage() {
       </section>
 
       {error && (
-        <div className="mb-6 p-3 rounded border border-red-700 bg-red-950/40 text-red-200 text-sm">
+        <div role="alert" className="project-error">
           {error}
         </div>
       )}
 
-      <section className="mb-8">
-        <h2 className="text-sm uppercase tracking-wide text-ink-400 mb-3">
-          Pipeline
-        </h2>
+      {job && <details className="project-disclosure project-progress" open={job.status !== "completed"}>
+        <summary>Translation progress · {job.status}</summary>
         <PipelineView job={job} />
-      </section>
+      </details>}
 
       {job && (job.mode === "stream" || stream) && job.status !== "completed" && <StreamPlayer jobId={job.job_id} progress={stream} ended={streamEnded} />}
       <ResultPlayer job={job} />
       <FinishedJobs refreshKey={job ? `${job.job_id}:${job.status}` : undefined} />
 
-      <footer className="border-t border-ink-700 pt-4 mt-8 text-xs text-ink-400">
-        Outputs are AI-generated and watermarked. See <code>docs/ethics.md</code>.
-      </footer>
-    </main>
+    </ProjectShell>
   );
 }

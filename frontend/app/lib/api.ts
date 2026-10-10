@@ -1,6 +1,15 @@
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
 
+export async function responseError(response: Response): Promise<Error> {
+  const body = await response.text();
+  if (response.status === 502 && body === "Upstream unavailable") return new Error("Video services are temporarily unavailable. Try again shortly.");
+  if (response.status === 401) return new Error("Sign in through Account access in the library to continue.");
+  let message = body;
+  try { const value = JSON.parse(body); if (typeof value.detail === "string") message = value.detail; } catch {}
+  return new Error(message || `Request failed (${response.status}). Please try again.`);
+}
+
 export type StageName =
   | "stabilize"
   | "poststabilize"
@@ -90,15 +99,14 @@ export async function createJob(
 
   const res = await fetch(`${API_BASE_URL}/jobs`, { method: "POST", body: fd });
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`POST /jobs failed (${res.status}): ${text}`);
+    throw await responseError(res);
   }
   return res.json();
 }
 
 export async function getJob(jobId: string): Promise<JobRecord> {
   const res = await fetch(`${API_BASE_URL}/jobs/${jobId}`);
-  if (!res.ok) throw new Error(`GET /jobs/${jobId} failed (${res.status})`);
+  if (!res.ok) throw await responseError(res);
   return res.json();
 }
 
@@ -145,7 +153,7 @@ export function openJobEventStream(
 
 export async function listJobs(limit = 100): Promise<JobRecord[]> {
   const res = await fetch(`${API_BASE_URL}/jobs?limit=${limit}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`list jobs failed: ${res.status}`);
+  if (!res.ok) throw await responseError(res);
   return (await res.json()).jobs as JobRecord[];
 }
 

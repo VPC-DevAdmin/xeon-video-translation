@@ -241,6 +241,7 @@ export default function AssistantPage() {
     <header className="aurora-header">
       <div className="aurora-brand"><span className="aurora-brand-mark">D</span><strong>Dell Technologies</strong><span className="aurora-brand-rule" /><b>intel</b><small>video assistant</small></div>
       <div className="aurora-tools">
+        <a href="/" className="aurora-icon-button" aria-label="Open video studio" title="Video studio"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m10 8 6 4-6 4z"/></svg></a>
         <span className="aurora-ready"><i />{phase === "live" ? "Connected" : active ? "Connecting" : "Ready"}</span>
         <button className={`aurora-icon-button ${transcriptOpen ? "is-selected" : ""}`} onClick={() => setTranscriptOpen(value => !value)} aria-label={transcriptOpen ? "Hide transcript" : "Show transcript"} aria-pressed={transcriptOpen} title="Transcript"><AssistantIcon name="transcript" /></button>
         <button className="aurora-icon-button" onClick={() => setPanel("wizard")} aria-label="Create a new face" title="Create a new face"><AssistantIcon name="person" /></button>

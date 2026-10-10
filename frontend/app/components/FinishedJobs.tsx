@@ -42,7 +42,7 @@ export function FinishedJobs({ refreshKey }: { refreshKey?: string }) {
           setError("");
         }
       } catch (e) {
-        if (alive) setError(String(e));
+        if (alive) setError(e instanceof Error ? e.message : String(e));
       }
     }
     void load();
@@ -91,7 +91,7 @@ export function FinishedJobs({ refreshKey }: { refreshKey?: string }) {
                 <a className="text-accent-soft underline" href={`${API_BASE_URL}/jobs/${job.job_id}/subtitles/srt`} download={`${base}.srt`}>
                   Subtitles (SRT)
                 </a>
-                <a className="text-ink-400 underline" href={`/studio`}>Open in studio</a>
+                <a className="text-ink-400 underline" href={`/studio?job=${encodeURIComponent(job.job_id)}`}>Open in studio</a>
               </div>
               {open === job.job_id && (
                 <video controls preload="metadata" className="w-full mt-3 rounded bg-black" src={artifactUrl(job.job_id, "final.mp4")} />

@@ -12,7 +12,7 @@ export function TranslationQuality({ job }: { job: JobRecord }) {
     {(job.mode === 'fast' || job.mode === 'stream') && <p>Fast speech settings skip neural delivery screening and extra quality takes to reduce rendering time. Review pauses, voice delivery and mouth detail.</p>}
     <p>{job.lipsync_backend === "tbdub" ? translationModes[mode]?.description : job.lipsync_backend === "none" ? translationModes.dub.description : `Legacy ${job.lipsync_backend || "lip sync"} render. Review generated speech, facial texture and head turns before sharing.`}</p>
     {job.lipsync_backend === "tbdub" ? <p>{tbdubNotice}</p> : job.lipsync_backend === "latentsync" && <p>{mouthFallbackNotice}</p>}
-    {report ? <>
+    {report ? <details className="project-disclosure project-quality-details"><summary>Quality checks & render details</summary>
       {report.quality_enhancements && <p>Experimental quality controls were used. Compare this output with the accepted version before choosing it. Extra analysis and retakes can increase rendering time.</p>}
       {report.quality_enhancements?.clause_timing && <p>{report.clause_timing_assessed_lines || 0} lines checked at internal phrase boundaries. {report.clause_timing_review_lines || 0} lines need review because some phrase mappings were uncertain. Lines without reliable internal boundaries retain the whole-utterance timing check.</p>}
       <p>{report.audited_frames > 0 ? `${report.source_mouth_percent}% of audited speech frames retained the original mouth.` : "Mouth fallback measurements are unavailable for this render."} {report.sped_up_lines} of {report.speech_lines} speech lines needed more than 15% time compression. {report.faster_voice_lines || 0} lines used a faster voice setting.{report.last_resort_lines > 0 && ` ${report.last_resort_lines} lines required extra duration fitting; listen for rushed speech.`}</p>
@@ -28,6 +28,6 @@ export function TranslationQuality({ job }: { job: JobRecord }) {
       {report.automatic_quality_checked_lines > 0 && <p>GPU delivery screening: {report.automatic_quality_checked_lines} utterances checked, {report.automatic_quality_retries} delivery retakes, and {report.automatic_quality_failed_lines} failures. Checks compare pitch holds, interruptions, repeated audio and clipping against the source. {report.automatic_quality_review_lines || 0} lines have uncertain pitch evidence. Neural quality scores are advisory; listening review remains necessary.</p>}
       {delivery?.automatic_quality_checked_lines > 0 && <p>Encoded audio delivery rechecked: {delivery.automatic_quality_failed_lines} failures across {delivery.automatic_quality_checked_lines} utterances.</p>}
       {delivery?.timing_checked_lines > 0 && <p>Encoded audio timing rechecked: {delivery.timing_failed_lines} failures across {delivery.timing_checked_lines} lines.</p>}
-    </> : job.status === "completed" && job.lipsync_backend !== "none" && <p>This render has no quality audit. Review head turns, facial texture and speech by ear.</p>}
+    </details> : job.status === "completed" && job.lipsync_backend !== "none" && <p>This render has no quality audit. Review head turns, facial texture and speech by ear.</p>}
   </div>;
 }

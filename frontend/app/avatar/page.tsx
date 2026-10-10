@@ -1,9 +1,12 @@
 "use client";
+import { ProjectShell } from "../components/ProjectShell";
 import { useEffect, useRef, useState } from "react";
 
 const BASE = process.env.NEXT_PUBLIC_INGEST_BASE_URL || "/ingest";
 export default function AvatarPage() {
   const [image, setImage] = useState<File | null>(null);
+  const [portrait,setPortrait]=useState("");
+  useEffect(()=>{if(!image){setPortrait("");return;}const url=URL.createObjectURL(image);setPortrait(url);return()=>URL.revokeObjectURL(url);},[image]);
   const [voice,setVoice]=useState("");
   const [voices,setVoices]=useState<string[]>([]);
   const [language, setLanguage] = useState("en");
@@ -88,26 +91,25 @@ export default function AvatarPage() {
       await video.current?.play().catch(() => setError("Press play to enable avatar audio."));
     } catch (e) { setError(String(e)); stop(); }
   }
-  return <main className="mx-auto max-w-3xl p-6 space-y-4">
-    <h1 className="text-2xl font-semibold">Live voice avatar</h1>
-    <a href="/studio" className="underline">Jobs and editor</a>
+  return <ProjectShell title="Live voice avatar" description="Bring a portrait to life in a conversation.">
+    <div className="project-avatar-layout"><section className="project-panel project-avatar space-y-4">
     {partial&&<p className="text-ink-400">Hearing: {partial}</p>}
     {latency!==null&&<p className="text-sm">Last response started in {latency.toFixed(2)} seconds</p>}
-    <p>Choose a portrait, then speak to the assistant. Speak again or press Interrupt to stop its reply.</p>
-    <input type="file" accept="image/png,image/jpeg,image/webp" disabled={status !== "idle"} onChange={e => setImage(e.target.files?.[0] || null)} />
-    <select value={language} disabled={status !== "idle"} onChange={e => setLanguage(e.target.value)}>
-      {[["en","English"],["es","Spanish"],["fr","French"],["de","German"],["ja","Japanese"],["zh","Chinese"]].map(([value,label]) => <option key={value} value={value}>{label}</option>)}
-    </select>
-    <div><button disabled={status!=="idle"} onClick={async()=>{try{const r=await fetch('/api/speech/voices');if(!r.ok)throw new Error(await r.text());setVoices((await r.json()).voices);}catch(e){setError(String(e));}}}>Load voices</button><select aria-label="Avatar voice" value={voice} onChange={e=>setVoice(e.target.value)} disabled={status!=="idle"}><option value="">Default voice</option>{voices.map(v=><option key={v}>{v}</option>)}</select></div>
-    <video onTimeUpdate={()=>{const clock=video.current?.currentTime??0;acknowledgements.current=acknowledgements.current.filter(item=>{if(clock>=item.end){if(channel.current?.readyState==='open')channel.current.send(JSON.stringify({type:'played',token:item.token}));return false;}return true;});}} ref={video} autoPlay playsInline controls className="w-full rounded bg-black aspect-video" />
-    <p aria-live="polite">{status}</p>
-    <div className="flex gap-4">
-      <button disabled={!image || status !== "idle"} onClick={start}>Start conversation</button>
+    <div className={`project-avatar-stage ${status === "idle" || status === "connecting" ? "is-idle" : ""}`}>{portrait && (status === "idle" || status === "connecting") && <img src={portrait} alt="Selected avatar portrait"/>}{!portrait && status === "idle" && <div className="project-camera-hint"><span aria-hidden="true">◉</span><p>Add a portrait to begin</p><small>Choose an image of the person you want to talk with.</small></div>}<video aria-label="Avatar conversation video" onTimeUpdate={()=>{const clock=video.current?.currentTime??0;acknowledgements.current=acknowledgements.current.filter(item=>{if(clock>=item.end){if(channel.current?.readyState==='open')channel.current.send(JSON.stringify({type:'played',token:item.token}));return false;}return true;});}} ref={video} autoPlay playsInline controls className="w-full rounded bg-black aspect-video" /></div>
+    <p className="project-avatar-status" aria-live="polite">{status === "idle" ? "Ready when you are" : status}</p>
+    <div className="project-avatar-dock">
+      <button className="project-primary" disabled={!image || status !== "idle"} onClick={start}>Start conversation</button>
       <button disabled={status === "idle"} onClick={() => channel.current?.readyState === "open" && channel.current.send("interrupt")}>Interrupt</button>
       <button disabled={status === "idle"} onClick={stop}>End conversation</button>
     </div>
     {error && <p role="alert" className="text-red-600">{error}</p>}
-    <div aria-live="polite">{messages.map((text,index) => <p key={index}>{text}</p>)}</div>
-    <a href="/live" className="underline">Video translation</a>
-  </main>;
+    <details className="project-disclosure"><summary>Conversation transcript</summary><div aria-live="polite">{messages.length ? messages.map((text,index) => <p key={index}>{text}</p>) : <p className="project-muted">Your conversation will appear here.</p>}</div></details>
+    </section><aside className="project-panel project-avatar-setup">    <h2>Set up your avatar</h2><p className="project-muted text-sm">Choose a portrait and voice. You can interrupt the assistant by speaking again.</p>
+    <label className="project-field">Portrait image<input aria-label="Portrait image" type="file" accept="image/png,image/jpeg,image/webp" disabled={status !== "idle"} onChange={e => setImage(e.target.files?.[0] || null)} /></label>
+    <label className="project-field">Conversation language<select aria-label="Conversation language" value={language} disabled={status !== "idle"} onChange={e => setLanguage(e.target.value)}>
+      {[["en","English"],["es","Spanish"],["fr","French"],["de","German"],["ja","Japanese"],["zh","Chinese"]].map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+    </select></label>
+    <div className="project-field"><span>Voice</span><button disabled={status!=="idle"} onClick={async()=>{try{const r=await fetch('/api/speech/voices');if(!r.ok)throw new Error(await r.text());setVoices((await r.json()).voices);}catch(e){setError(String(e));}}}>Load voices</button><select aria-label="Avatar voice" value={voice} onChange={e=>setVoice(e.target.value)} disabled={status!=="idle"}><option value="">Default voice</option>{voices.map(v=><option key={v}>{v}</option>)}</select></div>
+    </aside></div>
+  </ProjectShell>;
 }
