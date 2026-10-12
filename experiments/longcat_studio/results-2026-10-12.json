@@ -1,0 +1,138 @@
+{
+  "policy": "longcat-lightboard-trial-results-v1",
+  "date": "2026-10-12",
+  "branch": "feature/longcat-lightboard-conversation-oct12",
+  "parent_commit": "a84e0a5a7e41271bdbb799e1f7dc583e3b1faaec",
+  "output_file": "seamus-chris-agents-lightboard.mp4",
+  "video_sha256": "b3c242ea3ed90eafd0dbb448c5d0cb7f4c380086ebee977b89f86c1214a209ed",
+  "local_review_directory": "/Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/longcat-lightboard-oct12",
+  "remote_job_directory": "/jobs/longcat-lightboard-oct12",
+  "media": {
+    "policy": "longcat-local-media-validation-v1",
+    "video_sha256": "b3c242ea3ed90eafd0dbb448c5d0cb7f4c380086ebee977b89f86c1214a209ed",
+    "width": 1312,
+    "height": 704,
+    "frames": 750,
+    "fps": 25,
+    "video_seconds": 30.0,
+    "audio_sample_rate": 48000,
+    "audio_seconds": 30.0,
+    "audio_samples": 1440000,
+    "decoded_codec_padding_samples": 768,
+    "full_decode_passed": true,
+    "all_presentation_timestamps_checked": true,
+    "peak_audio_amplitude": 0.8580219745635986,
+    "clipped_sample_fraction": 0.0,
+    "aac_snr_against_aligned_pcm_db": 49.301858534461545,
+    "scope": "Container, timing, decode and codec fidelity; not a human realism score",
+    "human_review_required": true
+  },
+  "generation_seconds": 2610.226041537244,
+  "model_elapsed_seconds": 2634.6762341628782,
+  "generation_gpu": "physical GPU 3, NVIDIA RTX PRO 6000 Blackwell Server Edition",
+  "neural_cpu_offload": false,
+  "quantization": false,
+  "audio_alignment": {
+    "policy": "complete-turns-silent-padding-alignment-v1",
+    "offset_frames": -2,
+    "audio_offset_seconds": -0.08,
+    "applied": true,
+    "reason": "Complete turns agree within one frame at both crop margins",
+    "input_audio_sha256": "ce531af91c2cd8156edefb4c7026d48c6829c77e5e42ba440ef5798832eb7703",
+    "output_audio_sha256": "66acf12ec2c698a76df78e830e0bcf02abe162e6ebce4756be028d00ff5028a4",
+    "diagnostic_sha256": "84df9ad87dec2400b8bf0938662805dbef1e3c3932a0ef079ece21df649d2638",
+    "sample_rate": 48000,
+    "samples": 1440000,
+    "input_video_sha256": "4832ed536df9b2944e3e693836f32951915cd67a117e61f6052f24703f6836c7",
+    "audio_stretch": false,
+    "removed_padding_is_silent": true,
+    "video_frame_changes": false,
+    "confidence_threshold_calibrated": false,
+    "human_review_required": true
+  },
+  "syncnet": [
+    {
+      "turn": "seamus-question",
+      "crop_margin": 1.0,
+      "offset_seconds": 0.0,
+      "confidence": 8.625965118408203
+    },
+    {
+      "turn": "seamus-check",
+      "crop_margin": 1.0,
+      "offset_seconds": 0.0,
+      "confidence": 8.257057189941406
+    },
+    {
+      "turn": "seamus-question",
+      "crop_margin": 0.9,
+      "offset_seconds": 0.0,
+      "confidence": 7.402741432189941
+    },
+    {
+      "turn": "seamus-check",
+      "crop_margin": 0.9,
+      "offset_seconds": 0.0,
+      "confidence": 8.179694175720215
+    },
+    {
+      "turn": "chris-explanation",
+      "crop_margin": 1.0,
+      "offset_seconds": 0.0,
+      "confidence": 6.735354423522949
+    },
+    {
+      "turn": "chris-summary",
+      "crop_margin": 1.0,
+      "offset_seconds": 0.0,
+      "confidence": 5.726663589477539
+    },
+    {
+      "turn": "chris-explanation",
+      "crop_margin": 0.9,
+      "offset_seconds": 0.0,
+      "confidence": 5.331212997436523
+    },
+    {
+      "turn": "chris-summary",
+      "crop_margin": 0.9,
+      "offset_seconds": 0.0,
+      "confidence": 4.060919761657715
+    }
+  ],
+  "voice_content_checks": [
+    {
+      "turn": "seamus-question",
+      "character_error_rate": 0.0,
+      "estimated_mos": 4.3212738037109375,
+      "speaker": "S0"
+    },
+    {
+      "turn": "chris-explanation",
+      "character_error_rate": 0.0,
+      "estimated_mos": 4.631288528442383,
+      "speaker": "S1"
+    },
+    {
+      "turn": "seamus-check",
+      "character_error_rate": 0.0,
+      "estimated_mos": 4.134209632873535,
+      "speaker": "S0"
+    },
+    {
+      "turn": "chris-summary",
+      "character_error_rate": 0.0,
+      "estimated_mos": 4.652562141418457,
+      "speaker": "S1"
+    }
+  ],
+  "local_tests": "6 passed",
+  "all_server_gpus_idle_after_publication": true,
+  "human_review_required": true,
+  "observed_limits": [
+    "Mouth shapes and eye expressions are occasionally exaggerated.",
+    "Fixed reference-derived face crops provide advisory synchronization estimates, not tracked or calibrated human realism scores.",
+    "One source recording supports the communication-style observations; no identity or style weights were trained."
+  ],
+  "promotion": "Separate experiment; production translation and assistant pipelines unchanged."
+}

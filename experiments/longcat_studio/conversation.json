@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "source_job": "570c7924398c41a8bb026821e50e7848",
+  "source_sha256": "ae0194168fcea44fd2bd86ee54db9c4ab1c4eab1ea14e9d4c0ba3d36db62c18d",
+  "references": {
+    "S0": {
+      "name": "Seamus",
+      "path": "/jobs/570c7924398c41a8bb026821e50e7848/stream-pieces/segments/speaker-profiles/f603b25178ec38aab42eabbd9bd0a9c11fc62356b29bbe459c13b24fc7cfc815/reference.wav",
+      "sha256": "7e6cc0bbc2b23ef5fbb4ea3c444e3caab8607e46eeee24ef87e89007ffa1c35f"
+    },
+    "S1": {
+      "name": "Chris",
+      "path": "/jobs/570c7924398c41a8bb026821e50e7848/stream-pieces/segments/speaker-profiles/848d7af519e895b188858a876cb9f7f24f1d72ea3101c787c3a34d37f2ea1734/reference.wav",
+      "sha256": "e4359fe4db10fd91e440e811086c57bcea58b8c1017593723c75219340db46f6"
+    }
+  },
+  "duration_seconds": 30,
+  "fps": 25,
+  "turns": [
+    {
+      "id": "seamus-question",
+      "speaker": "S0",
+      "text": "Chris, everybody's talking about agents. What does that mean for the hardware?",
+      "target_seconds": 4.9
+    },
+    {
+      "id": "chris-explanation",
+      "speaker": "S1",
+      "text": "Yeah, great question. The GPU runs the model, but agents also call tools, run code, and move data. A lot of that work lands on the CPU.",
+      "target_seconds": 11.4
+    },
+    {
+      "id": "seamus-check",
+      "speaker": "S0",
+      "text": "So we're adding more CPU around the GPU?",
+      "target_seconds": 3.2
+    },
+    {
+      "id": "chris-summary",
+      "speaker": "S1",
+      "text": "Exactly. The balance shifts with the workload. More agents means more orchestration, and you need enough CPU to keep the GPUs busy.",
+      "target_seconds": 9.0
+    }
+  ],
+  "lead_seconds": 0.24,
+  "turn_gap_seconds": 0.22,
+  "seed": 42,
+  "voice_style": "conversational",
+  "decoding_profile": "steady",
+  "facts": [
+    {
+      "claim": "GPUs run model inference; CPUs support orchestration, tool execution and data movement.",
+      "url": "https://www.nvidia.com/en-us/use-cases/agentic-inference/"
+    },
+    {
+      "claim": "More tool-heavy agent execution can increase CPU demand; there is no universal deployment ratio.",
+      "url": "https://developer.nvidia.com/blog/scaling-agentic-ai-factories-through-extreme-co-design-with-nvidia-bluefield/"
+    }
+  ],
+  "models": {
+    "source_revision": "6b3f4b8582a8bc3f20f795735f5383716c4ba794",
+    "base_revision": "03b55529b1d1d4045f5fbe14d65c8c6e8116b278",
+    "avatar_revision": "92016c71d5d318d0f5d84e4db30015a571484ab6",
+    "model_type": "avatar-v1.5",
+    "dtype": "bfloat16",
+    "quantization": false,
+    "sampling_steps": 8,
+    "required_distillation": true
+  },
+  "prompt": "Locked static camera, photorealistic professional lightboard recording studio. Exactly two adult male presenters stand behind a clear glass lightboard against a pure black studio background, wearing the same white shirts and small lavalier microphones as the reference image. Preserve their exact likenesses, age, hair and beard: Seamus on the left is bald with a short grey beard; Chris on the right has short dark hair and subtle facial stubble. Seamus asks an approachable question and briefly checks his understanding; Chris answers calmly with small explanatory gestures. They speak naturally and warmly, looking between each other and the camera. The person who is not speaking listens attentively with relaxed eyes, natural blinks and occasional subtle nods; he keeps his mouth closed. Restrained head and shoulder movement, hands below chest level, preserve both presenters' positions and the empty central lightboard area. The glass is completely blank; no writing, diagrams, captions, watermarks or logos. Clear realistic skin and facial hair, consistent lighting, continuous motion, no cuts or camera movement."
+}
