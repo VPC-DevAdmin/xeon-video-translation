@@ -1,0 +1,86 @@
+[
+  {
+    "repo": "HeyGenAI/TAVR",
+    "revision": "07badfeb12d1dff96230420d74906b10a72e96dc",
+    "files": [
+      {
+        "type": "file",
+        "oid": "bccd2b49e62cd3ad49e844db19fa7070976a2ad6",
+        "size": 37812071752,
+        "lfs": {
+          "oid": "b3eee7781ebf6fca9d85887c2234f9e263f364f83eab399250d7786b289a6c9c",
+          "size": 37812071752,
+          "pointerSize": 136
+        },
+        "xetHash": "2aa520d4f44a27d69f378b10df785305707ba9ab14b3ead9768533fe8f1af0c5",
+        "path": "tavr_transformer.safetensors"
+      }
+    ]
+  },
+  {
+    "repo": "facebook/wav2vec2-xlsr-53-espeak-cv-ft",
+    "revision": "2c733782da5604684829819a5eb744c193fe9398",
+    "files": [
+      {
+        "type": "file",
+        "oid": "c8fc04b8bd95c7a3361e606579a36f335a2b0c57",
+        "size": 1856,
+        "path": "config.json"
+      },
+      {
+        "type": "file",
+        "oid": "36ebe8b7c1cc967b3059f0494ae8a1069dd67655",
+        "size": 212,
+        "path": "preprocessor_config.json"
+      },
+      {
+        "type": "file",
+        "oid": "9be7f2a2e8229e4d4d92c97f16464a665c8c8eec",
+        "size": 1263535127,
+        "lfs": {
+          "oid": "04366b6c8d24099ef313cf02f0e58d26f5dddfda16edbfc8eb2c713d94a9f551",
+          "size": 1263535127,
+          "pointerSize": 135
+        },
+        "xetHash": "760b0d56b706ae948c56bb4c404abc7296bd12d1fd2fc1a77c8290bd4c47bbdd",
+        "path": "pytorch_model.bin"
+      },
+      {
+        "type": "file",
+        "oid": "25bc39604f72700b3b8e10bd69bb2f227157edd1",
+        "size": 85,
+        "path": "special_tokens_map.json"
+      },
+      {
+        "type": "file",
+        "oid": "a5b5a872f50489adcafcf5c9256e15ed1a19d960",
+        "size": 412,
+        "path": "tokenizer_config.json"
+      },
+      {
+        "type": "file",
+        "oid": "14929da774c31eccf9e8c25fa3a966d8fc17d3fa",
+        "size": 4637,
+        "path": "vocab.json"
+      }
+    ]
+  },
+  {
+    "repo": "yzd-v/DWPose",
+    "revision": "1a7144101628d69ee7a3768d1ee3a094070dc388",
+    "files": [
+      {
+        "type": "file",
+        "oid": "df84ce34881c5701a29e09badd8c96f5c17bd214",
+        "size": 134399116,
+        "lfs": {
+          "oid": "724f4ff2439ed61afb86fb8a1951ec39c6220682803b4a8bd4f598cd913b1843",
+          "size": 134399116,
+          "pointerSize": 134
+        },
+        "xetHash": "e3b417c32f440b9bf589e5d18ce693219b086adb49c2b842c269ca4a7566448d",
+        "path": "dw-ll_ucoco_384.onnx"
+      }
+    ]
+  }
+]

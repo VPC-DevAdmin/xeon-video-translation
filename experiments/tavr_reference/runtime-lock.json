@@ -1,0 +1,16 @@
+{
+  "upstream_revision": "df49fa22ee4bb476f65bd193b31155466842e5ab",
+  "base_image": "polyglot-quality/longcat-studio:oct12",
+  "torch": "2.7.1+cu128",
+  "transformers": "4.57.3",
+  "diffusers": "0.33.1",
+  "packages": {
+    "diffusers-0.33.1-py3-none-any.whl": "027469e74f289338eb24127409f8d60d840b1b7ce4b27ffcd3134fd3b8431567",
+    "opencv_python-4.10.0.84-cp37-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl": "9ace140fc6d647fbe1c692bcb2abce768973491222c067c131d80957c595b71f",
+    "ultralytics-8.3.240-py3-none-any.whl": "b21179e8af29a5ca8c063e662b79b8a6ab7a84b788a200270d8723f4d611d3e1",
+    "ultralytics_thop-2.0.18-py3-none-any.whl": "2bb44851ad224b116c3995b02dd5e474a5ccf00acf237fe0edb9e1506ede04ec",
+    "yolo11x.pt": "7bc158aa95c0ebfdd87f70f01653c1131b93e92522dbe15c228bcd742e773a24"
+  },
+  "runtime_image_digest": "sha256:66006d57c5971b664a94cbf9471fd856ffcba1797f780d3f5d18b1ae2a209d64",
+  "base_image_digest": "sha256:caddd69d5bf3c8249c2fa5e7ac2b2d96bad3e019ab50c21caad458e3c134dbd8"
+}

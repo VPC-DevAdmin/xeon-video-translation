@@ -1,0 +1,80 @@
+{
+  "branch": "feature/tavr-reference-comparison-oct12",
+  "upstream_revision": "df49fa22ee4bb476f65bd193b31155466842e5ab",
+  "output_directory": "/Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/tavr-reference-oct12",
+  "status": "Rendered and mechanically validated; human quality comparison pending",
+  "clips": {
+    "seamus": {
+      "runtime": {
+        "seconds": 3105.981390329078,
+        "peak_vram_bytes": 66482301440,
+        "providers": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ]
+      },
+      "publication": {
+        "raw_sha256": "ed6b33f0f4da9dbd02afe9f9b4fc01ddf671a48d94b6fbdf0c45af8fedce818f",
+        "audio_sha256": "44a6183e8be0fe80f587b25ed61cce64509a7e21931e50802a213277ccee0dde",
+        "published_sha256": "21599c7340e0339377992f59addd2769791407f412826dd3600e57c307f64586",
+        "video_packet_hash": "SHA256=64388fa3df85563ff0909e63a9cd4099b980831be39d551314d069be89aced32",
+        "video_unchanged": true
+      },
+      "audio_validation": {
+        "aac_snr_db": 47.47754306683068,
+        "decoded_peak": 0.8584389090538025,
+        "input_samples": 240000,
+        "decoded_samples": 240640,
+        "duration_seconds": 10.0
+      },
+      "duration": 10,
+      "frames": 250,
+      "width": 480,
+      "height": 896
+    },
+    "chris": {
+      "runtime": {
+        "seconds": 3125.6350297559984,
+        "peak_vram_bytes": 66481205760,
+        "providers": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ]
+      },
+      "publication": {
+        "raw_sha256": "1562bc10a311116f864b4b5ec268d0ac12eb1b9737561d8d89c4308ade7a4ddf",
+        "audio_sha256": "71f64b77bacf0131daeb8800572c67eb8cc7b8161844f94d820ad07373d08623",
+        "published_sha256": "b45a146b9610902dd4beb8ca1971829dc780996786334f9a2a54c7464be6ea52",
+        "video_packet_hash": "SHA256=1c72822bff3663697170e2a1853f9ca1c83ae81a70be4f6e670c6b67072691c0",
+        "video_unchanged": true
+      },
+      "audio_validation": {
+        "aac_snr_db": 46.650268508730825,
+        "decoded_peak": 0.7365744709968567,
+        "input_samples": 288000,
+        "decoded_samples": 288768,
+        "duration_seconds": 12.0
+      },
+      "duration": 12,
+      "frames": 300,
+      "width": 480,
+      "height": 896
+    }
+  },
+  "validation": {
+    "full_decode": true,
+    "frame_count_and_timestamps": true,
+    "speech_input_bytes_preserved": true,
+    "video_packets_preserved_at_publication": true,
+    "short_audio_regression_tests": 3,
+    "gpu_attention_probe": "passed",
+    "cuda_pose_and_face_detection": "passed",
+    "gpu_0_and_7_released": true
+  },
+  "visual_observations": [
+    "Sampled frames show more restrained mouth expressions for Chris than the prior LongCat two-person trial.",
+    "Seamus retains pronounced skin softness and synthetic-looking teeth.",
+    "Generated framing is tighter, and clothing/accessory details differ from the target still.",
+    "Different framing and face pixel area confound direct sharpness comparisons; these results are not approved for production."
+  ]
+}
