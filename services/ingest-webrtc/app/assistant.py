@@ -60,21 +60,22 @@ MAX_SESSIONS = int(os.getenv("ASSISTANT_MAX_SESSIONS", os.getenv("AVATAR_MAX_SES
 BACKEND = os.getenv("ASSISTANT_BACKEND_URL", os.getenv("BACKEND_URL", "http://localhost:8088"))
 RENDERER = os.getenv("ASSISTANT_RENDERER_URL", "http://localhost:8094")
 ROOT = Path(os.getenv("JOB_ARTIFACTS_DIR", "./jobs")).resolve() / "avatars"
-HEAD_START = float(os.getenv("ASSISTANT_HEAD_START", "9"))             # the reply never starts earlier than this
+HEAD_START = float(os.getenv("ASSISTANT_HEAD_START", "0.5"))             # the reply never starts earlier than this
 MAX_HEAD_START = float(os.getenv("ASSISTANT_MAX_HEAD_START", "20"))
 IDLE_CHUNKS = int(os.getenv("ASSISTANT_IDLE_CHUNKS", "2"))          # rendered before the session answers
 IDLE_SECONDS = float(os.getenv("ASSISTANT_IDLE_SECONDS", "12"))      # grown to this in the background, then looped
 WORKING_IDLE_SECONDS = float(os.getenv("ASSISTANT_WORKING_IDLE_SECONDS", "6"))
 _POSE_VALUES = [float(v) for v in os.getenv("ASSISTANT_WORKING_POSE", "20,-16,0,-10,-15").split(",")]
 WORKING_POSE = dict(zip(("pitch", "yaw", "roll", "eyes_x", "eyes_y"), _POSE_VALUES + [0.0] * 5))   # toward the notes card, lower left
-_THINK_VALUES = [float(v) for v in os.getenv("ASSISTANT_THINKING_POSE", "-9,12,4,10,13").split(",")]
+_THINK_VALUES = [float(v) for v in os.getenv("ASSISTANT_THINKING_POSE", "-2,5,0,3,2").split(",")]
 THINKING_POSE = dict(zip(("pitch", "yaw", "roll", "eyes_x", "eyes_y"), _THINK_VALUES + [0.0] * 5))  # glance up and to the side
 THINK_RETURN_AT = 0.70                                               # fraction of the thinking loop with the face back at the camera
-WORKING_POSE_ENABLED = os.getenv("ASSISTANT_WORKING_POSE_ENABLED", "1") == "1"
+WORKING_POSE_ENABLED = os.getenv("ASSISTANT_WORKING_POSE_ENABLED", "0") == "1"
 CACHE_DIR = Path(os.getenv("JOB_ARTIFACTS_DIR", "./jobs")).resolve() / "personas"
 CACHE_VERSION = 8                                                    # filler clips without the backend sentence pause
-FILLER_CUTOFF = os.getenv("ASSISTANT_FILLER_CUTOFF", "1") == "1"     # cut a filler off when the reply is ready (else wait for it)
+FILLER_CUTOFF = os.getenv("ASSISTANT_FILLER_CUTOFF", "0") == "1"     # cut a filler off when the reply is ready (else wait for it)
 CLIP_TAIL_SECONDS = max(0.35, float(os.getenv("ASSISTANT_CLIP_TAIL_SECONDS", "0.8")))
+CLOSERS_ENABLED = os.getenv("ASSISTANT_CLOSERS_ENABLED", "0") == "1"
 PROGRESS_FILLERS = os.getenv("ASSISTANT_PROGRESS_FILLERS", "1") == "1"
 PROGRESS_HORIZON_SECONDS = min(MAX_HEAD_START, float(os.getenv("ASSISTANT_PROGRESS_HORIZON_SECONDS", "12")))
 FRONT_IDLE_MAX_DELTA = float(os.getenv("ASSISTANT_FRONT_IDLE_MAX_DELTA", "6.0"))
@@ -736,6 +737,10 @@ class Assistant:
         order += [("bridge", i) for i in range(2, 8)] + [("closer", i) for i in range(2, 8)]
         plan, seen = [], set()
         for kind, index in order:
+            if not WORKING_POSE_ENABLED and kind in {"opener_lookup", "beat", "bridge"}:
+                continue
+            if not CLOSERS_ENABLED and kind == "closer":
+                continue
             if index < len(texts[kind]) and (kind, texts[kind][index]) not in seen:
                 seen.add((kind, texts[kind][index]))
                 plan.append((kind, texts[kind][index]))
@@ -891,7 +896,7 @@ class Assistant:
     def pick_opener(self):
         """An opener and the mode it announces: "think" (glance away, beats to camera) or
         "lookup" (turn to the notes card). Modes alternate when both are prepared."""
-        kinds = ("opener_think", "opener_lookup") if PROGRESS_FILLERS else ("opener_think",)
+        kinds = ("opener_think", "opener_lookup") if PROGRESS_FILLERS and WORKING_POSE_ENABLED else ("opener_think",)
         modes = [kind for kind in kinds if self.clips.get(kind)]
         if not modes:
             return None, "think"
@@ -913,14 +918,14 @@ class Assistant:
         away = False                                 # the persona has left the camera (card or thought)
         think = tl.loop("thinking")
         turn_budget = len(self.turn_up) / FPS if (lookup and self.turn_up is not None) else 0.0
-        closer_budget = max((clip.seconds for clip in self.clips["closer"]), default=0.0)
+        closer_budget = max((clip.seconds for clip in self.clips["closer"]), default=0.0) if CLOSERS_ENABLED else 0.0
         return_budget = turn_budget + closer_budget + 0.25
         progress_deadline = t0 + PROGRESS_HORIZON_SECONDS
         try:
             while generation == tl.generation and not self.closed:
                 start = state["reply_start"]
                 if start is not None:
-                    closer = self.pick("closer")
+                    closer = self.pick("closer") if CLOSERS_ENABLED else None
                     closer_len = closer.seconds if closer else 0.0
                     turn_len = len(self.turn_up) / FPS if (away and lookup and self.turn_up is not None) else 0.0
                     closer_at = start - closer_len - 0.15 if closer else start
@@ -939,7 +944,9 @@ class Assistant:
                     if away and lookup:
                         back = self.turn_head(max(last_filler_end + 0.02, return_at), "up", generation)
                     else:
-                        back = max(last_filler_end, closer_at if closer else start - 0.2)
+                        back = max(last_filler_end, closer_at if closer else start)
+                        if not closer and last_filler_end > tl.now():
+                            back = last_filler_end  # finish current speech at rest; do not start another glance
                         tl.set_mode(back, "front", generation)
                     if closer and max(back, closer_at) + closer_len + 0.15 <= start:
                         at = max(back, closer_at)
@@ -1101,11 +1108,15 @@ class Assistant:
                 # must finish before the head turns back and the answer begins.
                 filler_end = max((clip[1] for clip in tl.clips_tagged("filler")), default=plan["opener_end"])
                 turn_len = len(self.turn_up) / FPS if (mode == "lookup" and self.turn_up is not None) else 0.0
-                closer_len = max((clip.seconds for clip in self.clips["closer"]), default=0.0)
+                closer_len = max((clip.seconds for clip in self.clips["closer"]), default=0.0) if CLOSERS_ENABLED else 0.0
                 start = max(start, filler_end + turn_len + closer_len + 0.25)
             elif PROGRESS_FILLERS:
                 # With cut-off, only the opener is never interrupted.
                 start = max(start, plan["opener_end"] + 0.3)
+            thinking = tl.loop("thinking")
+            if mode == "think" and thinking.ready and tl.mode_at(tl.now()) == "thinking" and tl.active(tl.now()) is None:
+                from .timeline import thinking_handoff_delay
+                start += thinking_handoff_delay(thinking.cursor, len(thinking.frames), FPS, start - tl.now())
             state["reply_start"] = start
             tl.promise(start, start + reply_seconds, generation)
             self.metrics["reply_start_seconds"].append(round(start - t0, 2))
@@ -1189,6 +1200,10 @@ class Assistant:
 
     async def consume(self, track):
         from .vad import Detector
+        from .noise_gate import NoiseGate
+        gate = NoiseGate(window=float(os.getenv("ASSISTANT_NOISE_WINDOW", "5")),
+                         snr_db=float(os.getenv("ASSISTANT_NOISE_SNR_DB", "8")),
+                         minimum_rms=float(os.getenv("ASSISTANT_NOISE_MIN_RMS", "150")))
 
         try:
             detector = Detector()
@@ -1203,7 +1218,7 @@ class Assistant:
         barge_in = float(os.getenv("ASSISTANT_BARGE_IN_SECONDS", "0.6"))
         barge_in_gain = float(os.getenv("ASSISTANT_BARGE_IN_GAIN", "2.0"))
         resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
-        preroll = deque(maxlen=10)
+        preroll = deque(maxlen=40)  # retain consonants during sustained-onset / barge-in admission
         utterance, silence, total, active = [], 0.0, 0.0, False
         candidate, echo_level = 0.0, 0.0
         try:
@@ -1215,6 +1230,8 @@ class Assistant:
                     voiced = detector.speech(samples)
                     level = float(np.sqrt(np.mean(samples.astype(np.float32) ** 2)))
                     speaking = self.timeline.active(self.timeline.now()) is not None
+                    voiced = gate.speech(level, duration, voiced, active=active, playback=speaking)
+                    self.metrics["noise_gate"] = gate.status()
                     if speaking and not active and self.timeline.now() - self.last_playout_start < 0.4:
                         preroll.append(samples)
                         continue

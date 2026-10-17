@@ -318,3 +318,11 @@ def test_clip_frames_advance_once_per_tick_despite_float_roundoff():
     clip = np.arange(100, dtype=np.uint8)[:, None, None, None]
     tl.schedule(1.2, np.zeros(48000 * 4, np.int16), clip, tl.generation)
     assert [tl.frame_at(1.2 + i / 25)[0].item() for i in range(100)] == list(range(100))
+
+
+def test_thinking_handoff_finishes_existing_glance_without_speeding_it_up():
+    from app.timeline import thinking_handoff_delay
+    assert thinking_handoff_delay(50, 100, 25, 0) == 44 / 25
+    assert thinking_handoff_delay(95, 100, 25, 0) == 0
+    assert thinking_handoff_delay(50, 100, 25, 1) == 19 / 25
+    assert thinking_handoff_delay(95, 100, 25, 1) == 74 / 25

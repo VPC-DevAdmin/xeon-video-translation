@@ -533,3 +533,10 @@ def playback_wait(reply_seconds: float, buffered_seconds: float, render_ratio: f
     if remaining <= 1e-6:
         return 0.0
     return max(0.0, remaining / render_ratio - reply_seconds + chunk_seconds / render_ratio) + margin
+
+
+def thinking_handoff_delay(cursor: int, count: int, fps: int, wait: float) -> float:
+    """Wait for the settled final part of the actual glance; no retiming/blending."""
+    position = (cursor + max(0.0, wait) * fps) % count
+    settled = 0.94 * count  # after return, small nod and blink have completed
+    return max(0.0, (settled - position) / fps)
