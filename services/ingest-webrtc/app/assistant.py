@@ -1009,6 +1009,15 @@ class Assistant:
         tl = self.timeline
         t0 = tl.now()
         self.metrics["turns"] += 1
+        timings = {"generation": generation}
+        self.metrics.setdefault("turn_stages", []).append(timings)
+        self.metrics["turn_stages"] = self.metrics["turn_stages"][-12:]
+
+        def mark_stage(name):
+            if name not in timings:
+                timings[name] = round(tl.now() - t0, 3)
+                self.notify("pipeline_stage", stage=name, seconds=timings[name], generation=generation)
+
         turn_dir = self.directory / uuid.uuid4().hex
         turn_dir.mkdir()
         path = turn_dir / "input.wav"
@@ -1054,12 +1063,15 @@ class Assistant:
                         event = json.loads(line)
                         kind = event["type"]
                         if kind == "transcript":
+                            mark_stage("transcript")
                             self.notify("transcript", text=event["text"])
                             self.history += [{"role": "user", "content": event["text"]}]
                         elif kind == "reply":
+                            mark_stage("reply_text")
                             reply_text["text"] = event["text"]
                             self.notify("reply", text=event["text"])
                         elif kind == "audio":
+                            mark_stage("first_verified_audio")
                             await queue.put(np.frombuffer(base64.b64decode(event["pcm_b64"]), dtype=np.int16))
                             if "verified_match" in event and (event.get("fallback") or event["takes"] > 1):
                                 check = {"text": event.get("text", "")[:80], "match": round(float(event["verified_match"]), 2),
@@ -1068,6 +1080,7 @@ class Assistant:
                                 self.notify("speech_check", **check)
                         elif kind == "error":
                             raise RuntimeError(event["message"])
+                mark_stage("tts_complete")
                 await queue.put(None)
             except asyncio.CancelledError:
                 raise
@@ -1098,7 +1111,7 @@ class Assistant:
             reply_seconds = total_seconds if state["tts_done"] else max(total_seconds, words / 2.5)
             required = head_start_required(reply_seconds, self.renderer.ratio, self.renderer.first_chunk_seconds or 1.5)
             buffered = sum(len(audio) / 48000 for _, audio in rendered)
-            wait = playback_wait(reply_seconds, buffered, self.renderer.ratio, self.renderer.seconds)
+            wait = playback_wait(reply_seconds, buffered, self.renderer.ratio, self.renderer.seconds, tail_seconds=CLIP_TAIL_SECONDS)
             start = max(plan["opener_end"] + 0.3, t0 + HEAD_START, tl.now() + wait)
             # A late decision (slow transcript or first chunk) must not schedule into the
             # past, or the opening of the reply would be skipped.
@@ -1117,6 +1130,8 @@ class Assistant:
             if mode == "think" and thinking.ready and tl.mode_at(tl.now()) == "thinking" and tl.active(tl.now()) is None:
                 from .timeline import thinking_handoff_delay
                 start += thinking_handoff_delay(thinking.cursor, len(thinking.frames), FPS, start - tl.now())
+            mark_stage("schedule_decision")
+            timings["scheduled_playback"] = round(start - t0, 3)
             state["reply_start"] = start
             tl.promise(start, start + reply_seconds, generation)
             self.metrics["reply_start_seconds"].append(round(start - t0, 2))
@@ -1157,8 +1172,17 @@ class Assistant:
                 frames, audio48, chunks = await self.render_reply_piece(piece, last_piece, generation, state["chunks"] == 0)
                 if generation != tl.generation:
                     return
+                mark_stage("first_rendered_chunk")
                 state["chunks"] += chunks
                 rendered.append((frames, audio48))
+                # TTS can finish while the GPU renders this chunk. Observe that
+                # completion now, before spending another chunk's render time.
+                # The same known-duration buffer and settled-motion gates apply.
+                while not state["tts_done"]:
+                    try:
+                        take(queue.get_nowait())
+                    except asyncio.QueueEmpty:
+                        break
                 if state["reply_start"] is None and state["tts_done"]:
                     decide_start()
                 if state["reply_start"] is not None:

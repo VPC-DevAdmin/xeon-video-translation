@@ -1,0 +1,191 @@
+AI assistant end-to-end qualification plan — October 17, 2026
+
+Objective
+Run from the operator's Mac to the XE7740 through the same SSH/TURN route as
+users. Freeze FlashHead Pro, 512x512, 25 fps, voice identity, TTS verification,
+rendering settings and encoder configuration. Optimize only after a measured
+baseline. A transport pass does not certify natural-looking faces or answers.
+
+Reproducible entry points
+1. Start the frontend and TURN tunnel (stop conflicting old tunnels first):
+   ssh -N -o ExitOnForwardFailure=yes -L 3033:127.0.0.1:3030 -L 3479:127.0.0.1:3478 user@100.67.151.209
+2. Install frontend dependencies/browser using the project's pinned lockfile.
+3. Supply a known mono PCM16 16 kHz speech WAV and its exact transcript:
+   python3 frontend/tests/live/make-fixtures.py --speech /path/speech.wav --text 'Good morning everyone and thank you for joining today.' --out /tmp/assistant-fixtures
+4. From the repository root run:
+   node frontend/tests/live/assistant-e2e.cjs --url http://127.0.0.1:3033 --persona 2e53e791a3244c3dbb0daab56234d924 --fixtures /tmp/assistant-fixtures/manifest.json --out /tmp/assistant-results --cases voice,quiet,noise,noisy-voice --repeats 2 --revision YOUR_COMMIT --record true
+5. Exit status is nonzero for failed gates. Inspect summary.json and each run's
+   raw.json, summary.json, playback.png, and optional received.webm.
+   Received WebM is a browser recording, not a new generated avatar. Recording
+   adds local encoder load; compare like-for-like or disable it in perf sweeps.
+
+The suite only deletes its own created session. A busy server returns 429:
+stop and retry later, never evict a user's session. Tunnel lifecycle belongs to
+the caller; the runner does not kill SSH or GPU processes. Tests are opt-in,
+not part of default CI and not scheduled. Browser fixture uses no real mic.
+
+Implemented smoke matrix
+- voice: known short utterance after 12 seconds of silence, complete response.
+- quiet: 25 seconds, zero admitted turns.
+- noise: deterministic 60 Hz hum, seeded hiss and short taps, zero turns.
+- noisy-voice: the same utterance over the identical background noise.
+- Sequential repetitions create fresh sessions to expose cleanup/reconnect bugs.
+
+Initial engineering gates (provisional targets, not established production SLOs)
+- Confirm relay/tcp; >=24 decoded fps; >=512x512; no lost/dropped frames.
+- No new freezes after the initial 2 seconds of decoded playback; report ALL
+  startup freezes separately. Zero renderer stalls/errors. Missing data fails.
+- One utterance admitted; input transcript word error <=15%; complete reply.
+- Measured first remote audio after microphone speech ends <1.5 seconds.
+- Server speaking event after measured mic end <8 seconds. Also report remote
+  audio onset after the speaking event as a PROXY: it may include filler audio,
+  so it cannot certify exact first reply word latency. No p95 from a few runs.
+- No stock-voice substitution; no assistant error events.
+- Flag unsupported lookup/study/percentage claims in this greeting fixture.
+  This is a narrow regression detector, NOT a general factuality evaluator.
+- Jitter-buffer residence >250 ms and startup freezes are warnings for review.
+- Frame presentation timestamps and server join deltas are recorded. Motion
+  and scene content affect pixel differences; they are not a naturalness score.
+
+Release qualification still needed (do not label these automated/passed yet)
+- 20+ warm turns per condition for p50/p95; 5 cold runs; 30-minute soak;
+  vocabulary/questions/accents across voices, long responses and silence gaps.
+- Deliberate barge-in during speech: actual audio stop <300 ms, no stale reply,
+  next turn succeeds. Disconnect/reconnect, pending microphone permission,
+  TURN absent/expired credentials, renderer timeout and cancellation recovery.
+- Recorded fan/keyboard/traffic/TV fixtures with speech onset annotations;
+  zero false activations on non-speech, <=5% missed annotated utterances.
+  TV is real speech: noise-floor gating alone cannot distinguish the user.
+- Controlled impairment on a dedicated client/proxy: 50/100/200 ms RTT,
+  bandwidth limits and loss bursts. Never change shared server traffic control.
+- Browser/device matrix (Chrome, Safari, Edge), wired/headphones/speakers and
+  real microphone echo. Server-local aiortc remains a control, not VPN proof.
+- Blinded baseline/candidate review of received recordings: identity, beard,
+  teeth, mouth boundaries, silent mouth motion, turn transitions and prosody.
+- Offline ASR on received audio vs reply text, speaker embedding similarity,
+  AV offset/drift per speaking segment. Use consented source voice reference;
+  calibrate thresholds against accepted output and manually labeled failures.
+  No single embedding or lip-sync score is a release verdict.
+- Human factuality review against a curated question/answer set, including
+  unknown/live facts. Require uncertainty instead of invented research.
+
+Iteration order
+1. Baseline transport/playback plus response semantics on the current release.
+2. Correct the false browsing premise and excessive verbosity on greetings;
+   rerun identical fixtures without changing rendering or voice quality.
+3. Separate ASR, LLM, verified TTS, first rendered chunk, safe-buffer wait,
+   acknowledgement/handoff and browser jitter-buffer delay. Optimize the
+   largest measured stage. Preserve settled head motion and full acknowledgements.
+4. Investigate TCP startup/buffer delays with repeatable impairment tests;
+   do not force a smaller jitter buffer just to lower one latency number.
+5. Add semantic AV/identity gates and labeled noise coverage before wider release.
+
+Decision rule
+Keep a candidate only if all baseline quality gates hold and the measured
+change improves the targeted symptom. Save failed runs. Report incomplete
+coverage and human-review items; do not infer production readiness from smoke.
+
+Report generation
+python3 frontend/tests/live/report.py --baseline /tmp/baseline --candidate /tmp/candidate --out /tmp/comparison
+The HTML links to local received recordings and lists failures, warnings and
+pipeline stages. Keep the JSON and recordings together when moving results.
+Warm-up preflight requires /api/health warmup.status=done and
+avatar_inference_ready=true. The fixture lead-in is bounded; a connection that
+consumes it fails instead of counting a missed utterance as an ASR failure.
+
+October 17 implementation findings
+The original prompt asserted the assistant had looked something up, although
+this route has no search tool. Two baseline greeting turns produced the same
+unrelated jellyfish claim. The prompt now matches the user's intent, explicitly
+states there is no browsing, and forbids invented studies/statistics/actions.
+This corrects the misleading premise; prompt wording alone is not a guarantee
+against hallucinations. The regression detector is deliberately narrow.
+
+New turn_stages telemetry separates transcript, reply text, first verified
+speech audio, TTS completion, first rendered chunk, schedule decision and
+scheduled playback. It exposed a queue-observation delay: TTS had completed
+while the first chunk was rendering, but the consumer rendered another chunk
+before noticing. Draining available TTS events immediately after each render
+allows an earlier scheduling decision with the same total-duration calculation,
+rendered buffer, safety margin, acknowledgement completion and thinking-loop
+handoff constraints. No frames are blended, accelerated or removed by this fix.
+
+Four older tests implicitly assumed tablet gestures/closers were enabled.
+They now explicitly enable the optional features they test. Production defaults
+remain unchanged. A new scheduler regression test reproduces TTS completing
+while the first render is in flight and requires scheduling before chunk two.
+
+One-command remote wrapper
+With the existing demo tunnel stopped and no conversation in progress:
+  bash scripts/test-assistant-remote.sh
+This owns a temporary frontend+TURN tunnel, fetches the existing server warm-up
+speech fixture, generates deterministic test inputs, runs two repetitions of
+the four cases, and closes its tunnel on exit. It saves all artifacts under
+artifacts/review/assistant-e2e-TIMESTAMP. Override ASSISTANT_TEST_SSH_HOST,
+ASSISTANT_TEST_PERSONA, ASSISTANT_TEST_OUTPUT, ASSISTANT_TEST_CASES,
+ASSISTANT_TEST_REPEATS or ASSISTANT_TEST_RECORD as needed. The SSH alias must
+already authenticate. Port conflicts fail; no existing tunnel is killed.
+The complete wrapper was exercised during this evaluation, including tunnel
+creation and teardown, fixture retrieval and browser tests. A failed browser gate exits
+nonzero and retains evidence. Local harness revision is not proof of remote
+code identity: the wrapper also saves hashes of the running backend and ingest
+source files in deployed-sha256.txt; keep the release/commit alongside the run.
+
+Second scheduling iteration
+The first faster candidate passed the four-case smoke but a repeat exposed one
+renderer stall. It was not accepted as the final result. The final speech piece
+is published only after its .8-second natural silent tail finishes rendering.
+That can require a second 1.12-second GPU chunk. The previous buffer formula
+counted only ordinary speech production. playback_wait now budgets the extra
+whole render calls; it retains the existing one-second safety margin and gives
+credit for already rendered media. Tests simulate final-batch arrival across
+four renderer speeds and seven reply lengths. Failed candidate evidence is
+retained under outputs/assistant-e2e-oct17/repeat.
+
+Final measured result — deployed assistant-e2e-oct17 release
+Two baseline clean-voice runs: reply event 8.127 / 7.558 seconds after measured
+microphone speech end (median 7.8425). Both made an unsupported lookup claim.
+Two accepted clean-voice runs: 5.854 / 5.777 seconds (median 5.8155, 25.8% lower).
+Received audio onset proxy: baseline median 7.992 seconds; accepted 5.989 seconds.
+Accepted noisy-voice run: reply event 5.693 seconds. Acknowledgement audio across
+accepted speech runs: .791–.849 seconds. All accepted transcripts matched the
+fixture after punctuation normalization (WER 0). Greeting was relevant, with
+no false research claim. This small sample is not a general latency SLA.
+
+All five accepted runs (voice twice, quiet, noise, noisy-voice) passed the
+provisional automated gates: ~24.88–24.93 fps at 512x512, relay/tcp, zero lost
+packets, dropped frames, freezes, renderer stalls and renderer errors. Quiet
+and synthetic noise produced zero turns. These short synthetic checks do not
+establish robustness to real TV/music/conversation or long network outages.
+
+The one-command wrapper's final repeat exited 0 and removed its tunnel and
+session. Its first four-case execution completed browser cases successfully
+but the shell wrapper exited 127 after being edited in flight during harness
+development; the final unchanged wrapper was then rerun successfully. Both
+runs and logs are retained. No failed run was relabeled as passing.
+Four deployed source SHA256 hashes match the local runtime code. Backend and
+ingest were updated; renderer, TTS verification, voice selection, frame rate,
+resolution and encoding settings remain unchanged.
+
+Validation: 49 ingest/timeline/noise tests + 9 backend tests + 4 benchmark
+analysis tests passed. One optional Silero model test skipped because its
+separate fixture was not configured. Syntax/whitespace checks passed.
+
+Remaining measured/coverage gaps
+- A prior candidate noise run had a .235-second browser freeze with zero packet
+  loss. Keep freeze gates and investigate impairment/soak behavior; do not
+  assume TURN makes a congested path immune to pauses.
+- Final scheduling still waits ~2.6 seconds after first rendered chunk to cover
+  production and tail completion. Speech model/renderer profiling is the next
+  latency target; reducing this buffer without faster production risks stalls.
+- Accepted join_delta_max varied ~12.5–19.2 by acknowledgement and transition.
+  It has no calibrated perceptual cutoff. Identity, ghosting, lip-sync and voice
+  naturalness still require review; these tests have NOT certified them.
+- General factuality, diverse prompts, real microphones, barge-in and cross-
+  browser/soak cases remain in the release qualification matrix above.
+
+Artifacts in the Codex workspace:
+outputs/assistant-e2e-oct17/review/review.html (baseline/accepted recordings)
+outputs/assistant-e2e-oct17/accepted/summary.json (combined accepted summaries)
+outputs/assistant-e2e-oct17/baseline, candidate, final, repeat (earlier evidence)
+outputs/assistant-e2e-oct17/qualified and qualified-repeat (wrapper evidence)

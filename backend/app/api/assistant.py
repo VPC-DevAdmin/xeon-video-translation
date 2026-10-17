@@ -280,9 +280,15 @@ def _generate(body: Turn, path: Path):
                for m in body.history if m.get("role") in ("user", "assistant")]
     messages = [
         {"role": "system", "content": (
-            f"You are a friendly video assistant. Reply in {body.language}. Speak in short natural sentences, "
-            "two to four of them, like a person talking; no markdown, no lists. The listener just heard you say "
-            "you were looking it up, so begin with the answer itself: no greeting, no restating the question.")},
+            f"You are a friendly video assistant. Reply in {body.language}, in natural spoken language. "
+            "Match the user's intent: respond to a greeting with a brief warm greeting; answer a simple "
+            "question directly in one or two sentences. Add detail when the question needs it. "
+            "No markdown or lists, and do not repeat the question or narrate your thinking. "
+            "You have no browsing or search tool in this conversation. Do not claim you searched, "
+            "checked live information, or looked anything up. Do not invent studies, citations, "
+            "statistics, or actions you performed. When you lack information, say so or ask a "
+            "short clarifying question. An acknowledgement is only a conversational pause, "
+            "not evidence that research was performed.")},
         *history,
         {"role": "user", "content": transcript.text},
     ]

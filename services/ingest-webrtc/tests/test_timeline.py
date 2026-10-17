@@ -326,3 +326,37 @@ def test_thinking_handoff_finishes_existing_glance_without_speeding_it_up():
     assert thinking_handoff_delay(95, 100, 25, 0) == 0
     assert thinking_handoff_delay(50, 100, 25, 1) == 19 / 25
     assert thinking_handoff_delay(95, 100, 25, 1) == 74 / 25
+
+
+def test_playback_budget_accounts_for_batched_silent_tail():
+    from app.timeline import playback_wait
+    # Observed regression: 3.78 s reply, last .42 s of speech + .8 s tail
+    # requires TWO 1.12 s renders before that final speech can be published.
+    ratio = .905
+    wait = playback_wait(3.78, 1.12, ratio, 1.12, tail_seconds=.8)
+    final_speech_ready = 4 * 1.12 / ratio  # two ordinary pieces + two final calls
+    final_speech_due = wait + 3 * 1.12
+    assert final_speech_due >= final_speech_ready
+    unsafe = playback_wait(3.78, 1.12, ratio, 1.12)
+    assert unsafe + 3 * 1.12 < final_speech_ready
+    # Tail fits within the existing last chunk: no extra GPU call.
+    assert playback_wait(3.5, 1.12, ratio, 1.12, tail_seconds=.8) == playback_wait(3.5, 1.12, ratio, 1.12)
+    # Fully rendered media needs no speculative delay regardless of tail.
+    assert playback_wait(3.78, 5.0, ratio, 1.12, tail_seconds=.8) == 0
+
+
+def test_tail_budget_covers_final_batch_across_speeds_and_lengths():
+    import math
+    from app.timeline import playback_wait
+    chunk = 1.12
+    for ratio in (.5, .8, 1.0, 1.5):
+        for duration in (1.3, 2.0, 2.24, 3.5, 3.78, 8.7, 12.1):
+            wait = playback_wait(duration, chunk, ratio, chunk, tail_seconds=.8)
+            pieces = [min(chunk, duration - start) for start in np.arange(0, duration - 1e-6, chunk)]
+            # First piece is already buffered. Each later speech piece becomes
+            # available after its complete GPU batch; the last includes the tail.
+            available = 0.0
+            for index, length in enumerate(pieces[1:], 1):
+                tail = .8 if index == len(pieces) - 1 else 0
+                available += math.ceil((length + tail) / chunk - 1e-6) * chunk / ratio
+                assert wait + index * chunk >= available - 1e-6

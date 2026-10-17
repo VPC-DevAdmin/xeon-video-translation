@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Opt-in live test. Owns only the tunnels it starts and sessions the runner creates.
+set -euo pipefail
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+remote=${ASSISTANT_TEST_SSH_HOST:-xe7740}
+port=${ASSISTANT_TEST_HTTP_PORT:-3033}
+out=${ASSISTANT_TEST_OUTPUT:-"$repo/artifacts/review/assistant-e2e-$(date +%Y%m%dT%H%M%S)"}
+persona=${ASSISTANT_TEST_PERSONA:-2e53e791a3244c3dbb0daab56234d924}
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+if [[ ! -d "$repo/frontend/node_modules/@playwright/test" ]]; then
+  echo 'Install the pinned frontend dependencies and Playwright Chromium first.' >&2
+  exit 2
+fi
+# The deployed browser-only TURN URL uses 3479. Fail rather than taking over any
+# existing listener. Stop your existing demo tunnel before using this wrapper.
+control_dir=$(mktemp -d /tmp/assistant-test.XXXXXX)
+control_socket="$control_dir/ssh.sock"
+cleanup() {
+  if [[ -S "$control_socket" ]]; then ssh -S "$control_socket" -O exit "$remote" >/dev/null 2>&1 || true; fi
+  rmdir "$control_dir" 2>/dev/null || true
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+if ! ssh -fN -M -S "$control_socket" -o BatchMode=yes -o ConnectTimeout=12 -o ExitOnForwardFailure=yes \
+  -o ControlPersist=no \
+  -L "$port:127.0.0.1:3030" -L 3479:127.0.0.1:3478 "$remote" >"$out/tunnel.log" 2>&1; then
+  cat "$out/tunnel.log" >&2
+  exit 2
+fi
+ready=0
+for attempt in {1..30}; do
+  if ! ssh -S "$control_socket" -O check "$remote" >/dev/null 2>&1; then cat "$out/tunnel.log" >&2; exit 2; fi
+  if curl -fsS --max-time 2 "http://127.0.0.1:$port/api/health" >"$out/preflight.json"; then ready=1; break; fi
+  sleep 1
+done
+[[ "$ready" == 1 ]] || { echo 'Test tunnel did not become ready.' >&2; exit 2; }
+ssh -o BatchMode=yes -o ConnectTimeout=12 -o ControlMaster=no -o ControlPath=none "$remote" \
+  'docker exec polyglot-ingest-webrtc cat /models/avatar-warmup/speech.wav' >"$out/speech.wav"
+python3 "$repo/frontend/tests/live/make-fixtures.py" --speech "$out/speech.wav" \
+  --text 'Good morning everyone and thank you for joining today.' --out "$out/fixtures"
+# Hash the running files, not just the local checkout, without reading secrets.
+ssh -o BatchMode=yes -o ConnectTimeout=12 -o ControlMaster=no -o ControlPath=none "$remote" \
+  'docker exec polyglot-ingest-webrtc sha256sum /app/app/assistant.py /app/app/timeline.py /app/app/main.py && docker exec polyglot-backend sha256sum /app/app/api/assistant.py' >"$out/deployed-sha256.txt"
+revision=$(git -C "$repo" rev-parse --short HEAD)
+# This labels the harness source. Server release identity must also be recorded
+# by the deployer; local HEAD alone is not proof of the remote deployed revision.
+node "$repo/frontend/tests/live/assistant-e2e.cjs" --url "http://127.0.0.1:$port" \
+  --persona "$persona" --fixtures "$out/fixtures/manifest.json" --out "$out/results" \
+  --cases "${ASSISTANT_TEST_CASES:-voice,quiet,noise,noisy-voice}" \
+  --repeats "${ASSISTANT_TEST_REPEATS:-2}" --revision "harness-$revision" \
+  --record "${ASSISTANT_TEST_RECORD:-true}"

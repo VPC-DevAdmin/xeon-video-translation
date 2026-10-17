@@ -152,6 +152,7 @@ async def test_assistant_rotates_thinking_and_lookup_openers(tmp_path, monkeypat
     from app import assistant as module
 
     monkeypatch.setattr(module, "PROGRESS_FILLERS", True)
+    monkeypatch.setattr(module, "WORKING_POSE_ENABLED", True)
     session = module.Assistant("a", tmp_path, np.zeros((1, 1, 3), np.uint8), "en", "test")
     for kind in ("opener_think", "opener_lookup"):
         session.clips[kind].append(module.Clip(kind, kind, np.zeros(1920, np.int16),
@@ -165,8 +166,10 @@ async def test_assistant_rotates_thinking_and_lookup_openers(tmp_path, monkeypat
 
 
 @pytest.mark.asyncio
-async def test_assistant_keeps_thinking_pose_until_the_final_acknowledgement(tmp_path):
+async def test_assistant_keeps_thinking_pose_until_the_final_acknowledgement(tmp_path, monkeypatch):
+    from app import assistant as module
     from app.assistant import Assistant, Clip
+    monkeypatch.setattr(module, "CLOSERS_ENABLED", True)
 
     session = Assistant("a", tmp_path, np.zeros((1, 1, 3), np.uint8), "en", "test")
     session.timeline.add_idle(np.zeros((25, 1, 1, 3), np.uint8))
@@ -189,6 +192,7 @@ async def test_assistant_handoff_preserves_a_scheduled_progress_phrase(tmp_path,
     from app.assistant import Assistant, Clip
 
     monkeypatch.setattr(module, "FILLER_CUTOFF", False)
+    monkeypatch.setattr(module, "CLOSERS_ENABLED", True)
     session = Assistant("a", tmp_path, np.zeros((1, 1, 3), np.uint8), "en", "test")
     session.timeline.add_idle(np.zeros((25, 1, 1, 3), np.uint8))
     session.clips["closer"].append(Clip("closer", "Okay, got it.", np.zeros(48000, np.int16),
@@ -291,11 +295,12 @@ async def test_avatar_reply_fallback_ack_and_artifact_cleanup(
 
 
 @pytest.mark.asyncio
-async def test_assistant_handoff_cuts_a_talking_progress_phrase_by_default(tmp_path, monkeypatch):
+async def test_assistant_handoff_cuts_a_talking_progress_phrase_when_enabled(tmp_path, monkeypatch):
     from app import assistant as module
     from app.assistant import Assistant, Clip
 
     monkeypatch.setattr(module, "FILLER_CUTOFF", True)
+    monkeypatch.setattr(module, "CLOSERS_ENABLED", True)
     session = Assistant("a", tmp_path, np.zeros((1, 1, 3), np.uint8), "en", "test")
     session.timeline.add_idle(np.zeros((25, 1, 1, 3), np.uint8))
     session.clips["closer"].append(Clip("closer", "Okay, got it.", np.zeros(48000, np.int16),
@@ -329,3 +334,43 @@ def test_assistant_tunnel_config_is_browser_only(monkeypatch):
     result = asyncio.run(main.config())
     assert result["assistantIceTransportPolicy"] == "all"
     assert result["assistantIceServers"] == result["iceServers"]
+
+
+@pytest.mark.asyncio
+async def test_reply_observes_tts_completion_during_first_render(tmp_path, monkeypatch):
+    from app import assistant as module
+    from types import SimpleNamespace
+    monkeypatch.setattr(module, "PROGRESS_FILLERS", False)
+    session = module.Assistant("a", tmp_path, np.zeros((1, 1, 3), np.uint8), "en", "test")
+    await session.client.aclose()
+    started = asyncio.Event()
+    calls = []
+    scheduled = []
+    need = 26880  # one 1.12-second piece at 24 kHz
+    pcm = base64.b64encode(np.ones(need, np.int16).tobytes()).decode()
+    class Response:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        def raise_for_status(self): pass
+        async def aiter_lines(self):
+            yield json.dumps({"type": "reply", "text": "A complete short answer."})
+            yield json.dumps({"type": "audio", "pcm_b64": pcm})
+            await started.wait()
+            yield json.dumps({"type": "audio", "pcm_b64": pcm})
+            yield json.dumps({"type": "audio", "pcm_b64": pcm})
+    session.client = SimpleNamespace(stream=lambda *a, **k: Response())
+    session.renderer = SimpleNamespace(samples=17920, seconds=1.12, ratio=1.0, first_chunk_seconds=1.12)
+    async def render(piece, last, generation, reset):
+        calls.append((len(piece), last, reset))
+        started.set()
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        return np.zeros((28, 1, 1, 3), np.uint8), np.ones(len(piece)*2, np.int16), 1
+    session.render_reply_piece = render
+    session.timeline.last_end = lambda: 0  # no wall-clock playback wait in this scheduler test
+    session.notify = lambda kind, **values: scheduled.append((len(calls), values)) if kind == "reply_scheduled" else None
+    await session.reply(np.zeros(16000, np.int16), 0)
+    assert scheduled[0][0] == 1
+    assert scheduled[0][1]["reply_seconds"] == pytest.approx(3.36)
+    assert sum(n for n, _, _ in calls) == 3 * need
+    assert session.metrics["renderer_errors"] == 0

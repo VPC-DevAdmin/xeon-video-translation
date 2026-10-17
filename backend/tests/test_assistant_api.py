@@ -115,3 +115,21 @@ def test_speak_preserves_identity_by_default(monkeypatch):
         return np.zeros(2400, np.float32), 1.0, "Hello there", 1, False
     monkeypatch.setattr(assistant, "_verified_sentence", verified)
     assert list(assistant._speak_events("Hello there", "en", None, "persona"))
+
+
+def test_generate_does_not_pretend_to_have_searched(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    captured = []
+    monkeypatch.setattr(assistant.transcribe, "transcribe", lambda *a: SimpleNamespace(text="Good morning."))
+    def stream(messages, **kwargs):
+        captured.extend(messages)
+        yield "Good morning! How can I help?"
+    monkeypatch.setattr(assistant.llm, "stream", stream)
+    monkeypatch.setattr(assistant, "_speak_events", lambda *a: iter([]))
+    events = list(assistant._generate(assistant.Turn(audio_path="unused"), tmp_path / "input.wav"))
+    prompt = captured[0]["content"]
+    assert "no browsing or search tool" in prompt
+    assert "brief warm greeting" in prompt
+    assert "Do not invent studies" in prompt
+    assert "listener just heard you say" not in prompt
+    assert [e["type"] for e in events] == ["transcript", "reply", "done"]

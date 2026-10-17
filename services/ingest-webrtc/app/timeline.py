@@ -521,7 +521,7 @@ def head_start_required(reply_seconds: float, render_ratio: float, first_chunk_s
 
 
 def playback_wait(reply_seconds: float, buffered_seconds: float, render_ratio: float,
-                  chunk_seconds: float, margin: float = 1.0) -> float:
+                  chunk_seconds: float, margin: float = 1.0, tail_seconds: float = 0.0) -> float:
     """Wait from now for a known-duration reply, crediting already rendered media.
 
     A chunk is unavailable until its render completes, so include a chunk of
@@ -532,7 +532,17 @@ def playback_wait(reply_seconds: float, buffered_seconds: float, render_ratio: f
     remaining = max(0.0, reply_seconds - buffered_seconds)
     if remaining <= 1e-6:
         return 0.0
-    return max(0.0, remaining / render_ratio - reply_seconds + chunk_seconds / render_ratio) + margin
+    # The last speech piece is returned only after its natural silent tail has
+    # rendered too. Crossing a chunk boundary adds a whole GPU call, not merely
+    # tail_seconds of work. Credit existing buffer before adding safety margin.
+    remainder = reply_seconds % chunk_seconds
+    if math.isclose(remainder, chunk_seconds, abs_tol=1e-6) or remainder < 1e-6:
+        remainder = 0.0
+    speech_chunks = math.ceil(remainder / chunk_seconds)
+    final_chunks = math.ceil((remainder + max(0.0, tail_seconds)) / chunk_seconds - 1e-9)
+    extra_chunks = max(0, final_chunks - speech_chunks)
+    production = remaining / render_ratio + (1 + extra_chunks) * chunk_seconds / render_ratio
+    return max(0.0, production - reply_seconds) + margin
 
 
 def thinking_handoff_delay(cursor: int, count: int, fps: int, wait: float) -> float:
