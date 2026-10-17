@@ -11,7 +11,7 @@ const LANGUAGES = [["en", "English"], ["es", "Spanish"], ["fr", "French"], ["de"
 type Persona = { id: string; name: string; language: string };
 type Phase = "idle" | "preparing" | "connecting" | "live";
 type Panel = "settings" | "wizard" | null;
-type Reception = { fps: number; lost: number; pli: number; nack: number; jitter: number; codec: string; dropped: number };
+type Reception = { route: string; fps: number; lost: number; pli: number; nack: number; jitter: number; codec: string; dropped: number };
 
 export default function AssistantPage() {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -111,13 +111,20 @@ export default function AssistantPage() {
         const report = await pc.getStats();
         const codecs: Record<string, string> = {};
         report.forEach(item => { if (item.type === "codec") codecs[item.id] = item.mimeType; });
+        let route = "Detecting route";
+        report.forEach(item => {
+          if (item.type !== "transport" || !item.selectedCandidatePairId) return;
+          const pair = report.get(item.selectedCandidatePairId);
+          const candidate = pair && report.get(pair.localCandidateId);
+          if (candidate) route = `${candidate.candidateType} / ${candidate.relayProtocol || candidate.protocol || "unknown"}`;
+        });
         report.forEach(item => {
           if (item.type !== "inbound-rtp" || item.kind !== "video") return;
           const now = Date.now();
           const previous = rxPrev.current;
           const fps = previous ? ((item.framesDecoded - previous.frames) * 1000) / Math.max(1, now - previous.t) : 0;
           rxPrev.current = { frames: item.framesDecoded, t: now };
-          setRx({ fps: Math.round(fps * 10) / 10, lost: item.packetsLost ?? 0, pli: item.pliCount ?? 0, nack: item.nackCount ?? 0, jitter: Math.round((item.jitter ?? 0) * 1000), codec: codecs[item.codecId] || "", dropped: item.framesDropped ?? 0 });
+          setRx({ route, fps: Math.round(fps * 10) / 10, lost: item.packetsLost ?? 0, pli: item.pliCount ?? 0, nack: item.nackCount ?? 0, jitter: Math.round((item.jitter ?? 0) * 1000), codec: codecs[item.codecId] || "", dropped: item.framesDropped ?? 0 });
         });
       } catch { /* Stats are optional and must never interrupt a call. */ }
     }, 2000);
@@ -184,7 +191,7 @@ export default function AssistantPage() {
       if (!configResponse.ok) throw new Error("Unable to load WebRTC configuration");
       const config = await configResponse.json();
       if (!current()) return;
-      const pc = peer.current = new RTCPeerConnection({ iceServers: config.iceServers });
+      const pc = peer.current = new RTCPeerConnection({ iceServers: config.assistantIceServers ?? config.iceServers, iceTransportPolicy: config.assistantIceTransportPolicy ?? "all" });
       const incoming = new MediaStream();
       pc.ontrack = event => { if (!current()) return; incoming.addTrack(event.track); if (stage.current) stage.current.srcObject = incoming; };
       pc.onconnectionstatechange = () => {
@@ -298,7 +305,7 @@ export default function AssistantPage() {
         <div className="aurora-setting"><label htmlFor="aurora-language">Conversation language</label><select id="aurora-language" value={language} disabled={active} onChange={event => setLanguage(event.target.value)}>{LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></div>
         <label className="aurora-setting aurora-setting-toggle"><span>Show my camera preview</span><input type="checkbox" checked={showSelf} onChange={event => setShowSelf(event.target.checked)} /></label>
         <button className="aurora-new-face-link" onClick={() => setPanel("wizard")}><AssistantIcon name="person" /> Create a new face</button>
-        <details className="aurora-diagnostics"><summary>Connection details</summary>{rx ? <p>Video {rx.codec.replace("video/", "")} · {rx.fps} fps decoded · {rx.lost} lost packets · {rx.pli} picture-loss requests · {rx.nack} retransmits · {rx.jitter} ms jitter · {rx.dropped} dropped frames</p> : <p>No active video connection.</p>}{notes.length > 0 && <ul>{notes.map((note, index) => <li key={index}>{note}</li>)}</ul>}</details>
+        <details className="aurora-diagnostics"><summary>Connection details</summary>{rx ? <p>{rx.route} · Video {rx.codec.replace("video/", "")} · {rx.fps} fps decoded · {rx.lost} lost packets · {rx.pli} picture-loss requests · {rx.nack} retransmits · {rx.jitter} ms jitter · {rx.dropped} dropped frames</p> : <p>No active video connection.</p>}{notes.length > 0 && <ul>{notes.map((note, index) => <li key={index}>{note}</li>)}</ul>}</details>
         <p className="aurora-privacy">Your camera is only used for your local preview. The assistant receives your microphone.</p>
       </> : <><div className="aurora-drawer-head"><div><small>NEW FACE</small><h2>Create an assistant</h2></div><button className="aurora-icon-button" onClick={() => setPanel(null)} aria-label="Close face wizard"><AssistantIcon name="close" /></button></div><PersonaWizard language={language} onDone={created => { setPanel(null); setUploadMode(false); setImage(null); void loadPersonas(created.id); }} /></>}
     </aside></>}

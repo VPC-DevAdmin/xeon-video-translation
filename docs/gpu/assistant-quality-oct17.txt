@@ -100,3 +100,46 @@ was replaced before the clean tests. Naturalness remains subject to user review.
 Deployed release: /home/user/xeon-video-translation-releases/assistant-adaptive-8e27a92
 (the REVISION file records the additional cancellation fix at 3539bdc).
 Same frontend link and tunnel. No merge. Speech/LLM/render remain on GPUs 0/1/2.
+
+TURN over TCP through SSH (Oct 17)
+---------------------------------
+ASSISTANT_BROWSER_TURN_URL=turn:127.0.0.1:3479?transport=tcp enables
+assistant-only relay policy. Authenticated, owner-bound TURN credentials are
+issued using the existing shared secret. Server ICE and translation clients
+retain their normal ICE configuration. Invalid/missing TURN authentication
+fails closed. Leave this variable empty for normal direct/VPN deployment.
+
+Stop the old SSH tunnel, then run:
+ssh -N -o ExitOnForwardFailure=yes -L 3031:127.0.0.1:3030 -L 3479:127.0.0.1:3478 user@100.67.151.209
+Open http://localhost:3031/assistant and start a new conversation.
+Settings > Connection details should report relay / tcp.
+Port 3479 must be forwarded on each browser's machine while this setting is on.
+SSH carries the browser-to-TURN connection; coturn still forwards local UDP
+between the relay and ingest on the server. This is not end-to-end UDP over VPN.
+Renderer model, resolution, frame rate, sampling and encoder settings unchanged.
+TCP retransmission can increase latency during network congestion; it cannot
+repair animation seams or generation stalls. Compare actual browser reception.
+
+Deployment: /home/user/xeon-video-translation-releases/assistant-tcp-oct17
+Frontend image: polyglot-demo/frontend:assistant-tcp-oct17
+Overlay preserves the preceding adaptive/cancellation fixes. Only frontend
+and ingest were recreated; GPU services were left running.
+
+Mac-to-XE7740 live validation (local Chromium across VPN/SSH):
+- Two idle runs: 24.95/24.96 fps, zero lost packets, dropped frames or freezes.
+- Home Depot spoken conversation: confirmed relayProtocol=tcp, H264 512x512,
+  24.93 fps across a 70.20-second measurement window. 5,784 packets received,
+  zero lost packets, zero dropped frames. One 0.345-second startup freeze was
+  already present in the first sample; no additional freezes during the
+  measured acknowledgement/reply. Server renderer stalls: zero.
+- Browser mean jitter-buffer residence during the conversation: 375 ms.
+  This is a latency cost to monitor, not a quality reduction. No controlled
+  simultaneous UDP comparison; historical user session lost thousands of
+  packets, so this supports improvement without proving all stutter resolved.
+- Web Audio injection initially failed to trigger speech; final test used
+  Chromium's real fake-microphone capture with delayed existing speech.wav.
+  Transcript, reply, speaking and return-to-listening events all confirmed.
+- Targeted credential/config tests: 2 passed. Assistant UI tests: 3 passed.
+  Production frontend build, TypeScript and diff whitespace checks passed.
+- Test session deleted and agent-owned SSH tunnel closed after validation.
+Raw browser stats and summary: outputs/assistant-tcp-oct17 in the Codex workspace.

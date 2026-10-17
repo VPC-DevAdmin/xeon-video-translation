@@ -65,6 +65,7 @@ services:
       AVATAR_WARMUP_AUDIO_PATH: ${AVATAR_WARMUP_AUDIO_PATH:-/models/avatar-warmup/speech.wav}
   ingest-webrtc:
     environment:
+      ASSISTANT_BROWSER_TURN_URL: ${ASSISTANT_BROWSER_TURN_URL:-}
       ASSISTANT_BACKEND_URL: ${ASSISTANT_BACKEND_URL:-http://localhost:${BACKEND_PORT:-8088}}
       ASSISTANT_RENDERER_URL: ${ASSISTANT_RENDERER_URL:-http://localhost:${FLASHHEAD_PORT:-8094}}
       ASSISTANT_HEAD_START: ${ASSISTANT_HEAD_START:-0.5}          # minimum; the reply starts when it can play without stalling, and the thinking or look-up phase needs about 3 s to register

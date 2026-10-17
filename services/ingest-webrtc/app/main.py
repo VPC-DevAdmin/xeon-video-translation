@@ -40,10 +40,10 @@ _sessions = {}
 _sweeper = None
 
 
-def ice_servers():
-    servers = json.loads(os.getenv("ICE_SERVERS_JSON", "[]"))
+def ice_servers(turn_urls=None, *, include_static=True):
+    servers = json.loads(os.getenv("ICE_SERVERS_JSON", "[]")) if include_static else []
     secret = os.getenv("TURN_SHARED_SECRET", "")
-    urls = json.loads(os.getenv("TURN_URLS_JSON", "[]"))
+    urls = turn_urls if turn_urls is not None else json.loads(os.getenv("TURN_URLS_JSON", "[]"))
     if secret and urls:
         import hmac, hashlib, base64
 
@@ -129,7 +129,14 @@ class OfferIn(BaseModel):
 
 @app.get("/config")
 async def config():
+    browser_turn = os.getenv("ASSISTANT_BROWSER_TURN_URL", "").strip()
+    if browser_turn and (not browser_turn.startswith("turn:") or not browser_turn.endswith("?transport=tcp")):
+        raise HTTPException(503, "Assistant browser TURN URL must use TURN over TCP")
+    if browser_turn and not os.getenv("TURN_SHARED_SECRET", ""):
+        raise HTTPException(503, "Assistant browser TURN authentication is not configured")
     return {
+        "assistantIceServers": ice_servers([browser_turn], include_static=False) if browser_turn else ice_servers(),
+        "assistantIceTransportPolicy": "relay" if browser_turn else "all",
         "iceServers": ice_servers(),
         "maxSeconds": MAX_SECONDS,
         "modes": ["fast", "quality", "dub", "avatar"],

@@ -309,3 +309,23 @@ async def test_assistant_handoff_cuts_a_talking_progress_phrase_by_default(tmp_p
         assert closer[0] == pytest.approx(6.35) and closer[1] == pytest.approx(7.35)
     finally:
         await session.client.aclose()
+
+
+def test_assistant_tunnel_config_is_browser_only(monkeypatch):
+    monkeypatch.setenv("ICE_SERVERS_JSON", '[{"urls":["stun:server:3478"]}]')
+    monkeypatch.setenv("TURN_SHARED_SECRET", "secret")
+    monkeypatch.setenv("TURN_URLS_JSON", '["turn:server:3478?transport=udp"]')
+    monkeypatch.setenv("ASSISTANT_BROWSER_TURN_URL", "turn:127.0.0.1:3479?transport=tcp")
+    result = asyncio.run(main.config())
+    assert result["assistantIceTransportPolicy"] == "relay"
+    assert len(result["assistantIceServers"]) == 1
+    assert result["assistantIceServers"][0]["urls"] == ["turn:127.0.0.1:3479?transport=tcp"]
+    assert result["assistantIceServers"][0]["credential"]
+    assert main.ice_servers()[1]["urls"] == ["turn:server:3478?transport=udp"]
+    monkeypatch.delenv("TURN_SHARED_SECRET")
+    with pytest.raises(HTTPException):
+        asyncio.run(main.config())
+    monkeypatch.delenv("ASSISTANT_BROWSER_TURN_URL")
+    result = asyncio.run(main.config())
+    assert result["assistantIceTransportPolicy"] == "all"
+    assert result["assistantIceServers"] == result["iceServers"]
