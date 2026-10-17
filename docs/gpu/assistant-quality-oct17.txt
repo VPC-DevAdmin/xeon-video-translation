@@ -70,3 +70,33 @@ Local tests do not establish better facial likeness, voice quality, GPU throughp
 or live WebRTC latency. No new renderer/model, server deployment, GPU allocation,
 or merge is part of this local implementation. Preserve the accepted baseline for
 A/B review. Replacing the face renderer remains gated on convincing identity tests.
+
+Adaptive follow-up — deployed 17 October 2026, revision 3539bdc
+- Removed the fixed 9-second floor (minimum now 0.5 seconds). Buffer sufficiency,
+  completed acknowledgement speech, and a settled thinking pose still gate playback.
+- Tablet/lookup mode and closing fillers disabled. Rotating thinking openers and
+  to-camera progress phrases retained. Side glance reduced to pitch -2, yaw 5,
+  roll 0, eyes 3/2. Wait for the settled final 6% of a glance instead of cutting
+  its moving face. Existing rendering settings and adaptive blends unchanged.
+- Added a five-second trimmed, duration-weighted noise-power window, 0.6-second
+  calibration, 8 dB onset margin, 180 ms sustained onset, and quieter continuation
+  threshold. Silero must also detect speech. Accepted speech and assistant playback
+  do not update the floor. Pre-roll retains consonants during onset admission.
+- Fixed native-inference cancellation under StreamingResponse's AnyIO cancel scope;
+  the unshielded drain loop could block the speech lease after interruptions.
+
+Validation: 32 timeline/noise tests and 10 speech/cancellation tests passed locally.
+Live Home Depot smoke: acknowledgement 0.191 seconds, reply 6.977 seconds, 25.01 fps,
+zero stalls, no error events. Earlier run: reply 8.999 seconds. Same input fixture,
+LLM replies differed; this is not a controlled model-speed benchmark or p95 result.
+Join maximum sampled pixel difference 13.96 (earlier 22.382); motion paths differ,
+so this does not establish a perceptual quality improvement or absence of ghosting.
+Noise probe: synthetic hum/hiss and short taps produced zero noise-only admissions;
+speech over that noise was admitted. This is not a real-room or TV-voice test.
+Three actual disconnected speech HTTP requests followed by a successful request:
+1.689 seconds for the latter, six audio events, no errors. The stuck old backend
+was replaced before the clean tests. Naturalness remains subject to user review.
+
+Deployed release: /home/user/xeon-video-translation-releases/assistant-adaptive-8e27a92
+(the REVISION file records the additional cancellation fix at 3539bdc).
+Same frontend link and tunnel. No merge. Speech/LLM/render remain on GPUs 0/1/2.
