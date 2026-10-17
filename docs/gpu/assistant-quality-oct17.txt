@@ -46,6 +46,10 @@ Local validation
   these exercise policy and alignment, not GPU inference or voice naturalness.
 - Browser: 3 Playwright tests passed against the production frontend build.
 - Production frontend build and TypeScript check passed.
+- Broader ingest feature/reliability suite could not collect: local dependency
+  imports stalled while reading installed package files. Stopped after 156 seconds;
+  no tests in that broader run completed. A bounded import probe stalled inside
+  Pydantic as well. The isolated timeline suite completed normally.
 
 GPU acceptance before merge
 Use the same Home Depot persona, portrait, voice, questions, and renderer settings
