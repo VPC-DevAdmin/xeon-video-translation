@@ -262,12 +262,17 @@ async def blocking_call(fn):
         return await asyncio.shield(task)
     except asyncio.CancelledError:
         try:
-            while not task.done():
-                try:
-                    await asyncio.shield(task)
-                except asyncio.CancelledError:
-                    continue
-            task.result()
+            # StreamingResponse cancels through an AnyIO cancel scope. Without
+            # shielding that scope, every await is cancelled immediately and this
+            # loop can starve completion of the inference thread and hold its lease.
+            import anyio
+            with anyio.CancelScope(shield=True):
+                while not task.done():
+                    try:
+                        await asyncio.shield(task)
+                    except asyncio.CancelledError:
+                        continue
+                task.result()
         except Exception:
             log.exception("inference failed while draining cancellation")
         raise
