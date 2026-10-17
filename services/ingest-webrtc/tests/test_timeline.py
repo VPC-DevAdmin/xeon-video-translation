@@ -63,7 +63,7 @@ def test_stalls_count_only_inside_promised_windows_without_a_clip():
 
 
 def test_head_start_rule():
-    assert head_start_required(14.0, 0.87, 1.3) == 1.3 + 14 * 0.13 + 1.0
+    assert head_start_required(14.0, 0.87, 1.3) == 1.3 + 14 * (1 / 0.87 - 1) + 1.0
     assert head_start_required(60.0, 1.2, 4.0) == 5.0                 # faster than real time: no deficit
     assert head_start_required(60.0, 0.87, 1.3) > head_start_required(14.0, 0.87, 1.3)
 
@@ -249,3 +249,72 @@ def test_truncate_drops_a_clip_that_barely_started():
     assert tl.truncate(1.3, "filler") == (1, 1.3) and tl.clips_tagged("filler") == []       # 0.3 s in: dropped, not cut
     tl.schedule(2.0, np.full(48000, 1000, np.int16), frames(25, 1), tl.generation, tag="filler")
     assert tl.truncate(2.7, "filler") == (1, 2.7) and tl.clips_tagged("filler")[0][1] == 2.7   # 0.7 s in: cut
+
+
+def test_partial_chunk_keeps_unfulfilled_reply_promise():
+    tl = Timeline(fps=25)
+    tl.promise(1, 5, tl.generation)
+    tl.schedule(1, np.zeros(48000, np.int16), frames(25, 10), tl.generation)
+    assert tl.promises == [(2, 5)]
+    tl.frame_at(3)
+    assert tl.stalls == 1
+    tl.schedule(3, np.zeros(48000, np.int16), frames(25, 10), tl.generation)
+    assert tl.promises == [(2, 3), (4, 5)]
+
+
+def test_reply_silent_tail_suppresses_overlapping_filler_audio():
+    tl = Timeline(fps=25)
+    tl.schedule(0, np.full(96000, 100, np.int16), frames(50, 1), tl.generation, tag="filler")
+    tl.schedule(0.5, np.full(4800, 200, np.int16), frames(25, 2), tl.generation)
+    assert tl.audio_packet(0.58, 1920).tolist() == [200] * 960 + [0] * 960
+    assert not tl.audio_packet(0.8, 960).any()
+
+
+def test_playback_wait_credits_buffer_and_models_slow_rendering():
+    from app.timeline import playback_wait
+    import pytest
+    assert playback_wait(10, 10, 0.5, 1) == 0
+    assert playback_wait(10, 2, 0.5, 1) == 9
+    assert playback_wait(10, 2, 2, 1) == 1
+    for ratio in (0, -1, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            playback_wait(10, 2, ratio, 1)
+
+
+def test_chunk_simulation_never_runs_out_at_constant_render_rate():
+    from app.timeline import playback_wait
+    for ratio in (0.3, 0.5, 0.84, 1, 1.5):
+        for buffered in (1, 3, 10):
+            wait = playback_wait(10, buffered, ratio, 1)
+            for chunk in range(buffered, 10):
+                ready = (chunk + 1 - buffered) / ratio
+                assert ready <= wait + chunk
+
+
+def test_idle_return_selects_matching_real_frame_without_dissolving():
+    values = np.array([0, 20, 40, 60, 80, 81, 80, 40], np.uint8)[:, None, None, None]
+    tl = Timeline(fps=25, idle_frames=values, join_blend_frames=0)
+    tl.loop("front").finalized = True
+    tl.loop("front").wrap_blend = 0
+    tl.schedule(0, np.zeros(48000, np.int16), np.full((25, 1, 1, 1), 80, np.uint8), tl.generation)
+    tl.frame_at(.96)
+    image, source = tl.frame_at(1)
+    assert source == "idle:front" and image.item() == 80
+    assert tl.frame_at(1.04)[0].item() == 81
+    assert tl.join_count == 1 and tl.join_delta_max == 0
+
+
+def test_join_metrics_include_adjacent_speaking_clips():
+    tl = Timeline(fps=25, join_blend_frames=0)
+    tl.schedule(0, np.zeros(48000, np.int16), frames(25, 10), tl.generation)
+    tl.schedule(1, np.zeros(48000, np.int16), frames(25, 50), tl.generation)
+    tl.frame_at(.96)
+    tl.frame_at(1)
+    assert tl.join_count == 1 and tl.join_delta_max == 40
+
+
+def test_clip_frames_advance_once_per_tick_despite_float_roundoff():
+    tl = Timeline(fps=25, join_blend_frames=0)
+    clip = np.arange(100, dtype=np.uint8)[:, None, None, None]
+    tl.schedule(1.2, np.zeros(48000 * 4, np.int16), clip, tl.generation)
+    assert [tl.frame_at(1.2 + i / 25)[0].item() for i in range(100)] == list(range(100))

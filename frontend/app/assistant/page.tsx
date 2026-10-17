@@ -44,6 +44,8 @@ export default function AssistantPage() {
   const session = useRef<string | null>(null);
   const channel = useRef<RTCDataChannel | null>(null);
   const replyAt = useRef<number | null>(null);
+  const callGeneration = useRef(0);
+  useEffect(() => () => end(), []);
   const active = phase !== "idle";
   const connected = phase === "live";
   const persona = personas.find(p => p.id === personaId);
@@ -141,6 +143,7 @@ export default function AssistantPage() {
   }, [connected, showSelf]);
 
   function end() {
+    callGeneration.current += 1;
     const id = session.current;
     session.current = null;
     if (id) void fetch(`${BASE}/assistant/sessions/${id}`, { method: "DELETE", keepalive: true });
@@ -152,35 +155,46 @@ export default function AssistantPage() {
     if (selfView.current) selfView.current.srcObject = null;
     replyAt.current = null;
     rxPrev.current = null;
-    setCountdown(null); setRx(null); setPhase("idle"); setState(""); setDetail(""); setMicOn(true);
+    setLookup(null); setCountdown(null); setRx(null); setPhase("idle"); setState(""); setDetail(""); setMicOn(true);
   }
 
   async function start() {
     if (!personaId && !image) { setPanel("settings"); return; }
+    const generation = ++callGeneration.current;
+    const current = () => generation === callGeneration.current;
     setError(""); setMessages([]); setNotes([]); setCameraError("");
     setPhase("preparing"); setState(`Preparing ${persona?.name ?? "the assistant"}…`);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
+      if (!current()) { stream.getTracks().forEach(track => track.stop()); return; }
       media.current = stream;
       const form = new FormData(); form.append("language", language);
       if (personaId) form.append("persona_id", personaId);
       else if (image) form.append("image", image);
       const created = await fetch(`${BASE}/assistant/sessions`, { method: "POST", body: form });
       if (!created.ok) throw new Error(await created.text());
-      session.current = (await created.json()).session_id;
+      const createdId: string = (await created.json()).session_id;
+      if (!current()) {
+        void fetch(`${BASE}/assistant/sessions/${createdId}`, { method: "DELETE", keepalive: true });
+        return;
+      }
+      session.current = createdId;
       setPhase("connecting"); setState("Connecting…");
       const configResponse = await fetch(`${BASE}/config`);
       if (!configResponse.ok) throw new Error("Unable to load WebRTC configuration");
       const config = await configResponse.json();
+      if (!current()) return;
       const pc = peer.current = new RTCPeerConnection({ iceServers: config.iceServers });
       const incoming = new MediaStream();
-      pc.ontrack = event => { incoming.addTrack(event.track); if (stage.current) stage.current.srcObject = incoming; };
+      pc.ontrack = event => { if (!current()) return; incoming.addTrack(event.track); if (stage.current) stage.current.srcObject = incoming; };
       pc.onconnectionstatechange = () => {
+        if (!current()) return;
         if (pc.connectionState === "connected") { setPhase("live"); setState("Listening"); setDetail("Say something."); }
         if (pc.connectionState === "failed") { setError("Connection failed; check network or TURN settings."); end(); }
       };
       const events = channel.current = pc.createDataChannel("events");
       events.onmessage = event => {
+        if (!current()) return;
         let data: Record<string, any>;
         try { data = JSON.parse(event.data); } catch { return; }
         switch (data.type) {
@@ -209,9 +223,12 @@ export default function AssistantPage() {
         const check = () => { if (pc.iceGatheringState === "complete") { window.clearTimeout(timeout); done(); } };
         pc.addEventListener("icegatheringstatechange", check); check();
       });
-      const response = await fetch(`${BASE}/assistant/sessions/${session.current}/offer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pc.localDescription) });
+      if (!current()) return;
+      const response = await fetch(`${BASE}/assistant/sessions/${createdId}/offer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pc.localDescription) });
       if (!response.ok) throw new Error(await response.text());
-      await pc.setRemoteDescription(await response.json());
+      const answer = await response.json();
+      if (!current()) return;
+      await pc.setRemoteDescription(answer);
       await new Promise<void>((resolve, reject) => {
         const timeout = window.setTimeout(() => { pc.removeEventListener("connectionstatechange", check); reject(new Error("Media connection timed out; check TURN settings")); }, 20000);
         const check = () => {
@@ -222,8 +239,9 @@ export default function AssistantPage() {
         };
         pc.addEventListener("connectionstatechange", check); check();
       });
+      if (!current()) return;
       await stage.current?.play().catch(() => setError("Press play on the video to enable sound."));
-    } catch (cause) { setError(String(cause)); end(); }
+    } catch (cause) { if (current()) { setError(String(cause)); end(); } }
   }
 
   function toggleMic() {

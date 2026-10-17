@@ -1,0 +1,68 @@
+AI VIDEO ASSISTANT — QUALITY AND RELIABILITY BRANCH
+17 October 2026
+Branch: feature/assistant-quality-oct17
+
+Purpose
+Apply lessons from the rejected whole-face generation experiments to the existing
+assistant. Preserve the existing renderer and persona footage; improve speech
+verification, playback continuity, scheduling, and cancellation. Keep rotating
+acknowledgements and the thinking/tablet sequences. Translation is unchanged.
+
+Implemented
+1. Voice identity: stock-voice substitution is disabled by default. Failed takes
+   retry the selected voice and then report a quality error rather than publishing
+   the best failed take. ASSISTANT_ALLOW_STOCK_FALLBACK=1 explicitly restores the
+   old opt-in fallback, but even that take must pass verification.
+2. Speech verification: one ASR pass per take, instead of trying the translation
+   trimming helper and then transcribing again. Alignment penalizes internal
+   repetitions and requires both sentence edges. Reject empty/nonfinite audio.
+   Existing word-boundary padding remains; no time stretching is introduced.
+3. Playback: use actual completed TTS duration and credit already rendered video.
+   Rendering still overlaps synthesis. Correct the slow-render deficit formula
+   from L*(1-r) to L*(1/r-1). The old maximum wait becomes a reporting threshold,
+   not a forced start that can underrun. This may increase time to first reply;
+   filler behavior remains active during the wait.
+4. Continuity: return to the nearest actual frame in finalized idle footage,
+   with a small preference for low motion. Continue forward at normal speed.
+   Growing loops retain their original anchor. No new neural restoration or
+   interpolation; the existing short adaptive join blend remains in place.
+5. Audio/video correctness: later clips suppress earlier audio even during their
+   silent video tails. Float-rounding no longer repeats/skips clip frames exactly
+   on 25 fps boundaries. Partial chunks fulfill only their part of a reply promise.
+6. Recovery: failed turns clear queued media and delayed announcements and return
+   to listening. Ending a pending browser call invalidates late callbacks, stops
+   a late microphone stream, and deletes a late-created server session. Navigation
+   cleans up the call too.
+7. Observability: timeline status now exposes join count and mean/max sampled
+   pixel differences, including consecutive speaking clips. These measure seams,
+   not identity or human realism. Scheduling events include buffered duration and
+   whether the target wait was exceeded. The speech cache key is versioned so old
+   acknowledgements with substituted voices are regenerated.
+
+Local validation
+- Timeline: 28 tests passed, including chunk-rate simulations, silent overlap,
+  incomplete promises, matching idle entry, and exact per-tick frame progression.
+- Speech: 8 tests passed. Fake synthesis/ASR and a mocked torch inference context;
+  these exercise policy and alignment, not GPU inference or voice naturalness.
+- Browser: 3 Playwright tests passed against the production frontend build.
+- Production frontend build and TypeScript check passed.
+
+GPU acceptance before merge
+Use the same Home Depot persona, portrait, voice, questions, and renderer settings
+for baseline and branch. Start with warm-cache turns, then repeat cold preparation.
+Record at least 20 short/long turns across thinking and tablet modes, interruptions,
+and a deliberately failed speech take. Compare identical source windows.
+Require no speaker substitutions, no ghosted or identity-changing new frames,
+complete spoken sentence endings, and no audible acknowledgement/reply overlap.
+Review seam metrics together with recorded close-ups; pixel difference is only a
+screening signal. Compare received fps, skipped frames, true stall count, and median
+and p95 acknowledgement/reply latency. The former stall counter understated stalls,
+so old reported zeroes are not directly comparable. Report extra waits honestly.
+Verify speech retry rates and intelligibility across the supported languages before
+relaxing the new gate or deploying widely. Test network interruption and reconnect.
+
+Limits
+Local tests do not establish better facial likeness, voice quality, GPU throughput,
+or live WebRTC latency. No new renderer/model, server deployment, GPU allocation,
+or merge is part of this local implementation. Preserve the accepted baseline for
+A/B review. Replacing the face renderer remains gated on convincing identity tests.

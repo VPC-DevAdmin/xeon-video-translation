@@ -52,7 +52,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from .identity import owner, require
-from .timeline import Timeline, closest_anchor_end, head_start_required, stable_idle_end
+from .timeline import Timeline, closest_anchor_end, head_start_required, playback_wait, stable_idle_end
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 _sessions: dict = {}
@@ -493,7 +493,7 @@ class Assistant:
         return directory / f"idle-{pose}-{self._fingerprint(kind='idle', pose=pose, seconds=seconds, posed=posed, loop=loop_frames)}.npz"
 
     def _clip_prefix(self) -> str:
-        return self._fingerprint(kind="clip", language=self.language, voice=self.voice or "", voice_digest=self.voice_digest,
+        return self._fingerprint(kind="clip", speech_policy="identity-verified-v2", language=self.language, voice=self.voice or "", voice_digest=self.voice_digest,
                                  posed=WORKING_POSE if self.working_pose else None, tail_seconds=CLIP_TAIL_SECONDS)
 
     def _clip_file(self, kind: str, text: str) -> Path | None:
@@ -1084,12 +1084,15 @@ class Assistant:
         def decide_start():
             """Pick the reply start once: the earliest moment the reply can play without
             stalling given the renderer's measured rate, but not before the opener and the
-            minimum head start, and not after the cap. The filler plan sees it and wraps up."""
+            minimum head start, extending beyond the target cap when needed to avoid underruns. The filler
+            plan sees it and wraps up."""
             total_seconds = state["total"] / 24000
             words = len(reply_text["text"].split())
             reply_seconds = total_seconds if state["tts_done"] else max(total_seconds, words / 2.5)
             required = head_start_required(reply_seconds, self.renderer.ratio, self.renderer.first_chunk_seconds or 1.5)
-            start = max(plan["opener_end"] + 0.3, t0 + min(MAX_HEAD_START, max(HEAD_START, required)))
+            buffered = sum(len(audio) / 48000 for _, audio in rendered)
+            wait = playback_wait(reply_seconds, buffered, self.renderer.ratio, self.renderer.seconds)
+            start = max(plan["opener_end"] + 0.3, t0 + HEAD_START, tl.now() + wait)
             # A late decision (slow transcript or first chunk) must not schedule into the
             # past, or the opening of the reply would be skipped.
             start = max(start, tl.now() + 0.15)
@@ -1110,7 +1113,8 @@ class Assistant:
             self.metrics["render_ratio"].append(round(self.renderer.ratio, 3))
             self.notify("reply_scheduled", start_in=round(start - tl.now(), 2), head_start=round(start - t0, 2),
                         required=round(required, 2), render_ratio=round(self.renderer.ratio, 3),
-                        reply_seconds=round(reply_seconds, 2))
+                        reply_seconds=round(reply_seconds, 2), buffered_seconds=round(buffered, 2),
+                        extended_wait=start - t0 > MAX_HEAD_START)
 
             async def announce():
                 await asyncio.sleep(max(0.0, start - tl.now()))
@@ -1144,7 +1148,7 @@ class Assistant:
                     return
                 state["chunks"] += chunks
                 rendered.append((frames, audio48))
-                if state["reply_start"] is None and (state["tts_done"] or tl.now() >= t0 + HEAD_START - 2.0):
+                if state["reply_start"] is None and state["tts_done"]:
                     decide_start()
                 if state["reply_start"] is not None:
                     place_rendered()
@@ -1173,7 +1177,10 @@ class Assistant:
             raise
         except Exception as exc:
             self.metrics["renderer_errors"] += 1
-            self.notify("error", message=str(exc))
+            if generation == tl.generation:
+                tl.interrupt()  # discard queued partial speech and invalidate announcements
+                self.notify("error", message=str(exc))
+                self.notify("listening", stalls=tl.stalls, frames_sent=tl.frames_sent)
         finally:
             if filler is not None:
                 filler.cancel()
@@ -1303,7 +1310,10 @@ class Assistant:
         tl = self.timeline
         return {"metrics": {**self.metrics, "stalls": tl.stalls}, "history": self.history, "generation": tl.generation,
                 "timeline": {"frames_sent": tl.frames_sent, "frames_skipped": tl.frames_skipped,
-                             "idle_frames_sent": tl.idle_frames_sent, "scheduled_seconds": round(tl.scheduled_seconds, 2),
+                             "idle_frames_sent": tl.idle_frames_sent,
+                             "join_count": tl.join_count, "join_delta_max": round(tl.join_delta_max, 3),
+                             "join_delta_mean": round(tl.join_delta_total / max(1, tl.join_count), 3),
+                             "scheduled_seconds": round(tl.scheduled_seconds, 2),
                              "now": round(tl.now(), 2)},
                 "idle": {"seconds": round(tl.idle_seconds(), 2), "finalized": tl.loop("front").finalized,
                          "working_seconds": round(tl.idle_seconds("working"), 2), "working_finalized": tl.loop("working").finalized,

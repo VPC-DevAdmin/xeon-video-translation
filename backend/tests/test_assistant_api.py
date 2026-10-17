@@ -38,9 +38,12 @@ class _Transcript:
 
 def test_verified_sentence_keeps_the_word_span_and_falls_back_to_the_stock_voice(monkeypatch):
     """Three cloned takes that do not carry the words: the stock voice says the sentence
-    once; without a stock voice the best take is returned cut to its words, not clipped
-    to a duration estimate."""
-    import app.pipeline.tts as tts_module
+    once when explicitly allowed; otherwise reject without changing the voice.
+    The model and torch context are mocked: this test exercises verification policy."""
+    import sys
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(inference_mode=nullcontext))
     sentence = "The meeting is at three tomorrow."
     used = []
 
@@ -54,7 +57,6 @@ def test_verified_sentence_keeps_the_word_span_and_falls_back_to_the_stock_voice
             return _Transcript([_Word("blah", 0.5, 0.9), _Word("blah", 1.0, 1.4)])
         return _Transcript([_Word(w, 1.0 + 0.3 * i, 1.2 + 0.3 * i) for i, w in enumerate(sentence.rstrip(".").split())])
 
-    monkeypatch.setattr(tts_module, "_trim_tail_via_whisper", lambda *a, **k: False)
     monkeypatch.setattr(assistant.transcribe, "transcribe", fake_transcribe)
     monkeypatch.setattr(assistant.tts, "XTTS_LANG_CODES", {"en": "en"}, raising=False)
     clone = {"gpt_cond_latent": "clone", "speaker_embedding": None}
@@ -66,9 +68,10 @@ def test_verified_sentence_keeps_the_word_span_and_falls_back_to_the_stock_voice
     assert abs(len(audio) / 24000 - ((2.7 + 0.35) - 0.7)) < 0.02
 
     used.clear()
-    audio, match, heard, takes, fallback = assistant._verified_sentence(Model(), clone, sentence, "en")
-    assert fallback is False and takes == 3 and match == 0.0
-    assert abs(len(audio) / 24000 - ((1.4 + 0.35) - 0.2)) < 0.02         # the babble's own word span, not 0.09*len+1.5
+    import pytest
+    with pytest.raises(RuntimeError, match="selected voice was preserved"):
+        assistant._verified_sentence(Model(), clone, sentence, "en")
+    assert used == ["clone"] * 3
 
 
 def test_alignment_accepts_contractions_and_interjection_spellings():
@@ -90,3 +93,25 @@ def test_sentences_get_a_pause_and_a_fade():
 
 def test_pause_can_be_overridden_per_call():
     assert len(assistant.with_pause(np.ones(2400, np.float32), "Fine.", pause=0.0)) == 2400
+
+
+def test_alignment_rejects_internal_repetition_and_missing_edge_words():
+    sentence = "We can explain how agents use these tools today"
+    heard = "We can explain explain explain how agents use these tools today".split()
+    words = [_Word(w, i * .2, (i + 1) * .2) for i, w in enumerate(heard)]
+    assert assistant._aligned_span(sentence, words)[0] < assistant.MATCH_THRESHOLD
+    words = [_Word(w, i * .2, (i + 1) * .2) for i, w in enumerate(sentence.split()[:-1])]
+    assert assistant._aligned_span(sentence, words)[0] == 0
+
+
+def test_speak_preserves_identity_by_default(monkeypatch):
+    monkeypatch.delenv("ASSISTANT_ALLOW_STOCK_FALLBACK", raising=False)
+    monkeypatch.setattr(assistant, "_speaker", lambda *a: (object(), {}))
+    def forbidden(*a):
+        raise AssertionError("must not load a different voice")
+    monkeypatch.setattr(assistant, "_stock_conditioning", forbidden)
+    def verified(*a, **kw):
+        assert kw["fallback_conditioning"] is None
+        return np.zeros(2400, np.float32), 1.0, "Hello there", 1, False
+    monkeypatch.setattr(assistant, "_verified_sentence", verified)
+    assert list(assistant._speak_events("Hello there", "en", None, "persona"))

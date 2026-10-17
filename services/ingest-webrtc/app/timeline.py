@@ -28,6 +28,7 @@ option for comparison."""
 from __future__ import annotations
 
 import bisect
+import math
 import time
 
 import numpy as np
@@ -185,6 +186,26 @@ class IdleLoop:
         self.cursor %= idle_loop_length([self.frames], self.effective_crossfade())
         return True
 
+    def enter_from(self, previous) -> None:
+        """Enter at the nearest real pose, then continue forward at normal speed.
+
+        Only search finalized, unblended loops; growing loops retain their anchor.
+        Subsample spatially to keep this one-time join search off the model path.
+        """
+        self.cursor = 0
+        if not self.finalized or self.frames is None or previous is None:
+            return
+        if np.asarray(previous).shape != self.frames.shape[1:]:
+            return
+        target = np.asarray(previous)[::16, ::16].astype(np.int16)
+        best_score = float("inf")
+        for index, frame in enumerate(self.frames):
+            sample = frame[::16, ::16].astype(np.int16)
+            following = self.frames[(index + 1) % len(self.frames), ::16, ::16].astype(np.int16)
+            score = float(np.abs(sample - target).mean() + 0.2 * np.abs(following - sample).mean())
+            if score < best_score:
+                self.cursor, best_score = index, score
+
     def restart(self) -> None:
         """Drop the take (used when the renderer's motion no longer continues it)."""
         self.frames, self.pending, self.cursor, self.finalized = None, [], 0, False
@@ -226,6 +247,10 @@ class Timeline:
         self.frames_skipped = 0
         self.idle_frames_sent = 0
         self.scheduled_seconds = 0.0
+        self.join_count = 0
+        self.join_delta_max = 0.0
+        self.join_delta_total = 0.0
+        self._last_clip_start = None
         self._last_index = None
         self._last = None               # (unblended image, source) shown at the previous frame
         self._blend = None              # (image to dissolve from, frame index of the switch)
@@ -279,6 +304,9 @@ class Timeline:
         self.clips.clear()
         self.promises.clear()
         self.mode_switches.clear()
+        self._blend = None
+        self._last = None
+        self._last_clip_start = None
         return self.generation
 
     def schedule(self, start: float, audio, frames, generation: int, tag: str = "reply"):
@@ -291,7 +319,18 @@ class Timeline:
         starts = [c[0] for c in self.clips]
         self.clips.insert(bisect.bisect_right(starts, start), (start, end, audio, frames, tag))
         self.scheduled_seconds += duration
-        self.promises = [(a, b) for a, b in self.promises if not (a < end and start < b)]
+        # A chunk fulfills only its own part of a promised reply, not the entire
+        # window. Keep the gaps so stalls later in the reply remain observable.
+        remaining = []
+        for a, b in self.promises:
+            if end <= a or start >= b:
+                remaining.append((a, b))
+            else:
+                if a < start:
+                    remaining.append((a, start))
+                if end < b:
+                    remaining.append((end, b))
+        self.promises = remaining
         return start, end
 
     def truncate(self, seconds: float, tag: str, fade_seconds: float = 0.08, settle_to=None, settle_count: int = 6,
@@ -361,7 +400,7 @@ class Timeline:
         clip = self.active(seconds)
         if clip is not None:
             frames = clip[3]
-            image, source = frames[min(len(frames) - 1, int((seconds - clip[0]) * self.fps))], "clip:turn" if clip[4] == "turn" else "clip"
+            image, source = frames[min(len(frames) - 1, int((seconds - clip[0]) * self.fps + 1e-6))], "clip:turn" if clip[4] == "turn" else "clip"
         else:
             if self.promised(seconds):
                 self.stalls += 1
@@ -373,11 +412,11 @@ class Timeline:
                 image, source = self.still, "still"
         if self._last is not None and source != self._last[1] and image is not None:
             if source.startswith("idle"):
-                # Back from a clip: clips end settled in the rest pose, which is where every
-                # idle loop starts, so restart the loop there and the join is a hard cut.
+                # Match the actual clip endpoint to a real idle pose. This avoids
+                # snapping back to frame zero when the rendered tail missed rest.
                 for name, loop in self.loops.items():
                     if source == f"idle:{name}":
-                        loop.cursor = 0
+                        loop.enter_from(self._last[0])
                         image = loop.frame()
             if self.transition_frames:
                 frames_for_switch = min(self.transition_frames, 4) if any("turn" in name for name in (self._last[1], source)) else self.transition_frames
@@ -385,6 +424,14 @@ class Timeline:
             elif self.join_blend_frames and self._last[0] is not None and self._last[0].shape == image.shape \
                     and join_difference(self._last[0], image) > self.join_threshold:
                 self._blend = (self._last[0], index, self.join_blend_frames)
+        clip_start = clip[0] if clip is not None else None
+        changed = self._last is not None and (source != self._last[1] or clip_start != self._last_clip_start)
+        if changed and image is not None and self._last[0] is not None and image.shape == self._last[0].shape:
+            difference = join_difference(self._last[0], image)
+            self.join_count += 1
+            self.join_delta_total += difference
+            self.join_delta_max = max(self.join_delta_max, difference)
+        self._last_clip_start = clip_start
         self._last = (image, source)
         if self._blend is not None and image is not None:
             since = index - self._blend[1]
@@ -405,6 +452,9 @@ class Timeline:
             if hi > lo:
                 offset = max(0, round((seconds + lo / self.audio_rate - start) * self.audio_rate))
                 portion = audio[offset: offset + hi - lo]
+                # Video selects the later clip even during its silent tail.
+                # Erase the earlier clip's audio over that same interval.
+                out[lo:hi] = 0
                 out[lo: lo + len(portion)] = portion
         return out
 
@@ -464,5 +514,22 @@ def head_start_required(reply_seconds: float, render_ratio: float, first_chunk_s
     """Smallest head start that keeps a reply of `reply_seconds` from stalling when the
     renderer produces `render_ratio` seconds of video per second (r) and the first chunk
     takes `first_chunk_seconds`. r >= 1 needs only the first chunk and the margin."""
-    deficit = max(0.0, reply_seconds * (1.0 - min(render_ratio, 1.0)))
+    if not math.isfinite(render_ratio) or render_ratio <= 0:
+        raise ValueError("render_ratio must be finite and positive")
+    deficit = max(0.0, reply_seconds * (1.0 / render_ratio - 1.0))
     return first_chunk_seconds + deficit + margin
+
+
+def playback_wait(reply_seconds: float, buffered_seconds: float, render_ratio: float,
+                  chunk_seconds: float, margin: float = 1.0) -> float:
+    """Wait from now for a known-duration reply, crediting already rendered media.
+
+    A chunk is unavailable until its render completes, so include a chunk of
+    production time. Fully rendered replies need no speculative safety delay.
+    """
+    if not math.isfinite(render_ratio) or render_ratio <= 0:
+        raise ValueError("render_ratio must be finite and positive")
+    remaining = max(0.0, reply_seconds - buffered_seconds)
+    if remaining <= 1e-6:
+        return 0.0
+    return max(0.0, remaining / render_ratio - reply_seconds + chunk_seconds / render_ratio) + margin
