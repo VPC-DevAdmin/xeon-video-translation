@@ -43,3 +43,40 @@ class NoiseGate:
     def status(self):
         return {"floor_rms": round(self.floor, 1), "threshold_rms": round(max(self.minimum_rms, self.floor * self.gain), 1),
                 "rejected_blocks": self.rejected, "calibrated": self.calibrated_seconds >= self.calibration}
+
+
+def update_echo_floor(previous, level, raw_voiced):
+    """Learn ambient/echo level only when the neural detector says non-speech.
+
+    A separate onset gate may still reject real speech while it accumulates
+    enough duration; using that rejection would learn the user's voice as echo.
+    """
+    return previous if raw_voiced else 0.9 * previous + 0.1 * level
+
+
+class BargeInGate:
+    """Require actual speech within a bounded phrase, allowing natural word gaps."""
+    def __init__(self, required=0.6, max_gap=0.5, window=1.5):
+        self.required, self.max_gap, self.window = required, max_gap, window
+        self.reset()
+
+    def reset(self):
+        self.voiced_seconds = self.quiet_seconds = self.age = 0.0
+
+    @property
+    def pending(self):
+        return self.voiced_seconds > 0
+
+    def speech(self, qualified, duration):
+        if self.pending:
+            self.age += duration
+            if self.age > self.window + 1e-9:
+                self.reset()
+        if qualified:
+            self.voiced_seconds += duration
+            self.quiet_seconds = 0.0
+        else:
+            self.quiet_seconds += duration
+            if self.quiet_seconds > self.max_gap + 1e-9:
+                self.reset()
+        return self.voiced_seconds + 1e-9 >= self.required

@@ -11,12 +11,59 @@ function summarize(run){
  const candidate=run.samples.at(-1)?.stats.find(x=>x.id===pair?.localCandidateId);
  const delta=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)?a-b:null;
  const m={fps:first&&last?(last.framesDecoded-first.framesDecoded)*1000/(last.at-first.at):null,width:last?.frameWidth,height:last?.frameHeight,lost:last?.packetsLost,dropped:last?.framesDropped,freezes:last?.freezeCount,steadyFreezes:steady&&last?last.freezeCount-steady.freezeCount:null,freezeSeconds:last?.totalFreezesDuration,route:candidate?`${candidate.candidateType}/${candidate.relayProtocol||candidate.protocol}`:null,ackAudioMs:delta(audio,micEnd),replyEventMs:delta(reply?.at,micEnd),replyAudioOnsetProxyMs:delta(replyAudio,micEnd),asrMs:delta(event('transcript')?.at,thinking?.at),llmMs:delta(event('reply')?.at,event('transcript')?.at),transcript:event('transcript')?.text||'',reply:event('reply')?.text||'',turns:run.events.filter(e=>e.type==='thinking').length,jitterBufferMs:first&&last?(last.jitterBufferDelay-first.jitterBufferDelay)*1000/(last.jitterBufferEmittedCount-first.jitterBufferEmittedCount):null,stalls:run.server?.metrics?.stalls,rendererErrors:run.server?.metrics?.renderer_errors,joinDeltaMax:run.server?.timeline?.join_delta_max,stages:run.server?.metrics?.turn_stages||[]};
+ const rtts=run.samples.flatMap(s=>{const id=s.stats.find(x=>x.type==='transport')?.selectedCandidatePairId;const p=s.stats.find(x=>x.id===id);return Number.isFinite(p?.currentRoundTripTime)?[p.currentRoundTripTime*1000]:[];});
+ m.maxRttMs=rtts.length?Math.max(...rtts):null;
+ m.decodeMsPerFrame=first&&last&&last.framesDecoded>first.framesDecoded&&Number.isFinite(last.totalDecodeTime)&&Number.isFinite(first.totalDecodeTime)?1000*(last.totalDecodeTime-first.totalDecodeTime)/(last.framesDecoded-first.framesDecoded):null;
+ const heaps=run.samples.map(s=>s.heapUsedBytes).filter(Number.isFinite);
+ m.browserHeapGrowthMiB=heaps.length>1?(heaps.at(-1)-heaps[0])/1048576:null; // diagnostic only; GC and retained test telemetry affect this
  const fail=[];if(run.error)fail.push(run.error);
  const gate=(ok,message)=>{if(!ok)fail.push(message);};
- gate(m.route==='relay/tcp','TCP relay not confirmed');gate(m.fps>=24,'Decoded FPS below 24 or absent');gate(m.width>=512&&m.height>=512,'Resolution below baseline');gate(m.lost===0&&m.dropped===0,'Lost packets or dropped frames');gate(m.steadyFreezes===0,'Steady playback freeze or missing data');gate(m.stalls===0&&m.rendererErrors===0,'Renderer stall/error or missing server metrics');
+ m.turnTcpVerified=!!(candidate?.relayProtocol==='tcp'&&(candidate.candidateType==='relay'||(candidate.candidateType==='prflx'&&candidate.url?.startsWith('turn:')&&candidate.url.includes('transport=tcp'))));gate(m.turnTcpVerified,'TCP relay not confirmed');gate(m.fps>=24,'Decoded FPS below 24 or absent');gate(m.width>=512&&m.height>=512,'Resolution below baseline');gate(m.lost===0&&m.dropped===0,'Lost packets or dropped frames');gate(m.steadyFreezes===0,'Steady playback freeze or missing data');gate(m.stalls===0&&m.rendererErrors===0,'Renderer stall/error or missing server metrics');
  gate(!run.events.some(e=>e.type==='error'),'Assistant error event');
- if(run.fixture.text){m.wer=wer(run.fixture.text,m.transcript);gate(m.wer<=.15,'Input transcript WER above 15%');gate(m.turns===1,'Expected one admitted utterance');gate(m.ackAudioMs!==null&&m.ackAudioMs<1500,'Acknowledgement audio missing or above 1.5 s');gate(m.replyEventMs!==null&&m.replyEventMs<8000,'Reply start missing or above 8 s');gate(run.events.some(e=>e.type==='listening'&&reply&&e.at>reply.at),'Reply did not complete');gate(!/\b(looked? (?:it|that) up|looking (?:it|that) up|new study|studies show|\d+\s*%)/i.test(m.reply),'Unsupported research claim needs review');gate(!run.events.some(e=>e.type==='speech_check'&&e.fallback),'Voice identity fallback');}
+ if(run.fixture.text){
+ const transcripts=run.events.filter(e=>e.type==='transcript');
+ m.wer=Math.max(...transcripts.map(e=>wer(run.fixture.text,e.text)),transcripts.length?0:1);
+ const expected=run.fixture.expectedTurns??1;
+ m.turnLatenciesMs=run.events.filter(e=>e.type==='thinking').map((e,i,all)=>{
+  const end=run.micActivity.filter(t=>t<e.at).at(-1);
+  const start=run.events.find(v=>v.type==='speaking'&&v.at>=e.at&&(!all[i+1]||v.at<all[i+1].at));
+  return delta(start?.at,end);
+ });
+ gate(transcripts.length===expected,'Missing or extra transcripts');
+ gate(m.turnLatenciesMs.length===expected&&m.turnLatenciesMs.every(v=>v!==null&&v<8000),'A turn reply is missing or above 8 s');
+gate(m.wer<=.15,'Input transcript WER above 15%');gate(m.turns===expected,'Unexpected admitted utterance count');gate(m.ackAudioMs!==null&&m.ackAudioMs<1500,'Acknowledgement audio missing or above 1.5 s');gate(m.replyEventMs!==null&&m.replyEventMs<8000,'Reply start missing or above 8 s');gate(run.events.some(e=>e.type==='listening'&&reply&&e.at>reply.at),'Reply did not complete');gate(!/\b(looked? (?:it|that) up|looking (?:it|that) up|new study|studies show|\d+\s*%)/i.test(m.reply),'Unsupported research claim needs review');gate(!run.events.some(e=>e.type==='speech_check'&&e.fallback),'Voice identity fallback');}
  else gate(m.turns===0&&!m.transcript&&!m.reply,'False activation on non-speech');
+ if(run.fixture.interruptAt!==undefined){
+  const groups=[];
+  for(const at of run.micActivity){const group=groups.at(-1);if(!group||at-group.at(-1)>1500)groups.push([at]);else group.push(at);}
+  const utterances=groups.filter(g=>g.at(-1)-g[0]>200);
+  const cue=utterances[1]?.[0];
+  m.interruptionMicOnset=cue??null;
+  gate(Number.isFinite(cue),'Second utterance onset not observed');
+  const speaking=run.events.filter(e=>e.type==='speaking'&&e.at<cue).at(-1);
+  const cancelled=run.events.find(e=>e.type==='listening'&&e.at>=cue);
+  const endedBefore=run.events.some(e=>e.type==='listening'&&speaking&&e.at>speaking.at&&e.at<cue);
+  m.interruptedDuringReply=!!speaking&&!endedBefore;
+  m.bargeInAdmissionMs=delta(cancelled?.at,cue);
+  const levels=run.audioLevels||[];
+  let stopped=null;
+  if(cancelled)for(let i=0;i<levels.length;i++){
+   if(levels[i].at<cancelled.at||levels[i].at>cancelled.at+2000||levels[i].rms>.015)continue;
+   const end=levels.findIndex((v,j)=>j>=i&&v.at>=levels[i].at+200);
+   if(end>=0&&levels.slice(i,end+1).every(v=>v.rms<=.015)){stopped=levels[i].at;break;}
+  }
+  m.audioStopAfterAdmissionMs=delta(stopped,cancelled?.at);
+  m.serverBargeIns=run.server?.metrics?.barge_ins??0;
+  gate(m.serverBargeIns>0,'Server did not confirm speech barge-in');
+  gate(m.interruptedDuringReply,'Interruption did not overlap a speaking reply; timing inconclusive');
+  gate(m.bargeInAdmissionMs!==null&&m.bargeInAdmissionMs<1500,'Speech barge-in not admitted within 1.5 s');
+  gate(m.audioStopAfterAdmissionMs!==null&&m.audioStopAfterAdmissionMs<300,'Old audio did not stop within 300 ms of interruption admission');
+ }
+ if(run.fixture.soakSeconds){
+  m.observedSeconds=first&&last?(last.at-first.at)/1000:0;
+  gate(m.observedSeconds>=run.fixture.soakSeconds,'Soak ended before its required duration');
+  gate(m.turnLatenciesMs?.every(v=>v!==null&&v<8000),'Soak turn missing or above 8 s');
+ }
  return {metrics:m,passed:fail.length===0,failures:fail,warnings:[...(m.freezes?['Startup or steady freeze recorded; inspect timing']:[]),...(m.jitterBufferMs>250?['Browser jitter buffer exceeds 250 ms']:[])],humanReviewRequired:['speaker likeness','mouth/teeth and ghosting','lip sync','prosody','factual correctness beyond narrow automated checks']};
 }
 module.exports={wer,summarize};

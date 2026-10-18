@@ -189,3 +189,165 @@ outputs/assistant-e2e-oct17/review/review.html (baseline/accepted recordings)
 outputs/assistant-e2e-oct17/accepted/summary.json (combined accepted summaries)
 outputs/assistant-e2e-oct17/baseline, candidate, final, repeat (earlier evidence)
 outputs/assistant-e2e-oct17/qualified and qualified-repeat (wrapper evidence)
+
+Expanded qualification (October 17)
+Run with ASSISTANT_TEST_EXPANDED=true ASSISTANT_TEST_REPEATS=1
+bash scripts/test-assistant-remote.sh. Requires numpy in ASSISTANT_TEST_PYTHON.
+ASSISTANT_TEST_SOAK_SECONDS=1800 selects a 30-minute repeated-turn soak; the
+initial measured soak is five minutes. This is an opt-in live GPU test and
+requires the assistant to be idle. It does not evict an existing conversation.
+
+Expanded cases use three pinned MUSAN recordings (hashes, attribution and
+licenses in frontend/tests/live/noise-sources.json), noise-only inputs, speech
+mixed at 20/10/0 dB nominal file-level SNR, overlapping speech, and repeated
+turns. Browser echo cancellation/noise suppression/AGC remain enabled, so the
+nominal SNR is not the post-processing SNR. Recorded environmental noise is
+not a substitute for a physical speaker/microphone room test, background TV,
+competing talkers, accents, different prompts, or multiple browsers.
+
+Interruption timing uses observed microphone utterance onset; Chromium's file
+capture clock can precede getUserMedia completion. The test requires a reply
+still playing at that onset, admission within 1.5 s, and at least 200 ms of
+quiet received audio beginning within 300 ms of admission. This cannot prove
+semantic cancellation of every old phoneme. Every reply, including later turns,
+must begin within 8 s. A TCP TURN URL and relayProtocol=tcp are required when
+Chromium reports a peer-reflexive local candidate instead of relay.
+
+Recordings stream to disk instead of accumulating a whole long session in
+browser memory. Validate the WebM header and both media tracks with ffprobe;
+recording failures fail the run. MIME codec lists contain commas: parse the
+;base64, marker, not the first comma. Fixtures include trailing silence to keep
+EOF outside the measurement period. Keep initial failed results for comparison.
+
+Offline quality checks
+experiments/assistant_quality/prepare.py extracts only delivered speaking
+windows from raw.json + received.webm, with synchronized video/audio cuts.
+run.py runs CUDA ArcFace against the configured persona portrait and a different
+person control, then CUDA StableSyncNet on the same speech windows for every
+candidate offset. It records model/reference/input hashes and face coverage.
+A deliberate 320 ms audio-advance control must be recovered before interpreting
+an offset. It records per-window offsets to expose inconsistent alignment.
+compare.py compares equivalent-content runs with matching model/reference hashes.
+These are diagnostics, not a universal pass certificate: shift recovery checks
+sensitivity, not absolute lag calibration or human naturalness. Do not shift
+production audio based on one learned score. Review teeth, ghosting, expression,
+voice and transitions. Face identity is against the configured portrait. This
+persona uses the Craig Gutsy stock voice, not an original-person voice clone.
+
+Use the existing polyglot-demo/lipsync-latentsync:gpu image with an explicitly
+available GPU, models/jobs mounted read-only, scripts/configs mounted read-only,
+and an output directory mounted at /eval. Mount scripts/ab/configs under
+/bench/configs and run.py under /bench; pass --manifest /eval/manifest.json
+--out /eval/scores.json --config /bench/configs/syncnet_16_pixel_attn.yaml.
+Limit CPU threads and run offline scoring separately from latency qualification
+because host CPU and disk are shared even when GPU indices differ. No evaluator
+packages are installed into the production assistant.
+
+Speech-admission remediation
+The stricter early-overlap test exposed a missed interruption: overlap at the
+browser was not enough, and server barge_ins remained zero. The onset gate
+intentionally returns false while accumulating speech; consume previously used
+that false result to update the echo floor with the user's own speech. The fix
+updates echo level only when the raw detector says non-speech. Existing energy,
+SNR, sustained-onset and barge-in-duration thresholds are retained. Physical
+speaker/microphone echo testing remains necessary; digital fixture injection
+cannot certify room acoustics or echo cancellation.
+
+Extraction timing
+Set both prepared track origins to zero on the common cut timeline (fps
+start_time=0 and audio resampling first_pts=0). Otherwise splitting a mux with a
+40 ms video start into independent MP4/WAV can bias SyncNet by one frame. Store
+and verify these origins. Initial diagnostic scores produced before this fix
+are retained as preliminary evidence, not final alignment measurements.
+
+The final interruption fixture triggers its second utterance 800 ms after the
+first speaking event, rather than at a fixed wall-clock offset. This avoids
+mistaking cancellation during thinking for a speech barge-in when the chosen
+acknowledgement changes reply timing. The injected utterance is mixed into the
+outbound microphone stream after Chromium microphone processing; this is a
+server/transport interruption test, not an acoustic AEC test. Its file hash and
+injection timestamp are saved, and measured microphone onset plus server
+barge_ins confirmation remain mandatory. Earlier fixed-time attempts remain
+visible as failures/inconclusive tests; they are not reclassified as passes.
+
+Second speech-admission iteration (rejected)
+An experimental candidate preserved accumulated voiced duration across 120 ms
+syllable gaps. It did not improve the measured interruption latency and was
+removed locally and rolled back on XE7740. Its failed runs remain in gap-candidate.
+A direct trace then showed the warm-up file has roughly .9 s of background audio
+before the neural detector identifies speech. The sound-onset measurement was
+counting this as speech-admission latency. Do not lower production thresholds
+to compensate for ambiguous test input.
+
+The expanded wrapper now generates a clean, verified interruption utterance with
+the existing GPU speech service, retaining verification results and a SHA256.
+ASSISTANT_TEST_INTERRUPTION_SPEECH can instead point to a saved clean PCM16/16k
+utterance of the same text for exact replay. The warm-up input remains available
+as interrupt-noisy-lead, a separate stress case. Fixed noise and mixture fixtures
+are unchanged. This ruled out the short-gap candidate as a measured improvement on that fixture.
+
+Bounded phrase candidate
+The clean verified fixture exposed a separate reproducible failure: the old
+consecutive-speech rule rejected natural word pauses, eventually admitting only
+the end of the sentence. Offline replay admitted no complete barge-in. A bounded
+phrase gate retains the 600 ms requirement but accumulates it within 1.5 s, resets
+after a gap over .5 s, and never counts silence as speech. The same offline
+fixture is admitted at 1.16 s. It freezes echo estimation while pending, uses
+the existing continuation energy threshold, and keeps two seconds of microphone
+pre-roll so admission does not discard the initial words. Sparse bursts and long
+pauses have explicit rejection tests. This is the v3 live candidate; the .12 s
+gap experiment is not its behavior. Physical echo/competing-speaker tests remain
+separate qualification work.
+
+Qualification results, 2026-10-17 (bounded phrase v3)
+- Both event-driven clean interruptions retained every input word (WER 0),
+  confirmed server barge-in, and admitted speech in 1428 / 1427 ms. Old audio
+  became quiet 193 / 211 ms later. No packet loss, dropped frames, freezes or
+  renderer stalls in those two runs. One follow-up reply took 8137 ms and failed
+  the unchanged 8 s gate; the other run passed all live gates.
+- Three recorded-noise-only cases passed with zero false turns and zero freezes.
+- Continuous 10 dB nominal noise soak ran 306.459 measured seconds, admitted
+  exactly six turns, WER 0. Replies: 4591, 6345, 7478, 6175, 7451, 5108 ms.
+  No lost/dropped frames or renderer stalls/errors; 24.98 decoded fps.
+  FAILED smooth-playback gate: two freezes totaling .963 s. At their reporting
+  point (37.33 s), RTT rose from 94 to 707 ms and reported incoming bandwidth
+  fell from 2.4 Mb/s to .36 Mb/s; it recovered to 68 ms shortly afterward.
+  This supports transport delay as the cause, not definitive packet-level proof.
+  Do not increase the safe buffer or reduce image quality to hide this failure.
+- Local validation: 74 ingest tests passed, one optional Silero test skipped;
+  10 Node runner tests passed. Run pytest from services/ingest-webrtc so app
+  imports resolve. Shell syntax, Python parsing and git diff whitespace pass.
+- A concurrent manual session caused a separate 429 run. The runner preserved
+  that failure and did not evict the user. It was rerun after the user finished.
+
+Latency and quality limits
+Current FlashHead Pro is compiled and warm; measured render EMA is about 1.17 s
+per 1.12 s chunk. Safe scheduling and natural acknowledgement transitions add
+variable delay. No model, encoding, resolution, animation or safe-buffer quality
+setting was downgraded in this update. Remaining work is targeted scheduling/
+render headroom and transport stability, plus physical room/echo tests and varied
+conversation content. Five-minute repeated greetings are not a long-duration
+production qualification. Short join ghosting remains a visual review item.
+
+Final GPU video diagnostics
+Eleven speaking windows were extracted on a common zero-origin timeline from
+one previous baseline, four current interruption responses and six noisy-soak
+responses. CUDA ArcFace found a face in 100% of sampled frames. Baseline mean
+cosine to the persona was .868; current windows ranged .864-.925. These are
+content-dependent similarities, not percentages or proof of improved likeness.
+Generated replies differ, so deltas are descriptive rather than a controlled
+same-content quality improvement claim.
+StableSyncNet recovered the deliberate 320 ms audio advance in all 11 windows.
+Preferred whole-clip offsets ranged -80 to +160 ms (baseline +80 ms); individual
+window spread is retained in scores.json. Positive compares the mouth with later
+audio. Short cancelled responses and transitions affect estimates. No automatic
+production AV shift was applied. Inspect naturalness, mouth/teeth and brief
+transition ghosting independently. Final policy assistant-received-segments-v2
+supersedes the preliminary score with a 40 ms extraction-origin bias.
+
+CUDA XTTS speaker consistency also completed all 11 received-audio samples.
+Every sample scored closer to the configured stock-voice preview than the
+explicit different-voice control. This does not certify original-person cloning,
+prosody or naturalness. Exact scores and hashes are in quality-final/voice.json.
+Review artifacts: /Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/
+assistant-expanded-oct17/review.html (recordings, failures and final diagnostics).

@@ -1,0 +1,40 @@
+{
+  "corpus": "MUSAN",
+  "authors": "David Snyder, Guoguo Chen, Daniel Povey",
+  "corpus_license": "CC BY 4.0",
+  "subset_license": "Public-domain recordings per subset LICENSE",
+  "upstream": "https://www.openslr.org/17/",
+  "mirror_revision": "3edcfdf89b56dbe6a395ff29f9c29489e03d1321",
+  "files": [
+    {
+      "file": "LICENSE",
+      "url": "https://huggingface.co/datasets/FluidInference/musan/resolve/3edcfdf89b56dbe6a395ff29f9c29489e03d1321/noise/free-sound/LICENSE",
+      "sha256": "2976652933421a46f0d2099811529973adc385113b21802cc7b5c764829a672d",
+      "bytes": 109
+    },
+    {
+      "file": "ANNOTATIONS",
+      "url": "https://huggingface.co/datasets/FluidInference/musan/resolve/3edcfdf89b56dbe6a395ff29f9c29489e03d1321/noise/free-sound/ANNOTATIONS",
+      "sha256": "c068b7fa2aa5c10734731218b6582f4e395137e4142bb6f37c7634db86db769b",
+      "bytes": 833
+    },
+    {
+      "file": "noise-free-sound-0232.wav",
+      "url": "https://huggingface.co/datasets/FluidInference/musan/resolve/3edcfdf89b56dbe6a395ff29f9c29489e03d1321/noise/free-sound/noise-free-sound-0232.wav",
+      "sha256": "be147d201bc97d3456ada4b08806ca6aa6b133fedb80d1b96f7e3aca2083a764",
+      "bytes": 1417294
+    },
+    {
+      "file": "noise-free-sound-0840.wav",
+      "url": "https://huggingface.co/datasets/FluidInference/musan/resolve/3edcfdf89b56dbe6a395ff29f9c29489e03d1321/noise/free-sound/noise-free-sound-0840.wav",
+      "sha256": "5f816c46d79351046e00cc04f8319dd6a7471e82df61cc592f31d7c424b4599a",
+      "bytes": 2246156
+    },
+    {
+      "file": "noise-free-sound-0671.wav",
+      "url": "https://huggingface.co/datasets/FluidInference/musan/resolve/3edcfdf89b56dbe6a395ff29f9c29489e03d1321/noise/free-sound/noise-free-sound-0671.wav",
+      "sha256": "64fb9e181108a931758c73f72751f29c7b949024e430226c7dd84a9cc314be3e",
+      "bytes": 2246156
+    }
+  ]
+}

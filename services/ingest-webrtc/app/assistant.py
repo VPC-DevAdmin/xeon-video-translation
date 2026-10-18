@@ -1224,7 +1224,7 @@ class Assistant:
 
     async def consume(self, track):
         from .vad import Detector
-        from .noise_gate import NoiseGate
+        from .noise_gate import NoiseGate, BargeInGate, update_echo_floor
         gate = NoiseGate(window=float(os.getenv("ASSISTANT_NOISE_WINDOW", "5")),
                          snr_db=float(os.getenv("ASSISTANT_NOISE_SNR_DB", "8")),
                          minimum_rms=float(os.getenv("ASSISTANT_NOISE_MIN_RMS", "150")))
@@ -1242,32 +1242,33 @@ class Assistant:
         barge_in = float(os.getenv("ASSISTANT_BARGE_IN_SECONDS", "0.6"))
         barge_in_gain = float(os.getenv("ASSISTANT_BARGE_IN_GAIN", "2.0"))
         resampler = av.AudioResampler(format="s16", layout="mono", rate=16000)
-        preroll = deque(maxlen=40)  # retain consonants during sustained-onset / barge-in admission
+        preroll = deque(maxlen=100)  # retain the complete onset across the bounded 1.5 s barge-in window
         utterance, silence, total, active = [], 0.0, 0.0, False
-        candidate, echo_level = 0.0, 0.0
+        barge_gate, echo_level = BargeInGate(barge_in), 0.0
         try:
             while True:
                 frame = await track.recv()
                 for audio_frame in resampler.resample(frame):
                     samples = audio_frame.to_ndarray().reshape(-1).copy()
                     duration = len(samples) / 16000
-                    voiced = detector.speech(samples)
+                    raw_voiced = detector.speech(samples)
                     level = float(np.sqrt(np.mean(samples.astype(np.float32) ** 2)))
                     speaking = self.timeline.active(self.timeline.now()) is not None
-                    voiced = gate.speech(level, duration, voiced, active=active, playback=speaking)
+                    if not speaking:
+                        barge_gate.reset()
+                    voiced = gate.speech(level, duration, raw_voiced, active=active or barge_gate.pending, playback=speaking)
                     self.metrics["noise_gate"] = gate.status()
                     if speaking and not active and self.timeline.now() - self.last_playout_start < 0.4:
                         preroll.append(samples)
                         continue
                     if speaking and not active:
                         # Track how loud the echo is; only sustained, clearly louder sound starts a turn.
-                        if not voiced:
-                            echo_level = 0.9 * echo_level + 0.1 * level
-                            candidate = 0.0
-                        else:
-                            echo_level = max(echo_level, 0.0)
-                            candidate = candidate + duration if level > barge_in_gain * max(echo_level, 50.0) else 0.0
-                        if candidate < barge_in:
+                        if not voiced and not barge_gate.pending:
+                            # Admission onset is not evidence of non-speech. Freeze
+                            # the floor during a pending utterance and its word gaps.
+                            echo_level = update_echo_floor(echo_level, level, raw_voiced)
+                        qualified = voiced and level > barge_in_gain * max(echo_level, 50.0)
+                        if not barge_gate.speech(qualified, duration):
                             preroll.append(samples)
                             continue
                         self.metrics["barge_ins"] = self.metrics.get("barge_ins", 0) + 1
@@ -1276,7 +1277,7 @@ class Assistant:
                         utterance = list(preroll)
                         total = sum(len(x) for x in utterance) / 16000
                         active = True
-                        candidate = 0.0
+                        barge_gate.reset()
                     if active:
                         utterance.append(samples)
                         total += duration

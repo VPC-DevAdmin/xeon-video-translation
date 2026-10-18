@@ -41,3 +41,40 @@ def test_vad_and_sustained_onset_required_and_quieter_syllables_continue():
     assert gate.speech(400, .02, True)
     assert gate.speech(160, .02, True, active=True)
     assert not gate.speech(100, .02, False, active=True)
+
+
+def test_onset_speech_cannot_poison_echo_floor():
+    from app.noise_gate import update_echo_floor
+    gate = NoiseGate()
+    feed(gate, 50, 1)
+    echo = 50.0
+    for _ in range(8):
+        assert not gate.speech(2000, .02, True, playback=True)
+        echo = update_echo_floor(echo, 2000, raw_voiced=True)
+    assert echo == 50
+    assert gate.speech(2000, .02, True, playback=True)
+    assert 2000 > 2 * echo
+    assert update_echo_floor(echo, 100, raw_voiced=False) == pytest.approx(55)
+
+
+def test_barge_in_counts_speech_not_word_gaps():
+    from app.noise_gate import BargeInGate
+    gate = BargeInGate()
+    for _ in range(18):assert not gate.speech(True, .02)
+    for _ in range(20):assert not gate.speech(False, .02)
+    assert gate.pending
+    for _ in range(11):assert not gate.speech(True, .02)
+    assert gate.speech(True, .02)
+
+
+def test_barge_in_rejects_sparse_bursts_and_long_pauses():
+    from app.noise_gate import BargeInGate
+    gate = BargeInGate()
+    for _ in range(12):
+        for _ in range(4):assert not gate.speech(True, .02)
+        for _ in range(20):assert not gate.speech(False, .02)
+    gate.reset()
+    for _ in range(20):assert not gate.speech(True, .02)
+    for _ in range(26):assert not gate.speech(False, .02)
+    assert not gate.pending
+    for _ in range(20):assert not gate.speech(True, .02)

@@ -2,6 +2,7 @@
 const {chromium}=require('@playwright/test');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {summarize}=require('./metrics.cjs');
+const {decodeRecordingChunk,verifyRecording}=require('./recording.cjs');
 const args={};for(let i=2;i<process.argv.length;i+=2)args[process.argv[i].replace(/^--/,'')]=process.argv[i+1];
 for(const k of ['url','persona','fixtures','out'])if(!args[k])throw Error(`Missing --${k}`);
 if(!Number.isInteger(Number(args.repeats||1))||Number(args.repeats||1)<1)throw Error('--repeats must be a positive integer');
@@ -14,16 +15,29 @@ runs: for(let repeat=0;repeat<Number(args.repeats||1);repeat++)for(const name of
  const fixture=fixtures[name];if(!fixture)throw Error(`Unknown fixture ${name}`);
  const label=`${name}-${repeat+1}`,dir=path.join(out,label);fs.mkdirSync(dir,{recursive:true});
  const browser=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',`--use-file-for-fake-audio-capture=${fixture.wav}%noloop`]});
- const page=await browser.newPage();let session,busy=false;let run={name,repeat,fixture,samples:[],events:[],micActivity:[],audioActivity:[],startedAt:new Date().toISOString(),browserVersion:browser.version(),fixtureSha256:crypto.createHash('sha256').update(fs.readFileSync(fixture.wav)).digest('hex'),revision:args.revision||'unspecified'};
+ const page=await browser.newPage();let session,busy=false;let run={httpErrors:[],name,repeat,fixture,samples:[],events:[],micActivity:[],audioActivity:[],startedAt:new Date().toISOString(),browserVersion:browser.version(),fixtureSha256:crypto.createHash('sha256').update(fs.readFileSync(fixture.wav)).digest('hex'),interruptionSha256:fixture.interruptionWav?crypto.createHash('sha256').update(fs.readFileSync(fixture.interruptionWav)).digest('hex'):null,revision:args.revision||'unspecified'};
  // Keep the session ID even when navigation/negotiation fails; always await DELETE.
- page.on('response',async r=>{if(r.status()===429)busy=true;if(r.request().method()==='POST'&&new URL(r.url()).pathname==='/ingest/assistant/sessions'&&r.ok()){try{session=(await r.json()).session_id;}catch{}}});
- await page.addInitScript(()=>{
-  window.probe={events:[],peers:[],micActivity:[],audioActivity:[],contexts:[],frames:[]};
-  function monitor(stream,key){const ac=new AudioContext();window.probe.contexts.push(ac);void ac.resume();const source=ac.createMediaStreamSource(stream),analyser=ac.createAnalyser();analyser.fftSize=1024;source.connect(analyser);const data=new Float32Array(1024);const timer=setInterval(()=>{if(stream.getAudioTracks().every(t=>t.readyState==='ended')){clearInterval(timer);void ac.close();return;}analyser.getFloatTimeDomainData(data);let sum=0;for(const x of data)sum+=x*x;if(Math.sqrt(sum/data.length)>.015)window.probe[key].push(Date.now());},20);}
-  const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async c=>{const s=await gum(c);window.probe.captureAt=Date.now();monitor(s,'micActivity');return s;};
+ page.on('response',async r=>{if(r.status()===429){busy=true;run.httpErrors.push({status:429,path:new URL(r.url()).pathname});}if(r.request().method()==='POST'&&new URL(r.url()).pathname==='/ingest/assistant/sessions'&&r.ok()){try{session=(await r.json()).session_id;}catch{}}});
+ await page.addInitScript(({interruptionAudio,interruptDelay})=>{
+  window.probe={events:[],peers:[],micActivity:[],audioActivity:[],contexts:[],frames:[],audioLevels:[]};
+  function monitor(stream,key){const ac=new AudioContext();window.probe.contexts.push(ac);void ac.resume();const source=ac.createMediaStreamSource(stream),analyser=ac.createAnalyser();analyser.fftSize=1024;source.connect(analyser);const data=new Float32Array(1024);const timer=setInterval(()=>{if(stream.getAudioTracks().every(t=>t.readyState==='ended')){clearInterval(timer);void ac.close();return;}analyser.getFloatTimeDomainData(data);let sum=0;for(const x of data)sum+=x*x;const rms=Math.sqrt(sum/data.length);if(key==='audioActivity')window.probe.audioLevels.push({at:Date.now(),rms});if(rms>.015)window.probe[key].push(Date.now());},20);}
+  const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async c=>{
+   const s=await gum(c);window.probe.captureAt=Date.now();let microphone=s;
+   if(interruptionAudio){
+    // Event-driven fixture injection after Chromium's microphone processing.
+    // This tests the server/transport barge-in path, not acoustic echo cancellation.
+    const ac=new AudioContext();window.probe.contexts.push(ac);await ac.resume();
+    const destination=ac.createMediaStreamDestination();ac.createMediaStreamSource(s).connect(destination);
+    const bytes=Uint8Array.from(atob(interruptionAudio),c=>c.charCodeAt(0));const buffer=await ac.decodeAudioData(bytes.buffer);
+    microphone=new MediaStream([...destination.stream.getAudioTracks(),...s.getVideoTracks()]);
+    microphone.getAudioTracks()[0].addEventListener('ended',()=>{s.getTracks().forEach(t=>t.stop());void ac.close();});
+    window.probe.injectInterruption=()=>{if(window.probe.injectionAt)return;const source=ac.createBufferSource();source.buffer=buffer;source.connect(destination);source.start(ac.currentTime+interruptDelay);window.probe.injectionAt=Date.now()+interruptDelay*1000;};
+   }
+   monitor(microphone,'micActivity');return microphone;
+  };
   const PC=window.RTCPeerConnection;
-  window.RTCPeerConnection=class extends PC{constructor(c){super(c);window.probe.peers.push(this);this.addEventListener('track',e=>{if(e.track.kind==='audio')monitor(new MediaStream([e.track]),'audioActivity');});}createDataChannel(...a){const d=super.createDataChannel(...a);d.addEventListener('message',e=>{try{window.probe.events.push({at:Date.now(),...JSON.parse(e.data)});}catch{}});return d;}};
- });
+  window.RTCPeerConnection=class extends PC{constructor(c){super(c);window.probe.peers.push(this);this.addEventListener('track',e=>{if(e.track.kind==='audio')monitor(new MediaStream([e.track]),'audioActivity');});}createDataChannel(...a){const d=super.createDataChannel(...a);d.addEventListener('message',e=>{try{const event=JSON.parse(e.data);window.probe.events.push({at:Date.now(),...event});if(event.type==='speaking')window.probe.injectInterruption?.();}catch{}});return d;}};
+ },{interruptionAudio:fixture.interruptionWav?fs.readFileSync(fixture.interruptionWav).toString('base64'):null,interruptDelay:fixture.interruptAfterReplySeconds??.8});
  try{
   const warmDeadline=Date.now()+120000;
   while(true){
@@ -40,20 +54,23 @@ runs: for(let repeat=0;repeat<Number(args.repeats||1);repeat++)for(const name of
   const timing=await page.evaluate(()=>({captureAt:window.probe.captureAt,now:Date.now()}));
   if(fixture.text&&timing.now-timing.captureAt>=fixture.speechStart*1000)throw Error('Connection consumed fixture lead-in; rerun cold-start case with longer lead');
   await page.evaluate(()=>{const v=document.querySelector('video[aria-label="Assistant video"]');if(v?.requestVideoFrameCallback){const tick=(now,m)=>{window.probe.frames.push({at:Date.now(),mediaTime:m.mediaTime,presentedFrames:m.presentedFrames});v.requestVideoFrameCallback(tick);};v.requestVideoFrameCallback(tick);}});
-  if(args.record==='true')await page.evaluate(()=>{const v=document.querySelector('video[aria-label="Assistant video"]');window.probe.chunks=[];const r=window.probe.recorder=new MediaRecorder(v.srcObject);r.ondataavailable=e=>{if(e.data.size)window.probe.chunks.push(e.data);};r.start(1000);});
+  if(args.record==='true')fs.writeFileSync(path.join(dir,'received.webm'),Buffer.alloc(0));
+  await page.exposeFunction('__appendRecordingChunk', data=>fs.appendFileSync(path.join(dir,'received.webm'),decodeRecordingChunk(data)));
+  if(args.record==='true')await page.evaluate(()=>{const v=document.querySelector('video[aria-label="Assistant video"]');window.probe.recordWrites=Promise.resolve();window.probe.recordingAt=Date.now();const r=window.probe.recorder=new MediaRecorder(v.srcObject);r.ondataavailable=e=>{if(e.data.size)window.probe.recordWrites=window.probe.recordWrites.then(async()=>{const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(e.data);});await window.__appendRecordingChunk(data);});};r.start(1000);});
   const deadline=Date.now()+fixture.timeout*1000;
   while(Date.now()<deadline){
-   const sample=await page.evaluate(async()=>{let stats=[];(await window.probe.peers[0].getStats()).forEach(s=>{if(['inbound-rtp','outbound-rtp','media-source','transport','candidate-pair','local-candidate','codec'].includes(s.type))stats.push(s);});return {at:Date.now(),stats,completed:window.probe.events.find(e=>e.type==='listening'&&window.probe.events.some(s=>s.type==='speaking'&&s.at<e.at))?.at};});run.samples.push(sample);
-   if(fixture.text&&sample.completed&&Date.now()-sample.completed>4000)break;
+   const sample=await page.evaluate(async()=>{let stats=[];(await window.probe.peers[0].getStats()).forEach(s=>{if(['inbound-rtp','outbound-rtp','media-source','transport','candidate-pair','local-candidate','codec'].includes(s.type))stats.push(s);});return {at:Date.now(),heapUsedBytes:performance.memory?.usedJSHeapSize,stats,completed:window.probe.events.find(e=>e.type==='listening'&&window.probe.events.some(s=>s.type==='speaking'&&s.at<e.at))?.at};});run.samples.push(sample);
+   if(run.samples.length%30===0)console.log(JSON.stringify({progress:name,seconds:run.samples.length,completed:!!sample.completed}));
+   if(!fixture.sustained&&fixture.text&&sample.completed&&Date.now()-sample.completed>4000)break;
    await page.waitForTimeout(1000);
   }
   if(session){const r=await page.request.get(`${args.url}/ingest/assistant/sessions/${session}`);if(!r.ok())throw Error(`Status HTTP ${r.status()}`);run.server=await r.json();}
   await page.screenshot({path:path.join(dir,'playback.png')});
  }catch(e){run.error=String(e);}
  finally{
-  try{Object.assign(run,await page.evaluate(()=>({events:window.probe.events,micActivity:window.probe.micActivity,audioActivity:window.probe.audioActivity,frames:window.probe.frames})));}catch{}
-  if(args.record==='true')try{const data=await page.evaluate(async()=>{const p=window.probe;if(!p.recorder)return null;await new Promise(resolve=>{p.recorder.onstop=resolve;p.recorder.stop();});return Array.from(new Uint8Array(await new Blob(p.chunks).arrayBuffer()));});if(data)fs.writeFileSync(path.join(dir,'received.webm'),Buffer.from(data));}catch(e){run.recordingError=String(e);}
-  if(session)try{const r=await page.request.delete(`${args.url}/ingest/assistant/sessions/${session}`);if(!r.ok())run.error=`Session cleanup HTTP ${r.status()}`;}catch(e){run.error=`Cleanup failed: ${e}`;}
+  try{Object.assign(run,await page.evaluate(()=>({events:window.probe.events,micActivity:window.probe.micActivity,audioActivity:window.probe.audioActivity,frames:window.probe.frames,audioLevels:window.probe.audioLevels,captureAt:window.probe.captureAt,recordingAt:window.probe.recordingAt,injectionAt:window.probe.injectionAt})));}catch{}
+  if(args.record==='true')try{await page.evaluate(async()=>{const p=window.probe;if(!p.recorder)throw Error('Recorder did not start');await new Promise(resolve=>{p.recorder.onstop=resolve;p.recorder.stop();});await p.recordWrites;});verifyRecording(path.join(dir,'received.webm'));}catch(e){run.error=[run.error,`Recording failed: ${e}`].filter(Boolean).join("; ");}
+  if(session)try{const r=await page.request.delete(`${args.url}/ingest/assistant/sessions/${session}`);if(!r.ok())run.error=[run.error,`Session cleanup HTTP ${r.status()}`].filter(Boolean).join("; ");}catch(e){run.error=[run.error,`Cleanup failed: ${e}`].filter(Boolean).join("; ");}
   await browser.close();
   const summary=summarize(run);fs.writeFileSync(path.join(dir,'raw.json'),JSON.stringify(run,null,2));fs.writeFileSync(path.join(dir,'summary.json'),JSON.stringify(summary,null,2));results.push({name,repeat,...summary});fs.writeFileSync(path.join(out,'summary.json'),JSON.stringify(results,null,2));console.log(JSON.stringify({name,repeat,...summary}));
  }

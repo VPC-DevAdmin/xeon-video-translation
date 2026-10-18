@@ -38,16 +38,30 @@ done
 [[ "$ready" == 1 ]] || { echo 'Test tunnel did not become ready.' >&2; exit 2; }
 ssh -o BatchMode=yes -o ConnectTimeout=12 -o ControlMaster=no -o ControlPath=none "$remote" \
   'docker exec polyglot-ingest-webrtc cat /models/avatar-warmup/speech.wav' >"$out/speech.wav"
-python3 "$repo/frontend/tests/live/make-fixtures.py" --speech "$out/speech.wav" \
-  --text 'Good morning everyone and thank you for joining today.' --out "$out/fixtures"
+python_bin=${ASSISTANT_TEST_PYTHON:-python3}
+if [[ "${ASSISTANT_TEST_EXPANDED:-false}" == true ]]; then
+  "$python_bin" "$repo/frontend/tests/live/fetch-noise.py" --out "$out/noise"
+  interruption=${ASSISTANT_TEST_INTERRUPTION_SPEECH:-"$out/interruption.wav"}
+  if [[ -z "${ASSISTANT_TEST_INTERRUPTION_SPEECH:-}" ]]; then
+    "$python_bin" "$repo/frontend/tests/live/make-interruption.py" --url "http://127.0.0.1:$port" --persona "$persona" --out "$out"
+  fi
+  "$python_bin" "$repo/frontend/tests/live/expand-fixtures.py" --speech "$out/speech.wav" \
+    --text 'Good morning everyone and thank you for joining today.' --noise-dir "$out/noise" \
+    --out "$out/fixtures" --interruption-speech "$interruption" --soak-seconds "${ASSISTANT_TEST_SOAK_SECONDS:-300}"
+  default_cases=real-0232,real-0671,real-0840,real-speech-20,real-speech-10,real-speech-0,interrupt,soak,soak-noise
+else
+  "$python_bin" "$repo/frontend/tests/live/make-fixtures.py" --speech "$out/speech.wav" \
+    --text 'Good morning everyone and thank you for joining today.' --out "$out/fixtures"
+  default_cases=voice,quiet,noise,noisy-voice
+fi
 # Hash the running files, not just the local checkout, without reading secrets.
 ssh -o BatchMode=yes -o ConnectTimeout=12 -o ControlMaster=no -o ControlPath=none "$remote" \
-  'docker exec polyglot-ingest-webrtc sha256sum /app/app/assistant.py /app/app/timeline.py /app/app/main.py && docker exec polyglot-backend sha256sum /app/app/api/assistant.py' >"$out/deployed-sha256.txt"
+  'docker exec polyglot-ingest-webrtc sha256sum /app/app/assistant.py /app/app/noise_gate.py /app/app/timeline.py /app/app/main.py && docker exec polyglot-backend sha256sum /app/app/api/assistant.py' >"$out/deployed-sha256.txt"
 revision=$(git -C "$repo" rev-parse --short HEAD)
 # This labels the harness source. Server release identity must also be recorded
 # by the deployer; local HEAD alone is not proof of the remote deployed revision.
 node "$repo/frontend/tests/live/assistant-e2e.cjs" --url "http://127.0.0.1:$port" \
   --persona "$persona" --fixtures "$out/fixtures/manifest.json" --out "$out/results" \
-  --cases "${ASSISTANT_TEST_CASES:-voice,quiet,noise,noisy-voice}" \
+  --cases "${ASSISTANT_TEST_CASES:-$default_cases}" \
   --repeats "${ASSISTANT_TEST_REPEATS:-2}" --revision "harness-$revision" \
   --record "${ASSISTANT_TEST_RECORD:-true}"
