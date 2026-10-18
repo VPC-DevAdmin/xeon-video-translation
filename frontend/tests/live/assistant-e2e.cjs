@@ -6,6 +6,8 @@ const {decodeRecordingChunk,verifyRecording}=require('./recording.cjs');
 const args={};for(let i=2;i<process.argv.length;i+=2)args[process.argv[i].replace(/^--/,'')]=process.argv[i+1];
 for(const k of ['url','persona','fixtures','out'])if(!args[k])throw Error(`Missing --${k}`);
 if(!Number.isInteger(Number(args.repeats||1))||Number(args.repeats||1)<1)throw Error('--repeats must be a positive integer');
+if(!['tcp','udp','direct'].includes(args.transport||'tcp'))throw Error('Invalid --transport');
+if(args.transport==='udp'&&!/^turn:[^/]+\?transport=udp$/.test(args['turn-url']||''))throw Error('UDP requires an explicit --turn-url');
 const out=path.resolve(args.out);fs.mkdirSync(out,{recursive:true});
 const fixtures=JSON.parse(fs.readFileSync(args.fixtures));
 const cases=(args.cases||'voice,quiet,noise,noisy-voice').split(',');
@@ -15,10 +17,10 @@ runs: for(let repeat=0;repeat<Number(args.repeats||1);repeat++)for(const name of
  const fixture=fixtures[name];if(!fixture)throw Error(`Unknown fixture ${name}`);
  const label=`${name}-${repeat+1}`,dir=path.join(out,label);fs.mkdirSync(dir,{recursive:true});
  const browser=await chromium.launch({headless:true,args:['--autoplay-policy=no-user-gesture-required','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',`--use-file-for-fake-audio-capture=${fixture.wav}%noloop`]});
- const page=await browser.newPage();let session,busy=false;let run={httpErrors:[],name,repeat,fixture,samples:[],events:[],micActivity:[],audioActivity:[],startedAt:new Date().toISOString(),browserVersion:browser.version(),fixtureSha256:crypto.createHash('sha256').update(fs.readFileSync(fixture.wav)).digest('hex'),interruptionSha256:fixture.interruptionWav?crypto.createHash('sha256').update(fs.readFileSync(fixture.interruptionWav)).digest('hex'):null,revision:args.revision||'unspecified'};
+ const page=await browser.newPage();let session,busy=false;let run={httpErrors:[],requireNaturalTransitions:args['natural-transitions']==='true',transport:args.transport||'tcp',name,repeat,fixture,samples:[],events:[],micActivity:[],audioActivity:[],startedAt:new Date().toISOString(),browserVersion:browser.version(),fixtureSha256:crypto.createHash('sha256').update(fs.readFileSync(fixture.wav)).digest('hex'),interruptionSha256:fixture.interruptionWav?crypto.createHash('sha256').update(fs.readFileSync(fixture.interruptionWav)).digest('hex'):null,revision:args.revision||'unspecified'};
  // Keep the session ID even when navigation/negotiation fails; always await DELETE.
  page.on('response',async r=>{if(r.status()===429){busy=true;run.httpErrors.push({status:429,path:new URL(r.url()).pathname});}if(r.request().method()==='POST'&&new URL(r.url()).pathname==='/ingest/assistant/sessions'&&r.ok()){try{session=(await r.json()).session_id;}catch{}}});
- await page.addInitScript(({interruptionAudio,interruptDelay})=>{
+ await page.addInitScript(({interruptionAudio,interruptDelay,transport,turnUrl})=>{
   window.probe={events:[],peers:[],micActivity:[],audioActivity:[],contexts:[],frames:[],audioLevels:[]};
   function monitor(stream,key){const ac=new AudioContext();window.probe.contexts.push(ac);void ac.resume();const source=ac.createMediaStreamSource(stream),analyser=ac.createAnalyser();analyser.fftSize=1024;source.connect(analyser);const data=new Float32Array(1024);const timer=setInterval(()=>{if(stream.getAudioTracks().every(t=>t.readyState==='ended')){clearInterval(timer);void ac.close();return;}analyser.getFloatTimeDomainData(data);let sum=0;for(const x of data)sum+=x*x;const rms=Math.sqrt(sum/data.length);if(key==='audioActivity')window.probe.audioLevels.push({at:Date.now(),rms});if(rms>.015)window.probe[key].push(Date.now());},20);}
   const gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async c=>{
@@ -36,8 +38,8 @@ runs: for(let repeat=0;repeat<Number(args.repeats||1);repeat++)for(const name of
    monitor(microphone,'micActivity');return microphone;
   };
   const PC=window.RTCPeerConnection;
-  window.RTCPeerConnection=class extends PC{constructor(c){super(c);window.probe.peers.push(this);this.addEventListener('track',e=>{if(e.track.kind==='audio')monitor(new MediaStream([e.track]),'audioActivity');});}createDataChannel(...a){const d=super.createDataChannel(...a);d.addEventListener('message',e=>{try{const event=JSON.parse(e.data);window.probe.events.push({at:Date.now(),...event});if(event.type==='speaking')window.probe.injectInterruption?.();}catch{}});return d;}};
- },{interruptionAudio:fixture.interruptionWav?fs.readFileSync(fixture.interruptionWav).toString('base64'):null,interruptDelay:fixture.interruptAfterReplySeconds??.8});
+  window.RTCPeerConnection=class extends PC{constructor(c){if(transport==='udp'||transport==='tcp')c={...c,iceTransportPolicy:'relay',iceServers:c.iceServers.filter(s=>s.credential).map(s=>({...s,urls:[turnUrl]}))};if(transport==='direct')c={...c,iceTransportPolicy:'all',iceServers:[]};super(c);window.probe.peers.push(this);this.addEventListener('track',e=>{if(e.track.kind==='audio')monitor(new MediaStream([e.track]),'audioActivity');});}createDataChannel(...a){const d=super.createDataChannel(...a);d.addEventListener('message',e=>{try{const event=JSON.parse(e.data);window.probe.events.push({at:Date.now(),...event});if(event.type==='speaking')window.probe.injectInterruption?.();}catch{}});return d;}};
+ },{transport:args.transport||'tcp',turnUrl:args['turn-url']||(args.transport==='udp'?null:'turn:127.0.0.1:3479?transport=tcp'),interruptionAudio:fixture.interruptionWav?fs.readFileSync(fixture.interruptionWav).toString('base64'):null,interruptDelay:fixture.interruptAfterReplySeconds??.8});
  try{
   const warmDeadline=Date.now()+120000;
   while(true){

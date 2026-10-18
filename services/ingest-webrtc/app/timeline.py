@@ -224,7 +224,7 @@ class IdleLoop:
 class Timeline:
     def __init__(self, fps: int = 25, still=None, idle_frames=None, audio_rate: int = 48000,
                  transition_seconds: float = 0.0, idle_crossfade_seconds: float = 0.0,
-                 join_blend_frames: int = 3, join_threshold: float = 4.0):
+                 join_blend_frames: int = 0, join_threshold: float = 4.0):
         self.epoch = time.monotonic()
         self.fps = int(fps)
         self.audio_rate = int(audio_rate)
@@ -233,9 +233,9 @@ class Timeline:
         self.loops: dict = {"front": IdleLoop(self.idle_crossfade, idle_frames)}
         self.mode_switches: list = []   # (seconds, loop name), sorted; "front" before the first
         self.transition_frames = int(round(transition_seconds * self.fps))   # optional legacy dissolve; off for face clips
-        # Adaptive join: footage that meets at nearly the same pose is cut; a join whose two
-        # frames differ by more than `join_threshold` (sampled mean absolute difference, 0-255)
-        # is hidden behind `join_blend_frames` frames of blend, short enough not to ghost.
+        # Face joins use actual rendered poses. Pixel blends create double facial
+        # features, even over three frames. Retain the opt-in legacy blend only
+        # for controlled comparisons; production schedules pose-matched cuts.
         self.join_blend_frames = int(join_blend_frames)
         self.join_threshold = float(join_threshold)
         self.generation = 0
@@ -243,10 +243,12 @@ class Timeline:
         self.promises: list = []        # (start, end) windows a reply has committed to
         self.first_audio_seconds = None
         self.stalls = 0
+        self.stall_events = []
         self.frames_sent = 0
         self.frames_skipped = 0
         self.idle_frames_sent = 0
         self.scheduled_seconds = 0.0
+        self.join_events = []
         self.join_count = 0
         self.join_delta_max = 0.0
         self.join_delta_total = 0.0
@@ -305,17 +307,54 @@ class Timeline:
         self.promises.clear()
         self.mode_switches.clear()
         self._blend = None
-        self._last = None
+        # Keep the last displayed pose so cancellation can enter a matching idle
+        # frame instead of snapping to an unrelated phase. No old audio survives.
         self._last_clip_start = None
         return self.generation
+
+    def match_idle_start(self, earliest: float, target, max_wait: float = 0.2) -> float:
+        """Choose a nearby join while the existing loop continues at normal speed.
+
+        Never skip/retime speech, seek the active loop, or hold a frame. Search
+        only a bounded future window; if another clip/mode intervenes, keep the
+        requested start. Predict from the last video tick, not the wall clock.
+        """
+        if self._last_index is None or target is None:
+            return earliest
+        name = self.mode_at(earliest)
+        loop = self.loops.get(name)
+        if self._last is None or self._last[1] != f"idle:{name}":
+            return earliest
+        if loop is None or not loop.finalized or not loop.ready or loop.effective_crossfade():
+            return earliest
+        if loop.frames.shape[1:] != np.asarray(target).shape:
+            return earliest
+        first = max(self._last_index + 1, math.ceil(earliest * self.fps))
+        last = math.floor((earliest + max_wait) * self.fps)
+        best, score = None, float("inf")
+        for tick in range(first, last + 1):
+            at = tick / self.fps
+            if self.mode_at(at) != name or any(a <= at - 1 / self.fps < b for a, b, *_ in self.clips):
+                return earliest
+            index = (loop.cursor + tick - 1 - self._last_index) % len(loop.frames)
+            cost = join_difference(loop.frames[index], target)
+            if cost < score:
+                best, score = at, cost
+        return best if best is not None else earliest
 
     def schedule(self, start: float, audio, frames, generation: int, tag: str = "reply"):
         """Place a clip at `start` (timeline seconds). Returns (start, end) or None when stale."""
         if generation != self.generation or not len(frames):
             return None
         audio = np.asarray(audio)
-        duration = max(len(audio) / self.audio_rate, len(frames) / self.fps)
-        end = start + duration
+        # Shared integer sample boundaries prevent a one-frame idle flash from
+        # floating-point gaps between adjacent rendered chunks (e.g. 36.76 vs
+        # 36.760000000000005). Audio/video placement changes by <= half a sample.
+        first_sample = round(start * self.audio_rate)
+        duration_samples = max(len(audio), round(len(frames) * self.audio_rate / self.fps))
+        start = first_sample / self.audio_rate
+        end = (first_sample + duration_samples) / self.audio_rate
+        duration = duration_samples / self.audio_rate
         starts = [c[0] for c in self.clips]
         self.clips.insert(bisect.bisect_right(starts, start), (start, end, audio, frames, tag))
         self.scheduled_seconds += duration
@@ -404,6 +443,8 @@ class Timeline:
         else:
             if self.promised(seconds):
                 self.stalls += 1
+                self.stall_events.append(round(seconds, 3))
+                self.stall_events = self.stall_events[-100:]
             name = self.mode_at(seconds)
             loop = self.loops.get(name) if self.loops.get(name) is not None and self.loops[name].ready else self.loops["front"]
             if loop.ready:
@@ -416,7 +457,10 @@ class Timeline:
                 # snapping back to frame zero when the rendered tail missed rest.
                 for name, loop in self.loops.items():
                     if source == f"idle:{name}":
-                        loop.enter_from(self._last[0])
+                        if name == "thinking":
+                            loop.cursor = 0  # play the complete glance, not a matching mid-gesture pose
+                        else:
+                            loop.enter_from(self._last[0])
                         image = loop.frame()
             if self.transition_frames:
                 frames_for_switch = min(self.transition_frames, 4) if any("turn" in name for name in (self._last[1], source)) else self.transition_frames
@@ -431,6 +475,9 @@ class Timeline:
             self.join_count += 1
             self.join_delta_total += difference
             self.join_delta_max = max(self.join_delta_max, difference)
+            self.join_events.append({"at": round(seconds, 3), "from": self._last[1], "to": source,
+                                     "delta": round(difference, 3), "blend": bool(self._blend)})
+            self.join_events = self.join_events[-100:]
         self._last_clip_start = clip_start
         self._last = (image, source)
         if self._blend is not None and image is not None:

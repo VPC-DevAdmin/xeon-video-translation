@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from app.timeline import Timeline, closest_anchor_end, head_start_required, idle_frame, idle_loop_frame, settle_frames, stable_idle_end  # noqa: E402
@@ -198,8 +199,8 @@ def test_finalized_loop_cuts_at_the_frame_closest_to_its_start():
     assert not loop.ready and loop.frame_count == 0
 
 
-def test_joins_cut_when_frames_match_and_blend_briefly_when_they_do_not():
-    tl = Timeline(fps=25, idle_frames=frames(20, 0))
+def test_legacy_opt_in_blends_remain_available_for_comparison():
+    tl = Timeline(fps=25, idle_frames=frames(20, 0), join_blend_frames=3)
     assert tl.idle_crossfade == 0 and tl.transition_frames == 0
     tl.schedule(1.0, np.full(48000, 10, np.int16), frames(25, 2), tl.generation, tag="filler")     # nearly the same pose: cut
     tl.schedule(3.0, np.full(48000, 10, np.int16), frames(25, 90), tl.generation, tag="filler")    # far apart: 3-frame blend
@@ -360,3 +361,74 @@ def test_tail_budget_covers_final_batch_across_speeds_and_lengths():
                 tail = .8 if index == len(pieces) - 1 else 0
                 available += math.ceil((length + tail) / chunk - 1e-6) * chunk / ratio
                 assert wait + index * chunk >= available - 1e-6
+
+
+def test_default_join_has_no_double_image():
+    tl = Timeline(fps=25, idle_frames=frames(10, 10))
+    tl.frame_at(0)
+    tl.schedule(.04, np.zeros(4800, np.int16), frames(3, 90), tl.generation)
+    assert [tl.frame_at(i / 25)[0][0, 0, 0] for i in (1, 2, 3)] == [90, 90, 90]
+    assert tl._blend is None
+
+
+def test_pose_matching_preserves_motion_and_audio():
+    values = np.array([0, 10, 20, 30, 40, 50, 60, 70], np.uint8)[:, None, None, None]
+    tl = Timeline(fps=25, idle_frames=values)
+    tl.loop("front").finalized, tl.loop("front").wrap_blend = True, 0
+    tl.frame_at(0)
+    start = tl.match_idle_start(.04, values[3], max_wait=.16)
+    assert start == .16
+    assert tl.loop("front").cursor == 0
+    audio = np.arange(4800, dtype=np.int16)
+    clip = np.full((3, 1, 1, 1), 30, np.uint8)
+    tl.schedule(start, audio, clip, tl.generation)
+    assert [tl.frame_at(i / 25)[0].item() for i in range(1, 5)] == [10, 20, 30, 30]
+    assert np.array_equal(tl.audio_packet(start, len(audio)), audio)
+    assert np.array_equal(tl.clips[0][3], clip)
+
+
+def test_pose_planning_cannot_prune_clip_or_cross_mode_switch():
+    tl = Timeline(fps=25, idle_frames=frames(30, 0))
+    tl.loop("front").finalized, tl.loop("front").wrap_blend = True, 0
+    tl.frame_at(0)
+    tl.schedule(0, np.zeros(48000, np.int16), frames(25, 1), tl.generation)
+    tl.match_idle_start(3, frames(1, 0)[0])
+    assert len(tl.clips) == 1
+    tl.set_mode(3.08, "thinking", tl.generation)
+    assert tl.match_idle_start(3, frames(1, 0)[0]) == 3
+
+
+def test_interruption_preserves_pose_for_idle_entry():
+    values = np.array([0, 20, 40, 60, 80, 81, 80, 40], np.uint8)[:, None, None, None]
+    tl = Timeline(fps=25, idle_frames=values)
+    tl.loop("front").finalized, tl.loop("front").wrap_blend = True, 0
+    tl.schedule(0, np.ones(48000, np.int16), np.full((25, 1, 1, 1), 80, np.uint8), tl.generation)
+    tl.frame_at(.2)
+    tl.interrupt()
+    assert tl.frame_at(.24)[0].item() == 80
+    assert not np.any(tl.audio_packet(.24, 960))
+    assert tl.frame_at(.28)[0].item() == 81
+
+
+def test_adjacent_chunks_cannot_expose_idle_at_a_float_boundary():
+    tl = Timeline(fps=25, idle_frames=frames(10, 0))
+    audio = np.ones(53760, np.int16)  # exactly 1.12 seconds
+    tl.promise(32.28, 38, tl.generation)
+    tl.schedule(32.28 + 3.36, audio, frames(28, 100), tl.generation)
+    tl.schedule(32.28 + 4.48, audio, frames(28, 101), tl.generation)
+    tl.frame_at(36.72)
+    image, source = tl.frame_at(36.76)
+    assert source == "clip" and image[0, 0, 0] == 101
+    assert tl.stalls == 0
+    assert np.all(tl.audio_packet(36.76, 960) == 1)
+
+
+@pytest.mark.parametrize('origin',[0.1, 1.28, 32.28, 61.04, 123.12])
+def test_sample_clock_keeps_long_chunk_sequences_contiguous(origin):
+    tl = Timeline(fps=25, idle_frames=frames(10, 0))
+    audio = np.ones(53760, np.int16)
+    for i in range(30):
+        tl.schedule(origin + i * 1.12, audio, frames(28, 10), tl.generation)
+    assert all(a[1] == b[0] for a, b in zip(tl.clips, tl.clips[1:]))
+    for i in range(30):
+        assert tl.frame_at(origin + i * 1.12)[1] == 'clip'

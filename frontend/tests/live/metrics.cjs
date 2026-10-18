@@ -18,8 +18,18 @@ function summarize(run){
  m.browserHeapGrowthMiB=heaps.length>1?(heaps.at(-1)-heaps[0])/1048576:null; // diagnostic only; GC and retained test telemetry affect this
  const fail=[];if(run.error)fail.push(run.error);
  const gate=(ok,message)=>{if(!ok)fail.push(message);};
- m.turnTcpVerified=!!(candidate?.relayProtocol==='tcp'&&(candidate.candidateType==='relay'||(candidate.candidateType==='prflx'&&candidate.url?.startsWith('turn:')&&candidate.url.includes('transport=tcp'))));gate(m.turnTcpVerified,'TCP relay not confirmed');gate(m.fps>=24,'Decoded FPS below 24 or absent');gate(m.width>=512&&m.height>=512,'Resolution below baseline');gate(m.lost===0&&m.dropped===0,'Lost packets or dropped frames');gate(m.steadyFreezes===0,'Steady playback freeze or missing data');gate(m.stalls===0&&m.rendererErrors===0,'Renderer stall/error or missing server metrics');
+ m.turnTcpVerified=!!(candidate?.relayProtocol==='tcp'&&(candidate.candidateType==='relay'||(candidate.candidateType==='prflx'&&candidate.url?.startsWith('turn:')&&candidate.url.includes('transport=tcp'))));m.transportRequested=run.transport||'tcp';
+ m.udpVerified=!!(candidate?.protocol==='udp'&&candidate?.relayProtocol!=='tcp'&&(m.transportRequested==='direct'?candidate?.candidateType!=='relay':candidate?.relayProtocol==='udp'&&candidate?.url?.includes('transport=udp')));
+ gate(m.transportRequested==='tcp'?m.turnTcpVerified:m.udpVerified,m.transportRequested==='tcp'?'TCP relay not confirmed':'Requested UDP transport not confirmed');gate(m.fps>=24,'Decoded FPS below 24 or absent');gate(m.width>=512&&m.height>=512,'Resolution below baseline');gate(m.lost===0&&m.dropped===0,'Lost packets or dropped frames');gate(m.steadyFreezes===0,'Steady playback freeze or missing data');gate(m.stalls===0&&m.rendererErrors===0,'Renderer stall/error or missing server metrics');
  gate(!run.events.some(e=>e.type==='error'),'Assistant error event');
+ if(run.requireNaturalTransitions&&run.fixture.text){
+  const joins=run.server?.timeline?.join_events;
+  m.blendedJoins=joins?.filter(j=>j.blend).length;
+  m.thinkingEntries=joins?.filter(j=>j.to==='idle:thinking').length;
+  gate(Array.isArray(joins)&&joins.length>0&&m.blendedJoins===0,'Face transition blend or missing join audit');
+  gate(m.thinkingEntries>0,'No natural look-away observed');
+ }
+
  if(run.fixture.text){
  const transcripts=run.events.filter(e=>e.type==='transcript');
  m.wer=Math.max(...transcripts.map(e=>wer(run.fixture.text,e.text)),transcripts.length?0:1);

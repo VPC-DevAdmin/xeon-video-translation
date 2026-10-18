@@ -41,3 +41,27 @@ not be treated as passing, and must not drive automatic audio delay changes.
 replay_vad.py is an offline diagnostic run in the ingest image with its deployed
 VAD configuration. It bypasses Chromium's capture processing and network, so
 passing here does not certify the live path.
+
+Transition review: motion.py --video received.webm --out motion.json reports
+head-crop frame differences and peak timestamps on a fixed 25 fps review grid.
+Inspect those timestamps and timeline.join_events; high differences can also
+be normal expression or head motion. Use --natural-transitions true in the live
+runner to require no blended joins and an observed thinking-loop entry.
+
+Reviewed silent-tail assets
+bridge_ack_tail.py uses pinned RAFT-small on CUDA to align four silent end frames
+with the thinking-loop entry. This is offline preprocessing, not extra live GPU
+work. It refuses nonzero tail audio, leaves all spoken frames/audio and duration
+unchanged, and writes candidates separately with source/target/content hashes.
+Run export_ack_comparison.py for synchronized before/after clips, and run.py
+--bridges /bridges for matched-frame identity diagnostics. Inspect all transitions
+for occlusion/eye artifacts; higher identity scores alone cannot authorize them.
+The manifest starts reviewed=false. After visual and objective validation, install
+only the reviewed candidates plus manifest under assistant-cache/transitions.
+The loader requires hashes of the exact source, candidate and current thinking
+anchor, unchanged audio/text/pose, unchanged preceding frames and digital silence.
+Unknown, modified or unreviewed assets fall back to the canonical cache. Removing
+the transitions directory rolls back these refinements without regenerating clips.
+Repeat this process for another persona; the Home Depot assets do not generalize
+automatically. Keep the live no-blend gate: it refers to timeline dissolves, not
+the offline motion-aligned interpolation in these reviewed silent frames.

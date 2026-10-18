@@ -8,7 +8,7 @@ import numpy as np
 import torch
 from omegaconf import OmegaConf
 from insightface.app import FaceAnalysis
-p=argparse.ArgumentParser();p.add_argument('--manifest',required=True);p.add_argument('--out',required=True);p.add_argument('--config',required=True);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--manifest',required=True);p.add_argument('--out',required=True);p.add_argument('--config',required=True);p.add_argument('--bridges');a=p.parse_args()
 torch.set_num_threads(2)
 torch.set_num_interop_threads(2)
 if not torch.cuda.is_available():raise RuntimeError('CUDA is required; no CPU inference fallback')
@@ -32,6 +32,17 @@ from PIL import Image
 refs={k:embed(cv2.cvtColor(np.asarray(Image.open(v).convert('RGB')),cv2.COLOR_RGB2BGR)) for k,v in manifest['references'].items()}
 if any(v is None for v in refs.values()):raise RuntimeError('Missing face in a reference')
 result['reference_sha256']={k:digest(v) for k,v in manifest['references'].items()}
+if a.bridges:
+    bridge_root=Path(a.bridges);bridge_manifest=json.loads((bridge_root/'manifest.json').read_text());result['bridge_rows']=[]
+    for item in bridge_manifest['rows']:
+        original=np.load(item['file'])['frames'];candidate=np.load(bridge_root/Path(item['candidate']).name)['frames'];n=item['changed_frames']
+        original_scores=[];candidate_scores=[]
+        for before,after in zip(original[-n:],candidate[-n:]):
+            x=embed(cv2.cvtColor(before,cv2.COLOR_RGB2BGR));y=embed(cv2.cvtColor(after,cv2.COLOR_RGB2BGR))
+            if x is None or y is None:raise RuntimeError('Missing face in transition comparison')
+            original_scores.append(float(x@refs['intended']));candidate_scores.append(float(y@refs['intended']))
+        result['bridge_rows'].append({'text':item['text'],'source_identity_min':min(original_scores),'candidate_identity_min':min(candidate_scores),'source_identity_mean':float(np.mean(original_scores)),'candidate_identity_mean':float(np.mean(candidate_scores)),'human_review_required':True})
+    write()
 config=OmegaConf.load(a.config);sync=StableSyncNet(OmegaConf.to_container(config.model)).cuda().eval();ckpt=torch.load(weights,map_location='cpu',weights_only=False);sync.load_state_dict(ckpt.get('state_dict',ckpt),strict=True)
 processor=ImageProcessor(256,device='cuda')
 for task in manifest['segments']:

@@ -56,12 +56,14 @@ else
 fi
 # Hash the running files, not just the local checkout, without reading secrets.
 ssh -o BatchMode=yes -o ConnectTimeout=12 -o ControlMaster=no -o ControlPath=none "$remote" \
-  'docker exec polyglot-ingest-webrtc sha256sum /app/app/assistant.py /app/app/noise_gate.py /app/app/timeline.py /app/app/main.py && docker exec polyglot-backend sha256sum /app/app/api/assistant.py' >"$out/deployed-sha256.txt"
+  'docker exec polyglot-ingest-webrtc sha256sum /app/app/assistant.py /app/app/noise_gate.py /app/app/timeline.py /app/app/main.py /app/app/gpu_media.py /app/app/transition_cache.py && docker exec polyglot-backend sha256sum /app/app/api/assistant.py' >"$out/deployed-sha256.txt"
 revision=$(git -C "$repo" rev-parse --short HEAD)
 # This labels the harness source. Server release identity must also be recorded
 # by the deployer; local HEAD alone is not proof of the remote deployed revision.
 node "$repo/frontend/tests/live/assistant-e2e.cjs" --url "http://127.0.0.1:$port" \
   --persona "$persona" --fixtures "$out/fixtures/manifest.json" --out "$out/results" \
   --cases "${ASSISTANT_TEST_CASES:-$default_cases}" \
+  --natural-transitions "${ASSISTANT_TEST_NATURAL_TRANSITIONS:-false}" \
+  --transport "${ASSISTANT_TEST_TRANSPORT:-tcp}" --turn-url "${ASSISTANT_TEST_TURN_URL:-}" \
   --repeats "${ASSISTANT_TEST_REPEATS:-2}" --revision "harness-$revision" \
   --record "${ASSISTANT_TEST_RECORD:-true}"

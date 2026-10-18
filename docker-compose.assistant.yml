@@ -65,6 +65,8 @@ services:
       AVATAR_WARMUP_AUDIO_PATH: ${AVATAR_WARMUP_AUDIO_PATH:-/models/avatar-warmup/speech.wav}
   ingest-webrtc:
     environment:
+      # Smaller RTP payloads avoid overlay-path fragmentation; encoded video is unchanged.
+      WEBRTC_H264_PAYLOAD_BYTES: ${WEBRTC_H264_PAYLOAD_BYTES:-1100}
       ASSISTANT_BROWSER_TURN_URL: ${ASSISTANT_BROWSER_TURN_URL:-}
       ASSISTANT_BACKEND_URL: ${ASSISTANT_BACKEND_URL:-http://localhost:${BACKEND_PORT:-8088}}
       ASSISTANT_RENDERER_URL: ${ASSISTANT_RENDERER_URL:-http://localhost:${FLASHHEAD_PORT:-8094}}

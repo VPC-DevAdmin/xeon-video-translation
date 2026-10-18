@@ -130,8 +130,8 @@ class OfferIn(BaseModel):
 @app.get("/config")
 async def config():
     browser_turn = os.getenv("ASSISTANT_BROWSER_TURN_URL", "").strip()
-    if browser_turn and (not browser_turn.startswith("turn:") or not browser_turn.endswith("?transport=tcp")):
-        raise HTTPException(503, "Assistant browser TURN URL must use TURN over TCP")
+    if browser_turn and (not browser_turn.startswith("turn:") or not browser_turn.endswith(("?transport=tcp", "?transport=udp"))):
+        raise HTTPException(503, "Assistant browser TURN URL must specify TCP or UDP")
     if browser_turn and not os.getenv("TURN_SHARED_SECRET", ""):
         raise HTTPException(503, "Assistant browser TURN authentication is not configured")
     return {

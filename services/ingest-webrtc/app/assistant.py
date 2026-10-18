@@ -79,7 +79,7 @@ CLOSERS_ENABLED = os.getenv("ASSISTANT_CLOSERS_ENABLED", "0") == "1"
 PROGRESS_FILLERS = os.getenv("ASSISTANT_PROGRESS_FILLERS", "1") == "1"
 PROGRESS_HORIZON_SECONDS = min(MAX_HEAD_START, float(os.getenv("ASSISTANT_PROGRESS_HORIZON_SECONDS", "12")))
 FRONT_IDLE_MAX_DELTA = float(os.getenv("ASSISTANT_FRONT_IDLE_MAX_DELTA", "6.0"))
-FRONT_IDLE_MIN_SECONDS = float(os.getenv("ASSISTANT_FRONT_IDLE_MIN_SECONDS", "4.0"))   # never trim the listening loop shorter than this
+FRONT_IDLE_MIN_SECONDS = float(os.getenv("ASSISTANT_FRONT_IDLE_MIN_SECONDS", "2.0"))   # retain real motion while excluding large pose drift
 MIN_IDLE_SECONDS = float(os.getenv("ASSISTANT_MIN_IDLE_SECONDS", "6"))   # shortest take kept as a loop when growth is interrupted
 READING_FRAMES = int(os.getenv("ASSISTANT_READING_FRAMES", "150"))   # reading loop at the tablet (LivePortrait), 25 fps
 THINKING_FRAMES = int(os.getenv("ASSISTANT_THINKING_FRAMES", "100"))  # thinking loop: away and back within 4 s
@@ -671,7 +671,15 @@ class Assistant:
                 data = await asyncio.to_thread(np.load, str(path))
                 kind = str(data["kind"])
                 if kind in self.clips:
-                    self.clips[kind].append(Clip(kind, str(data["text"]), data["audio48"], data["frames"], str(data["pose"])))
+                    from .transition_cache import refined_frames
+                    try:
+                        frames, refined = refined_frames(path, data, self.timeline.loop("thinking").anchor)
+                    except Exception:
+                        self.metrics["transition_cache_errors"] = self.metrics.get("transition_cache_errors", 0) + 1
+                        frames, refined = data["frames"], False
+                    if refined:
+                        self.metrics["refined_transition_clips"] = self.metrics.get("refined_transition_clips", 0) + 1
+                    self.clips[kind].append(Clip(kind, str(data["text"]), data["audio48"], frames, str(data["pose"])))
                     loaded += 1
             except Exception:
                 continue
@@ -945,8 +953,6 @@ class Assistant:
                         back = self.turn_head(max(last_filler_end + 0.02, return_at), "up", generation)
                     else:
                         back = max(last_filler_end, closer_at if closer else start)
-                        if not closer and last_filler_end > tl.now():
-                            back = last_filler_end  # finish current speech at rest; do not start another glance
                         tl.set_mode(back, "front", generation)
                     if closer and max(back, closer_at) + closer_len + 0.15 <= start:
                         at = max(back, closer_at)
@@ -962,7 +968,7 @@ class Assistant:
                         away = True
                         self.notify("working", mode="lookup")
                     elif not lookup and think.ready:
-                        tl.set_mode(plan["opener_end"] + 0.05, "thinking", generation)
+                        tl.set_mode(plan["opener_end"], "thinking", generation)
                         away = True
                         self.notify("working", mode="think")
                 if not away:
@@ -1034,7 +1040,8 @@ class Assistant:
         if opener is None:
             self.notify("acknowledging", seconds=0, pending=True, mode=mode)
         else:
-            placed = tl.schedule(tl.now() + 0.1, opener.audio48, opener.frames, generation, tag="filler")
+            opener_at = tl.match_idle_start(tl.now() + 0.1, opener.frames[0])
+            placed = tl.schedule(opener_at, opener.audio48, opener.frames, generation, tag="filler")
             if placed:
                 plan["opener_end"] = placed[1]
                 self.last_playout_start = placed[0]
@@ -1130,6 +1137,18 @@ class Assistant:
             if mode == "think" and thinking.ready and tl.mode_at(tl.now()) == "thinking" and tl.active(tl.now()) is None:
                 from .timeline import thinking_handoff_delay
                 start += thinking_handoff_delay(thinking.cursor, len(thinking.frames), FPS, start - tl.now())
+            elif mode == "think" and thinking.ready and start - plan["opener_end"] > 0.6:
+                # A reply planned before the acknowledgement finishes used to
+                # cancel the upcoming glance, leaving a long stare. Reserve its
+                # complete natural motion and let fill_gap return at reply start.
+                glance_at = plan["opener_end"]
+                if glance_at >= tl.now():
+                    tl.set_mode(glance_at, "thinking", generation)
+                    start = max(start, glance_at + 0.94 * len(thinking.frames) / FPS)
+            # Refine the settled handoff against the actual first reply frame.
+            # The glance keeps moving normally; audio and video start together.
+            if rendered:
+                start = tl.match_idle_start(start, rendered[0][0][0], max_wait=0.16)
             mark_stage("schedule_decision")
             timings["scheduled_playback"] = round(start - t0, 3)
             state["reply_start"] = start
@@ -1353,7 +1372,7 @@ class Assistant:
         return {"metrics": {**self.metrics, "stalls": tl.stalls}, "history": self.history, "generation": tl.generation,
                 "timeline": {"frames_sent": tl.frames_sent, "frames_skipped": tl.frames_skipped,
                              "idle_frames_sent": tl.idle_frames_sent,
-                             "join_count": tl.join_count, "join_delta_max": round(tl.join_delta_max, 3),
+                             "stall_events": tl.stall_events, "join_events": tl.join_events, "join_count": tl.join_count, "join_delta_max": round(tl.join_delta_max, 3),
                              "join_delta_mean": round(tl.join_delta_total / max(1, tl.join_count), 3),
                              "scheduled_seconds": round(tl.scheduled_seconds, 2),
                              "now": round(tl.now(), 2)},

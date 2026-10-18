@@ -11,6 +11,7 @@ import os
 from importlib.metadata import version
 import av
 import aiortc.codecs as codecs
+import aiortc.codecs.h264 as h264
 from aiortc import RTCRtpSender, MediaStreamTrack
 from aiortc.mediastreams import MediaStreamError
 from aiortc.codecs.h264 import H264Encoder, H264Decoder
@@ -86,8 +87,18 @@ def install():
         raise RuntimeError(
             "GPU transport requires the tested aiortc/PyAV lock; qualify upgrades first"
         )
+    configure_packetization()
     codecs.H264Encoder = NvencEncoder
     codecs.H264Decoder = NvdecDecoder
+
+
+def configure_packetization():
+    """Bound RTP payloads for overlay networks without re-encoding video."""
+    size = int(os.getenv("WEBRTC_H264_PAYLOAD_BYTES", "1300"))
+    if not 512 <= size <= 1300:
+        raise ValueError("WEBRTC_H264_PAYLOAD_BYTES must be between 512 and 1300")
+    h264.PACKET_MAX = size  # pinned aiortc 1.15 H264 packetizer, including RTX source payloads
+    return size
 
 
 def prefer_h264(pc):

@@ -29,3 +29,19 @@ test('Overlap alone cannot certify a real barge-in',()=>{
  run.server={metrics:{barge_ins:1}};
  assert(!summarize(run).failures.includes('Server did not confirm speech barge-in'));
 });
+
+test('UDP comparison cannot silently use TCP',()=>{
+ const c={id:'c',candidateType:'relay',protocol:'udp',relayProtocol:'tcp',url:'turn:host:3478?transport=tcp'};
+ const run={transport:'udp',samples:[{at:0,stats:[{type:'transport',selectedCandidatePairId:'p'},{id:'p',localCandidateId:'c'},c]}],events:[],micActivity:[],audioActivity:[],fixture:{text:''}};
+ assert.equal(summarize(run).metrics.udpVerified,false);
+ c.relayProtocol='udp';c.url='turn:host:3478?transport=udp';assert.equal(summarize(run).metrics.udpVerified,true);
+ delete c.url;assert.equal(summarize(run).metrics.udpVerified,false);
+});
+test('Transition qualification requires an audited look-away without blends',()=>{
+ const run={requireNaturalTransitions:true,samples:[],events:[],micActivity:[],audioActivity:[],fixture:{text:'hello'},server:{timeline:{join_events:[{to:'idle:front',blend:false}]}}};
+ assert(summarize(run).failures.includes('No natural look-away observed'));
+ run.server.timeline.join_events.push({to:'idle:thinking',blend:false});
+ assert(!summarize(run).failures.includes('No natural look-away observed'));
+ run.server.timeline.join_events[0].blend=true;
+ assert(summarize(run).failures.includes('Face transition blend or missing join audit'));
+});

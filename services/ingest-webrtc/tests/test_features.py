@@ -374,3 +374,30 @@ async def test_reply_observes_tts_completion_during_first_render(tmp_path, monke
     assert scheduled[0][1]["reply_seconds"] == pytest.approx(3.36)
     assert sum(n for n, _, _ in calls) == 3 * need
     assert session.metrics["renderer_errors"] == 0
+
+
+def test_assistant_udp_config_keeps_authentication_and_server_routes(monkeypatch):
+    monkeypatch.setenv("TURN_SHARED_SECRET", "test-secret")
+    monkeypatch.setenv("TURN_URLS_JSON", '["turn:server:3478?transport=udp"]')
+    monkeypatch.setenv("ASSISTANT_BROWSER_TURN_URL", "turn:vpn:3478?transport=udp")
+    config = asyncio.run(main.config())
+    assert config["assistantIceServers"][0]["urls"] == ["turn:vpn:3478?transport=udp"]
+    assert config["assistantIceServers"][0]["credential"]
+    assert config["assistantIceTransportPolicy"] == "relay"
+    monkeypatch.setenv("ASSISTANT_BROWSER_TURN_URL", "turn:vpn:3478")
+    with pytest.raises(HTTPException):
+        asyncio.run(main.config())
+
+
+@pytest.mark.asyncio
+async def test_early_reply_plan_does_not_cancel_scheduled_glance(tmp_path, monkeypatch):
+    from app import assistant as module
+    monkeypatch.setattr(module, "CLOSERS_ENABLED", False)
+    monkeypatch.setattr(module, "FILLER_CUTOFF", False)
+    session = module.Assistant("pose-test", tmp_path, np.zeros((1, 1, 3), np.uint8), "en", "test")
+    await session.client.aclose()
+    monkeypatch.setattr(session.timeline, "now", lambda: 0)
+    session.timeline.set_mode(3.05, "thinking", 0)
+    await session.fill_gap({"opener_end":3, "mode":"think"}, {"reply_start":8}, 0, 0)
+    assert session.timeline.mode_at(4) == "thinking"
+    assert session.timeline.mode_at(8) == "front"

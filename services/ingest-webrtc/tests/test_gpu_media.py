@@ -230,3 +230,20 @@ async def test_cancelled_stop_drains_native_worker_before_closing(tmp_path, monk
         track.stop()
         if stopping and not stopping.done():
             await asyncio.gather(stopping, return_exceptions=True)
+
+
+def test_small_rtp_packets_preserve_encoded_video_bytes(monkeypatch):
+    monkeypatch.setenv("WEBRTC_H264_PAYLOAD_BYTES", "1100")
+    monkeypatch.setattr(gpu_media.h264, "PACKET_MAX", 1300)
+    assert gpu_media.configure_packetization() == 1100
+    nal = b"\x65" + bytes(range(256)) * 30
+    packets = gpu_media.H264Encoder._packetize([nal])
+    assert len(packets) > 1 and max(map(len, packets)) <= 1100
+    rebuilt = b"".join(gpu_media.codecs.depayload(SimpleNamespace(mimeType="video/H264", name="H264"), p) for p in packets)
+    assert rebuilt == b"\x00\x00\x00\x01" + nal
+
+
+def test_invalid_rtp_payload_size_fails(monkeypatch):
+    monkeypatch.setenv("WEBRTC_H264_PAYLOAD_BYTES", "1400")
+    with pytest.raises(ValueError, match="512 and 1300"):
+        gpu_media.configure_packetization()

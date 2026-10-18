@@ -351,3 +351,137 @@ explicit different-voice control. This does not certify original-person cloning,
 prosody or naturalness. Exact scores and hashes are in quality-final/voice.json.
 Review artifacts: /Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/
 assistant-expanded-oct17/review.html (recordings, failures and final diagnostics).
+
+Transition and transport follow-up, 2026-10-17
+Acceptance: retain 512x512 / 25 fps, FlashHead Pro, current voice verification,
+NVENC configuration and safe render buffering. Require zero automatic face
+blends, actual thinking/look-away entries, no added speech-frame skips, and
+review received footage for hard cuts. Motion change is a review cue, not a
+perceptual certificate. Keep failed candidates and never relax the live gates.
+
+The first no-blend candidate exposed a listening-loop pose jump. Its 4 s minimum
+prevented trimming a cached take that first drifted beyond the limit at 2.24 s.
+The corrected candidate allows a 2 s real-motion loop and retains the separate
+full thinking gesture. Planning a reply no longer removes a scheduled glance.
+A short future-pose search moves audio/video together by at most 200 ms for an
+opener / 160 ms for a reply, without retiming footage or skipping spoken frames.
+Interrupted playback retains the last displayed pose for real idle-frame matching.
+
+Transport qualification:
+ASSISTANT_TEST_TRANSPORT=tcp uses the SSH TURN tunnel on localhost:3479.
+ASSISTANT_TEST_TRANSPORT=udp requires ASSISTANT_TEST_TURN_URL, e.g.
+turn:100.67.151.209:3478?transport=udp, and uses the issued TURN credentials.
+The harness verifies the selected candidate, not just the requested URL.
+Direct UDP did not connect in this environment. Original 1300-byte H264 RTP
+payloads over TURN/UDP showed heavy loss. WEBRTC_H264_PAYLOAD_BYTES=1100 bounds
+packet size without changing encoded bytes, bitrate, resolution or model.
+A round-trip depacketization test verifies exact NAL byte preservation. This
+setting is version-fenced with the pinned aiortc codec adapter. The deployment
+uses 1100; the code's unset default remains 1300 for other environments.
+The first 1100-byte UDP smoke run delivered 24.93 fps with zero loss/freezes.
+Longer qualifications and their failures are retained in the local review.
+
+Use --natural-transitions true with the browser runner to require join audit
+records, zero blended joins, and a thinking-loop entry in spoken cases. These
+are runtime invariants; they supplement visual inspection. motion.py reports
+head-crop frame differences and timestamps of peaks for review, not pass/fail.
+
+Sample-clock correction
+The matched TCP interruption exposed a one-frame idle flash between reply chunks
+at 36.76 s. A regression reproduces it: 32.28 + 3.36 + 1.12 == 36.76, while
+32.28 + 4.48 == 36.760000000000005. A video tick can fall between those floating
+boundaries even when both chunks are already available. Timeline.schedule now
+computes start/end on the integer 48 kHz sample clock, moving placement by at
+most half a sample (~10 microseconds). Audio samples and video frames are not
+altered. Tests verify the reproduced gap and 30 adjacent chunks at five origins.
+Do not hide these events by relaxing the stall counter or filling with idle.
+
+Seeded acknowledgement diagnostic
+ack_candidates.py renders alternate seeds with the same portrait, audio and Pro
+renderer into a separate output directory. It does not overwrite the cache or
+promote by endpoint score. The initial two alternatives improved the worst
+endpoint only modestly and were not promoted. Cached acknowledgements remain
+varied; occasional hard pose cuts still require visual review. Automated no-blend
+and look-away checks do not constitute a perceptual no-jump guarantee.
+
+Matched transport results (same no-blend candidate, 1100-byte payloads)
+- UDP noisy soak: 306.341 s, 24.982 fps, zero lost/dropped/frozen frames and
+  zero renderer stalls/errors. Six transcripts, WER 0, six thinking entries,
+  zero blended joins. Replies 7.114-7.801 s. Mean jitter buffer 143.2 ms.
+- TCP/SSH noisy soak: 306.334 s, 24.986 fps, zero lost/dropped/frozen frames
+  and zero renderer stalls/errors. Six transcripts, WER 0, six thinking entries,
+  zero blended joins. Replies 7.065-7.595 s. Mean jitter buffer 207.1 ms.
+- Both long runs passed the unchanged gates. This small sequential sample does
+  not establish an SLA or prove UDP eliminates every future network freeze.
+- The TCP interruption had one idle-frame stall at 36.76 s; the deterministic
+  sample-clock regression above reproduced and fixed that boundary behavior.
+  Post-fix interruption recordings are in clock-udp / clock-tcp. The long runs
+  preceded this final timing-only correction; identify that distinction in reports.
+- Varied acknowledgements and natural four-second look-away motion remain.
+  Keeping the gesture intact can add response time versus cancelling it early.
+  No rendering resolution, frame rate, model or voice verification downgrade.
+
+Deployment retains authenticated TURN/TCP through SSH after the later UDP
+repeat exposed an 8.6-second RTT spike and 20 freezes. UDP remains an explicit
+experimental option; the matched initial soak alone did not establish reliability.
+UI/media tunnel: ssh -N -L 3031:127.0.0.1:3030 -L 3479:127.0.0.1:3478 xe7740
+Open http://127.0.0.1:3031/assistant with the VPN connected. Browser media uses
+turn:127.0.0.1:3479?transport=tcp. To evaluate UDP, set the browser TURN URL to
+turn:100.67.151.209:3478?transport=udp; HTTP still needs the SSH tunnel.
+Both routes retain 1100-byte payloads and unchanged picture quality.
+
+Reviewed silent-tail refinement
+The Home Depot acknowledgement cache has three independent endings. Removing
+ordinary crossfades alone exposed large pose cuts, so that candidate was rejected.
+An offline CUDA RAFT-small pass now aligns only the last four digitally silent
+frames with the unchanged thinking-loop entry. Spoken frames, all audio samples,
+clip duration and downstream thinking frames are byte-identical. This is not a
+live model change and requires no additional resident GPU model.
+The original cache is preserved. Sidecar files live in assistant-cache/transitions;
+transition_cache.py checks reviewed policy, exact source/candidate/target hashes,
+unchanged audio/text/pose and preceding frames, and digital silence before use.
+Errors fall back to original footage and increment transition_cache_errors.
+A regenerated source/target invalidates the sidecar automatically. Other personas
+require their own offline visual and identity review; do not auto-promote assets.
+Removing the sidecar directory rolls back this refinement independently of the
+network/timeline fixes. Runtime blend=false means no timeline dissolve; the
+reviewed assets themselves use offline motion-compensated interpolation.
+Matched four-frame ArcFace minima improved 0.8966→0.9409, 0.9673→0.9709 and
+0.9345→0.9513. These are cosine similarities, not percentages or a perceptual
+certificate. All three filmstrips were inspected. Keep before/after MP4s for review.
+The speaking-window diagnostics retained 100% face coverage; one short UDP
+sample had insufficient windows for SyncNet and must remain unassessed.
+Do not tune audio timing to these uncalibrated absolute SyncNet offsets.
+
+Post-clock interruption tests passed on both routes with zero loss, drops,
+freezes or renderer stalls: UDP 24.966 fps, TCP 24.944 fps. Response latencies
+were UDP 7.399/7.657 s and TCP 7.110/7.597 s. Background noise and interruption
+tests use recorded fixtures; repeated greetings do not test broad conversation.
+Final local regression: 93 passed, one optional skip; 12 Node tests passed.
+The first sandboxed run failed two socket-based WebRTC tests; the full suite
+passed with network permission, without weakening timeouts or assertions.
+
+Final refined UDP session
+306.424 s noisy soak: 24.992 fps at 512x512, zero lost/dropped frames, browser
+freezes, renderer stalls/errors, and false transcript turns; six intended turns,
+WER 0, six complete thinking entries, zero runtime dissolves. All three sidecar
+clips loaded. Replies 7.032-7.331 s; jitter buffer 131.8 ms. The observed opener
+handoffs dropped from a 15.738 maximum to 5.315 on the same timeline difference
+metric. Two larger generated-reply-to-listening cuts remain (12.856 / 12.708).
+Their filmstrips show pose/expression changes, not doubled faces; do not claim
+all joins are perceptually seamless. Delivered head-motion maxima also include
+natural blinking/motion and are not comparable quality percentages.
+The first final interruption missed the unchanged admission gate: 1.569 s vs
+1.500 s, despite zero transport/render stalls. It remains a failed result. Repeat
+runs investigate variability, not an excuse to omit the failure or relax the gate.
+
+Follow-up interruption repetitions: first passed at 1.248 s; second failed during
+an 8.595 s RTT spike, with 160 dropped frames and 20 freezes (14.884 s total),
+zero packet loss reported and zero server renderer stalls. GPU 7 was idle and no
+offline evaluator overlapped these tests. Network delivery is the likely source;
+this evidence does not isolate VPN, host scheduling or the underlying link.
+Keep this failure visible. Do not claim that UDP or the visual fixes eliminate
+all freezes. The original SSH/TCP default is retained pending stronger evidence.
+Final refined TCP interruption: PASS, 24.927 fps, zero packet loss, dropped frames,
+freezes or renderer stalls; admission 1.244 s, audio-stop proxy 234 ms, replies
+7.162/7.172 s. This is the retained default, not a claim of immunity to outages.
