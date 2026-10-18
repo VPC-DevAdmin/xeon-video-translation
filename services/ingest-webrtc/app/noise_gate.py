@@ -16,14 +16,15 @@ class NoiseGate:
         self.candidate = 0.0
         self.rejected = 0
 
-    def speech(self, level, duration, vad, active=False, playback=False):
+    def speech(self, level, duration, vad, active=False, playback=False,
+               pending=False, onset_required=True):
         self.time += duration
         while self.history and self.history[0][0] < self.time - self.window:
             self.history.popleft()
         # Calibrate before admitting a turn. Never learn the assistant's playback
         # or the user's accepted utterance as the background noise floor.
         calibrating = self.calibrated_seconds < self.calibration
-        if not playback and not active and (calibrating or not vad):
+        if not playback and not active and not pending and (calibrating or not vad):
             self.history.append((self.time, level * level, duration))
             self.calibrated_seconds += duration
             # Trim the loudest fifth to prevent isolated knocks biasing the window.
@@ -32,7 +33,9 @@ class NoiseGate:
             self.floor = max(25.0, math.sqrt(sum(x[1] * x[2] for x in keep) / sum(x[2] for x in keep)))
         threshold = max(self.minimum_rms, self.floor * (1.4 if active else self.gain))
         qualified = bool(vad and level >= threshold and not calibrating)
-        if active:
+        if active or not onset_required:
+            # BargeInGate already requires sustained speech; do not delay its
+            # input with a second onset gate or weaken its SNR while pending.
             self.candidate = 0.0
             return qualified
         self.candidate = self.candidate + duration if qualified else 0.0

@@ -432,3 +432,13 @@ def test_sample_clock_keeps_long_chunk_sequences_contiguous(origin):
     assert all(a[1] == b[0] for a, b in zip(tl.clips, tl.clips[1:]))
     for i in range(30):
         assert tl.frame_at(origin + i * 1.12)[1] == 'clip'
+
+
+def test_reply_endpoint_matches_listening_poses_without_changing_speech():
+    from app.timeline import closest_loop_end
+    frames=np.array([0,0,30,80,90],np.uint8)[:,None,None,None].repeat(3,axis=3)
+    loop=np.array([0,80,80],np.uint8)[:,None,None,None].repeat(3,axis=3)
+    end,delta=closest_loop_end(frames,loop,first=2)
+    assert end == 4 and delta == 0
+    idle=Timeline(idle_frames=loop).loop('front');idle.finalized=True;idle.wrap_blend=0
+    idle.enter_from(frames[end-1]);assert np.array_equal(idle.frame(),frames[end-1])

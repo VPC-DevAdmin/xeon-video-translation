@@ -360,7 +360,7 @@ async def test_reply_observes_tts_completion_during_first_render(tmp_path, monke
             yield json.dumps({"type": "audio", "pcm_b64": pcm})
     session.client = SimpleNamespace(stream=lambda *a, **k: Response())
     session.renderer = SimpleNamespace(samples=17920, seconds=1.12, ratio=1.0, first_chunk_seconds=1.12)
-    async def render(piece, last, generation, reset):
+    async def render(piece, last, generation, reset, publish=None):
         calls.append((len(piece), last, reset))
         started.set()
         await asyncio.sleep(0)
@@ -401,3 +401,34 @@ async def test_early_reply_plan_does_not_cancel_scheduled_glance(tmp_path, monke
     await session.fill_gap({"opener_end":3, "mode":"think"}, {"reply_start":8}, 0, 0)
     assert session.timeline.mode_at(4) == "thinking"
     assert session.timeline.mode_at(8) == "front"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("target_after,expected_extra", [(3,1),(100,2)])
+async def test_reply_continues_silent_motion_until_a_real_pose_can_join(tmp_path,target_after,expected_extra):
+    from app.assistant import Assistant
+    published=[]
+    class Renderer:
+        samples=16000
+        def __init__(self): self.calls=[]
+        async def render(self,pcm,reset,generation,motion):
+            self.calls.append((pcm.copy(),reset,motion))
+            if len(self.calls)>2:
+                assert len(published)==len(self.calls)-2  # ready media precedes each extra GPU call
+            return np.full((25,1,1,3),80 if len(self.calls)<target_after else 0,np.uint8),0.0
+    session=Assistant('a',tmp_path,np.zeros((1,1,3),np.uint8),'en','test')
+    session.renderer=Renderer()
+    loop=session.timeline.loop('front');loop.frames=np.zeros((25,1,1,3),np.uint8);loop.finalized=True;loop.wrap_blend=0
+    try:
+        frames,audio,chunks=await session.render_reply_piece(np.ones(12000,np.int16),True,0,True,publish=lambda f,a:published.append((f,a)))
+        frames=np.concatenate([f for f,a in published]+[frames])
+        audio=np.concatenate([a for f,a in published]+[audio])
+        assert len(audio)==len(frames)*48000//25
+        assert chunks==2+expected_extra and session.metrics['reply_endings'][-1]['extra_chunks']==expected_extra
+        assert np.all(frames[:13]==80)
+        assert np.all(frames[-1]==(0 if target_after==3 else 80))
+        assert np.all(audio[:24000]==1) and not np.any(audio[24000:])
+        assert not np.any(session.renderer.calls[-1][0])
+        assert session.renderer.calls[-1][1:] == (False,'reply:front')
+    finally:
+        await session.client.aclose()

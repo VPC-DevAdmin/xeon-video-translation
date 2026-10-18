@@ -47,7 +47,16 @@ gate(m.wer<=.15,'Input transcript WER above 15%');gate(m.turns===expected,'Unexp
   const groups=[];
   for(const at of run.micActivity){const group=groups.at(-1);if(!group||at-group.at(-1)>1500)groups.push([at]);else group.push(at);}
   const utterances=groups.filter(g=>g.at(-1)-g[0]>200);
-  const cue=utterances[1]?.[0];
+  let cue=utterances[1]?.[0];
+  m.interruptionSignalOnset=cue??null;
+  if(run.fixture.interruptionAnnotation==='constructed-prefix-v1'){
+   const offset=run.fixture.interruptionSpeechOffsetSeconds;
+   const valid=Number.isFinite(run.injectionAt)&&Number.isFinite(offset)&&offset>=0&&offset<=2;
+   gate(valid,'Invalid annotated interruption onset');
+   cue=valid?run.micActivity.find(at=>at>=run.injectionAt+offset*1000):undefined;
+   m.interruptionNoisePrefixMs=offset*1000;
+   gate(!run.events.some(e=>e.type==='listening'&&e.at>=run.injectionAt&&e.at<(cue??Infinity)), 'Admitted non-speech interruption prefix');
+  }
   m.interruptionMicOnset=cue??null;
   gate(Number.isFinite(cue),'Second utterance onset not observed');
   const speaking=run.events.filter(e=>e.type==='speaking'&&e.at<cue).at(-1);

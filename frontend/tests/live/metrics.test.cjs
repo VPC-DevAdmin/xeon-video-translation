@@ -45,3 +45,12 @@ test('Transition qualification requires an audited look-away without blends',()=
  run.server.timeline.join_events[0].blend=true;
  assert(summarize(run).failures.includes('Face transition blend or missing join audit'));
 });
+
+test('Constructed noise prefix is checked separately from observed speech latency',()=>{
+ const run={samples:[],events:[{type:'speaking',at:3000},{type:'listening',at:6900}],micActivity:[1000,1300,5000,5300,5900,6200],audioActivity:[],audioLevels:[],injectionAt:5000,fixture:{text:'hello',interruptAt:0,interruptionAnnotation:'constructed-prefix-v1',interruptionSpeechOffsetSeconds:.9}};
+ let r=summarize(run);assert.equal(r.metrics.interruptionMicOnset,5900);assert.equal(r.metrics.bargeInAdmissionMs,1000);
+ assert(!r.failures.includes('Admitted non-speech interruption prefix'));
+ run.events.splice(1,0,{type:'listening',at:5500});
+ assert(summarize(run).failures.includes('Admitted non-speech interruption prefix'));
+ delete run.injectionAt;assert(summarize(run).failures.includes('Invalid annotated interruption onset'));
+});

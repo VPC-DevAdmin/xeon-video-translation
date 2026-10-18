@@ -35,6 +35,19 @@ for file in sorted(Path(a.noise_dir).glob('*.wav')):
         for snr in (20,10,0):save(f'real-speech-{snr}',50,[12],noise,snr,noise_source=file.name,stress=snr==0)
 save('interrupt',55,[12],interruptAt=0,expectedTurns=2,interruptAfterReplySeconds=.8,interruptionWav=str(Path(a.interruption_speech or a.speech).resolve()))
 save('interrupt-noisy-lead',55,[12],interruptAt=0,expectedTurns=2,interruptAfterReplySeconds=.8,interruptionWav=str(Path(a.speech).resolve()),stress=True)
+if a.interruption_speech:
+    # Known non-speech prefix followed by a separate clean speech take. This
+    # tests noise rejection without calling the prefix "speech latency".
+    prefix=read(Path(a.noise_dir)/'noise-free-sound-0232.wav')[:14400].copy()
+    prefix*=min(1.,500/max(1,float(np.sqrt(np.mean(prefix**2)))))
+    controlled=np.concatenate([prefix,read(a.interruption_speech)]).astype('<i2')
+    file=out/'controlled-noise-prefix.wav'
+    with wave.open(str(file),'wb') as w:
+        w.setparams((1,2,16000,0,'NONE','not compressed'));w.writeframes(controlled.tobytes())
+    save('interrupt-known-noise-lead',55,[12],interruptAt=0,expectedTurns=2,
+         interruptAfterReplySeconds=.8,interruptionWav=str(file.resolve()),
+         interruptionSpeechOffsetSeconds=len(prefix)/16000,
+         interruptionAnnotation='constructed-prefix-v1',stress=True)
 save('soak',a.soak_seconds+10,list(range(12,a.soak_seconds-20,45)),soakSeconds=a.soak_seconds)
 save('soak-noise',a.soak_seconds+10,list(range(12,a.soak_seconds-20,45)),read(Path(a.noise_dir)/'noise-free-sound-0232.wav'),10,soakSeconds=a.soak_seconds,noise_source='noise-free-sound-0232.wav')
 (out/'manifest.json').write_text(json.dumps(manifest,indent=2));(out/'noise-sources.json').write_text(json.dumps(sources,indent=2))

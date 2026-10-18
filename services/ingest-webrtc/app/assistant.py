@@ -52,7 +52,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from .identity import owner, require
-from .timeline import Timeline, closest_anchor_end, head_start_required, playback_wait, stable_idle_end
+from .timeline import Timeline, closest_anchor_end, closest_loop_end, head_start_required, playback_wait, stable_idle_end
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 _sessions: dict = {}
@@ -450,7 +450,7 @@ class Assistant:
         return np.concatenate(frames) if frames else np.zeros((0, 1, 1, 3), np.uint8)
 
     async def render_reply_piece(self, piece24: np.ndarray, final: bool, generation: int,
-                                 reset: bool) -> tuple[np.ndarray, np.ndarray, int]:
+                                 reset: bool, publish=None) -> tuple[np.ndarray, np.ndarray, int]:
         """Keep the renderer's motion state continuous through speech and its silent tail."""
         speech16 = resample(piece24, 24000, 16000)
         pcm16 = np.concatenate((speech16, np.zeros(int(CLIP_TAIL_SECONDS * 16000), np.int16))) if final else speech16
@@ -463,9 +463,40 @@ class Assistant:
         audio48 = resample(piece24, 24000, 48000)
         if final and len(frames):
             speech_frames = (len(audio48) * FPS + 47999) // 48000
-            frames = frames[:closest_anchor_end(frames, self.anchor("front"), speech_frames + int(0.16 * FPS))]
-            duration_samples = len(frames) * 48000 // FPS
+            first = speech_frames + int(0.16 * FPS)
+            loop = self.timeline.loop("front")
+            targets = loop.frames if loop.ready and loop.finalized else None
+            extra = 0
+            emitted = 0
+            if targets is not None:
+                end, distance = await asyncio.to_thread(closest_loop_end, frames, targets, first)
+                # If silence has not returned to a compatible pose, continue the
+                # same model state. Never manufacture a dissolve or repeat a frame.
+                while distance > 6.0 and extra < 2 and generation == self.timeline.generation:
+                    if publish is not None:
+                        # Do not withhold ready speech while finding its ending.
+                        # Commit continuous real motion before requesting more;
+                        # subsequent endpoint search cannot rewind published frames.
+                        length = len(frames) * 48000 // FPS
+                        ready_audio = np.pad(audio48, (0, max(0, length-len(audio48))))
+                        publish(frames[emitted:], ready_audio[emitted*48000//FPS:length])
+                        emitted = len(frames)
+                        first = max(first, emitted)
+                    continuation, _ = await self.renderer.render(
+                        np.zeros(self.renderer.samples, np.int16), False, generation, "reply:front")
+                    parts.append(continuation)
+                    frames = np.concatenate((frames, continuation))
+                    extra += 1
+                    end, distance = await asyncio.to_thread(closest_loop_end, frames, targets, first)
+                self.metrics.setdefault("reply_endings", []).append(
+                    {"cut_delta": round(distance, 3), "extra_chunks": extra,
+                     "silent_seconds": round(max(0,end-speech_frames)/FPS, 3)})
+                self.metrics["reply_endings"] = self.metrics["reply_endings"][-100:]
+            else:
+                end = closest_anchor_end(frames, self.anchor("front"), first)
+            duration_samples = end * 48000 // FPS
             audio48 = np.pad(audio48[:duration_samples], (0, max(0, duration_samples - len(audio48))))
+            frames, audio48 = frames[emitted:end], audio48[emitted*48000//FPS:]
         else:
             audio48 = audio48[:int(round(len(frames) / FPS * 48000))]
         return frames, audio48, len(parts)
@@ -1174,6 +1205,16 @@ class Assistant:
                 tl.schedule(state["reply_start"] + state["offset"], audio48, frames, generation)
                 state["offset"] += len(audio48) / 48000
 
+        def publish_final_prefix(frames, audio48):
+            if generation != tl.generation:
+                return
+            mark_stage("first_rendered_chunk")
+            rendered.append((frames, audio48))
+            if state["reply_start"] is None and state["tts_done"]:
+                decide_start()
+            if state["reply_start"] is not None:
+                place_rendered()
+
         try:
             while True:
                 while not state["tts_done"]:
@@ -1188,7 +1229,7 @@ class Assistant:
                     continue
                 piece = pending24.pop(need)
                 last_piece = state["tts_done"] and not len(pending24)
-                frames, audio48, chunks = await self.render_reply_piece(piece, last_piece, generation, state["chunks"] == 0)
+                frames, audio48, chunks = await self.render_reply_piece(piece, last_piece, generation, state["chunks"] == 0, publish=publish_final_prefix)
                 if generation != tl.generation:
                     return
                 mark_stage("first_rendered_chunk")
@@ -1209,7 +1250,7 @@ class Assistant:
             if state["chunks"] and not last_piece:
                 # A reply ending exactly on a renderer chunk has no partial final
                 # piece. Render the silent continuation before returning to idle.
-                frames, audio48, _ = await self.render_reply_piece(np.zeros(0, np.int16), True, generation, False)
+                frames, audio48, _ = await self.render_reply_piece(np.zeros(0, np.int16), True, generation, False, publish=publish_final_prefix)
                 if generation != tl.generation:
                     return
                 rendered.append((frames, audio48))
@@ -1275,7 +1316,8 @@ class Assistant:
                     speaking = self.timeline.active(self.timeline.now()) is not None
                     if not speaking:
                         barge_gate.reset()
-                    voiced = gate.speech(level, duration, raw_voiced, active=active or barge_gate.pending, playback=speaking)
+                    voiced = gate.speech(level, duration, raw_voiced, active=active, pending=barge_gate.pending,
+                                         playback=speaking, onset_required=not speaking)
                     self.metrics["noise_gate"] = gate.status()
                     if speaking and not active and self.timeline.now() - self.last_playout_start < 0.4:
                         preroll.append(samples)

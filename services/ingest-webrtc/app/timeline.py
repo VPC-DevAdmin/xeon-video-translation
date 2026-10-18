@@ -88,6 +88,32 @@ def closest_anchor_end(frames, anchor, first: int, step: int = 6) -> int:
     return best + 1
 
 
+def closest_loop_end(frames, loop_frames, first: int, step: int = 8):
+    """Choose a real silent endpoint against all real listening poses.
+
+    Score both the cut and motion on either side. Return an exclusive endpoint
+    and raw cut distance. No interpolation, retiming, or alteration of speech.
+    """
+    frames = np.asarray(frames)
+    if loop_frames is None or not len(frames):
+        return len(frames), float("inf")
+    targets = np.asarray(loop_frames)
+    if not len(targets) or targets.shape[1:] != frames.shape[1:]:
+        return len(frames), float("inf")
+    targets = targets[:, ::step, ::step].astype(np.int16)
+    incoming = np.abs(np.roll(targets, -1, axis=0) - targets).mean(axis=(1, 2, 3))
+    best, score, distance = len(frames), float("inf"), float("inf")
+    for index in range(max(0, first), len(frames)):
+        frame = frames[index, ::step, ::step].astype(np.int16)
+        cuts = np.abs(targets - frame).mean(axis=(1, 2, 3))
+        entry = int(np.argmin(cuts + 0.2 * incoming))
+        outgoing = np.abs(frame - frames[max(0,index-1), ::step, ::step].astype(np.int16)).mean()
+        cost = float(cuts[entry] + 0.2 * (incoming[entry] + outgoing))
+        if cost < score:
+            best, score, distance = index + 1, cost, float(cuts[entry])
+    return best, distance
+
+
 def stable_idle_end(frames, fps: int, max_delta: float = 6.0, min_seconds: float = 2.0,
                     step: int = 4) -> int:
     """Keep the neutral listening take before its face drifts far from rest.
@@ -197,11 +223,11 @@ class IdleLoop:
             return
         if np.asarray(previous).shape != self.frames.shape[1:]:
             return
-        target = np.asarray(previous)[::16, ::16].astype(np.int16)
+        target = np.asarray(previous)[::8, ::8].astype(np.int16)
         best_score = float("inf")
         for index, frame in enumerate(self.frames):
-            sample = frame[::16, ::16].astype(np.int16)
-            following = self.frames[(index + 1) % len(self.frames), ::16, ::16].astype(np.int16)
+            sample = frame[::8, ::8].astype(np.int16)
+            following = self.frames[(index + 1) % len(self.frames), ::8, ::8].astype(np.int16)
             score = float(np.abs(sample - target).mean() + 0.2 * np.abs(following - sample).mean())
             if score < best_score:
                 self.cursor, best_score = index, score

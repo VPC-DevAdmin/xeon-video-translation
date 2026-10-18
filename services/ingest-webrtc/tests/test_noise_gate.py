@@ -78,3 +78,24 @@ def test_barge_in_rejects_sparse_bursts_and_long_pauses():
     for _ in range(26):assert not gate.speech(False, .02)
     assert not gate.pending
     for _ in range(20):assert not gate.speech(True, .02)
+
+
+def test_barge_admission_uses_one_timer_without_weaker_noise_threshold():
+    from app.noise_gate import BargeInGate
+    noise, barge = NoiseGate(), BargeInGate()
+    feed(noise,100,1)
+    assert not noise.speech(160,.02,True,playback=True,pending=True,onset_required=False)
+    decisions=[]
+    for _ in range(30):
+        qualified=noise.speech(1000,.02,True,playback=True,pending=barge.pending,onset_required=False)
+        decisions.append(barge.speech(qualified,.02))
+    assert not any(decisions[:-1]) and decisions[-1]
+    assert noise.floor == pytest.approx(100)
+
+
+def test_single_timer_still_rejects_noise():
+    from app.noise_gate import BargeInGate
+    noise,barge=NoiseGate(),BargeInGate()
+    feed(noise,500,1)
+    for _ in range(200):
+        assert not barge.speech(noise.speech(600,.02,True,playback=True,pending=barge.pending,onset_required=False),.02)

@@ -485,3 +485,66 @@ all freezes. The original SSH/TCP default is retained pending stronger evidence.
 Final refined TCP interruption: PASS, 24.927 fps, zero packet loss, dropped frames,
 freezes or renderer stalls; admission 1.244 s, audio-stop proxy 234 ms, replies
 7.162/7.172 s. This is the retained default, not a claim of immunity to outages.
+
+Reply endings and interruption follow-up (October 17)
+Reply endings now search all finalized real listening poses, with motion cost on
+both sides of the join. Only rendered silence after speech is eligible; speech
+frames/audio are preserved. The listening entry uses the same spatial sampling
+and cost. If the cut distance exceeds 6, continue the same renderer motion for
+at most two additional chunks. There is no dissolve, frame repetition or temporal
+resampling. The bounded limit prevents an unending search when no pose matches.
+The silent continuation uses extra GPU work only for difficult endings.
+Pose comparison runs in a worker thread (25.5 ms in a local 512px diagnostic),
+so it cannot block the media event loop. A publish callback queues ready speech
+and continuous silent footage BEFORE requesting additional model work; each
+subsequent search starts after the published prefix. The initial experimental
+batching withheld the final speech and caused eight stalled video ticks in one
+interruption test; that candidate was rejected and retained in the review.
+Tests assert ordered prefix publication, preserved speech/audio length, no
+rewind of published frames and the two-chunk bound even when no match exists.
+
+During assistant playback the calibrated noise gate now emits qualified speech
+without its separate 180 ms onset delay; BargeInGate remains the sole sustained
+speech admission timer (600 ms). Pending phrases freeze floor learning without
+using the weaker already-speaking threshold. Neural VAD, full SNR, echo gain,
+word-gap bounds and the initial echo guard remain in place. Listening onset and
+endpoint settings are unchanged. Tests cover exact 600 ms speech evidence and
+rejection of sustained noise even when the neural VAD flags it as speech.
+The natural look-away planner, reviewed acknowledgement assets, renderer model,
+voice, frame rate, resolution, codec bitrate and TCP route remain unchanged.
+
+Final follow-up results and onset measurement
+The corrected progressive build passed three clean interruption repetitions at
+1.288, 1.319 and 1.386 s (98 ms spread), with zero loss/drops/freezes/stalls.
+The final 306.268 s noisy soak passed at 24.988 fps, six correct transcripts,
+six look-away entries, zero loss/drops/freezes/stalls. Ordinary reply returns
+measured 2.769–4.147, versus the prior 12.7–12.9 problematic returns. All six
+soak replies matched without extra render chunks; difficult interruption-test
+replies used one or two chunks. One bounded-search ending remained at 8.656;
+inspect these diagnostics rather than promising every join is imperceptible.
+Three noise-only recordings admitted zero turns. One had a 382 ms startup freeze
+(no steady-state freeze), retained as a warning under the existing gates.
+
+The original interrupt-noisy-lead case flagged 1.669 s from first audible signal.
+Its input has a low-level noise prefix before speech; the amplitude-only onset
+metric cannot distinguish that prefix from the words. The failed result remains
+unchanged. expand-fixtures.py now also constructs a controlled 900 ms verified
+noise prefix followed by the separate clean speech take. Its annotated case
+measures from the first observed microphone activity at/after the known speech
+boundary, requires actual speaking overlap and server-confirmed interruption,
+and fails any admission during the prefix. Missing/invalid timing evidence fails.
+This does not alter the 1.5 s speech or 300 ms audio-stop limits. Keep both the
+raw stress case and constructed-prefix results; do not retroactively reclassify
+an unknown source's noise as speech or adjust thresholds to obtain a pass.
+Controlled noise-prefix repetitions passed at 1.437 / 1.351 s measured speech
+admission, with no premature noise admission, loss, drops, freezes or renderer
+stalls. The raw unannotated noisy-lead failure remains in the review. Final unit
+validation is 98 service passes (one optional model skip) and 13 harness passes.
+Final isolated GPU diagnostics (after live tests): all three sampled segments
+had 100% face coverage and recovered the injected SyncNet shift control.
+Identity mean / p05: reference 0.8684 / 0.7489; new replies 0.8921 / 0.8203 and
+0.8734 / 0.7814. Raw learned offsets were 80 / 120 / 80 ms; they are not absolute
+AV calibration and no production delay was added. Replies differ, so these are
+regression diagnostics, not matched-content evidence of a quality percentage.
+The renderer remains Pro, compiled/warm, 25 fps; final service health is OK,
+renderer sessions are zero, and the temporary GPU 7 evaluator exited cleanly.
