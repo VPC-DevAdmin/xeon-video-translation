@@ -1,0 +1,4026 @@
+{
+ "store": {
+  "id": "hearthstone-demo",
+  "name": "Hearthstone Home Center",
+  "hours": "6 AM to 10 PM every day; the garden center closes at 8 PM",
+  "services": [
+   "paint color matching at the paint desk (aisle 1)",
+   "key cutting at the hardware desk (aisle 6)",
+   "lumber cutting in the lumber yard (two free cuts per board)",
+   "tool rental next to the contractor entrance",
+   "free curbside pickup for online orders"
+  ]
+ },
+ "aisles": {
+  "1": "Paint",
+  "2": "Paint Supplies",
+  "3": "Drywall & Patching",
+  "4": "Caulk, Adhesives & Sealants",
+  "5": "Fasteners",
+  "6": "Hardware",
+  "7": "Hand Tools",
+  "8": "Power Tools",
+  "9": "Electrical",
+  "10": "Lighting",
+  "11": "Plumbing",
+  "12": "Bath",
+  "13": "Kitchen",
+  "14": "Flooring",
+  "15": "Tile",
+  "16": "Storage & Organization",
+  "17": "Cleaning",
+  "18": "Safety & Workwear",
+  "19": "Heating & Cooling",
+  "20": "Doors & Windows",
+  "21": "Building Materials",
+  "22": "Outdoor Living",
+  "G1": "Garden Soil & Mulch",
+  "G2": "Garden Tools",
+  "G3": "Watering",
+  "G4": "Lawn & Pest",
+  "G5": "Outdoor Power Equipment",
+  "L1": "Dimensional Lumber",
+  "L2": "Plywood & Sheet Goods",
+  "L3": "Trim & Moulding"
+ },
+ "products": [
+  {
+   "sku": "100100",
+   "name": "Glidden Interior Paint, Flat",
+   "brand": "Glidden",
+   "size": "1 gal",
+   "price": 27.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 1,
+   "location": "aisle 1, bay 1",
+   "stock": 48,
+   "description": "good coverage for low-traffic rooms; flat finish",
+   "keywords": [
+    "paint",
+    "interior",
+    "wall paint",
+    "flat",
+    "everyday",
+    "glidden"
+   ]
+  },
+  {
+   "sku": "100107",
+   "name": "Glidden Interior Paint, Eggshell",
+   "brand": "Glidden",
+   "size": "1 gal",
+   "price": 27.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 1,
+   "location": "aisle 1, bay 1",
+   "stock": 22,
+   "description": "good coverage for low-traffic rooms; eggshell finish",
+   "keywords": [
+    "paint",
+    "interior",
+    "wall paint",
+    "eggshell",
+    "everyday",
+    "glidden"
+   ]
+  },
+  {
+   "sku": "100114",
+   "name": "Glidden Interior Paint, Satin",
+   "brand": "Glidden",
+   "size": "1 gal",
+   "price": 27.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 2,
+   "location": "aisle 1, bay 2",
+   "stock": 9,
+   "description": "good coverage for low-traffic rooms; satin finish",
+   "keywords": [
+    "paint",
+    "interior",
+    "wall paint",
+    "satin",
+    "everyday",
+    "glidden"
+   ]
+  },
+  {
+   "sku": "100121",
+   "name": "Glidden Interior Paint, Semi-Gloss",
+   "brand": "Glidden",
+   "size": "1 gal",
+   "price": 27.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 2,
+   "location": "aisle 1, bay 2",
+   "stock": 48,
+   "description": "good coverage for low-traffic rooms; semi-gloss finish",
+   "keywords": [
+    "paint",
+    "interior",
+    "wall paint",
+    "semi-gloss",
+    "everyday",
+    "glidden"
+   ]
+  },
+  {
+   "sku": "100128",
+   "name": "Behr Interior Paint, Flat",
+   "brand": "Behr",
+   "size": "1 gal",
+   "price": 38.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 3,
+   "location": "aisle 1, bay 3",
+   "stock": 0,
+   "description": "paint and primer in one, scrubbable; flat finish",
+   "keywords": [
+    "paint",
+    "interior",
+    "wall paint",
+    "flat",
+    "signature",
+    "behr"
+   ]
+  },
+  {
+   "sku": "100135",
+   "name": "Behr Interior Paint, Eggshell",
+   "brand": "Behr",
+   "size": "1 gal",
+   "price": 38.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 3,
+   "location": "aisle 1, bay 3",
+   "stock": 48,
+   "description": "paint and primer in one, scrubbable; eggshell finish",
+   "keywords": [
+    "paint",
+    "interior",
+    "wall paint",
+    "eggshell",
+    "signature",
+    "behr"
+   ]
+  },
+  {
+   "sku": "100142",
+   "name": "Behr Interior Paint, Satin",
+   "brand": "Behr",
+   "size": "1 gal",
+   "price": 38.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 4,
+   "location": "aisle 1, bay 4",
+   "stock": 3,
+   "description": "paint and primer in one, scrubbable; satin finish",
+   "keywords": [
+    "paint",
+    "interior",
+    "wall paint",
+    "satin",
+    "signature",
+    "behr"
+   ]
+  },
+  {
+   "sku": "100149",
+   "name": "Behr Interior Paint, Semi-Gloss",
+   "brand": "Behr",
+   "size": "1 gal",
+   "price": 38.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 4,
+   "location": "aisle 1, bay 4",
+   "stock": 6,
+   "description": "paint and primer in one, scrubbable; semi-gloss finish",
+   "keywords": [
+    "paint",
+    "interior",
+    "wall paint",
+    "semi-gloss",
+    "signature",
+    "behr"
+   ]
+  },
+  {
+   "sku": "100156",
+   "name": "Benjamin Moore Interior Paint, Flat",
+   "brand": "Benjamin Moore",
+   "size": "1 gal",
+   "price": 49.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 5,
+   "location": "aisle 1, bay 5",
+   "stock": 0,
+   "description": "one-coat hide, stain resistant, most durable; flat finish",
+   "keywords": [
+    "paint",
+    "interior",
+    "wall paint",
+    "flat",
+    "ultra",
+    "benjamin moore"
+   ]
+  },
+  {
+   "sku": "100163",
+   "name": "Benjamin Moore Interior Paint, Eggshell",
+   "brand": "Benjamin Moore",
+   "size": "1 gal",
+   "price": 49.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 5,
+   "location": "aisle 1, bay 5",
+   "stock": 22,
+   "description": "one-coat hide, stain resistant, most durable; eggshell finish",
+   "keywords": [
+    "paint",
+    "interior",
+    "wall paint",
+    "eggshell",
+    "ultra",
+    "benjamin moore"
+   ]
+  },
+  {
+   "sku": "100170",
+   "name": "Benjamin Moore Interior Paint, Satin",
+   "brand": "Benjamin Moore",
+   "size": "1 gal",
+   "price": 49.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 6,
+   "location": "aisle 1, bay 6",
+   "stock": 9,
+   "description": "one-coat hide, stain resistant, most durable; satin finish",
+   "keywords": [
+    "paint",
+    "interior",
+    "wall paint",
+    "satin",
+    "ultra",
+    "benjamin moore"
+   ]
+  },
+  {
+   "sku": "100177",
+   "name": "Benjamin Moore Interior Paint, Semi-Gloss",
+   "brand": "Benjamin Moore",
+   "size": "1 gal",
+   "price": 49.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 6,
+   "location": "aisle 1, bay 6",
+   "stock": 3,
+   "description": "one-coat hide, stain resistant, most durable; semi-gloss finish",
+   "keywords": [
+    "paint",
+    "interior",
+    "wall paint",
+    "semi-gloss",
+    "ultra",
+    "benjamin moore"
+   ]
+  },
+  {
+   "sku": "100184",
+   "name": "Zinsser Mildew-Resistant Interior Paint, Satin",
+   "brand": "Zinsser",
+   "size": "1 gal",
+   "price": 44.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 7,
+   "location": "aisle 1, bay 7",
+   "stock": 9,
+   "description": "mildew-resistant finish for bathrooms and kitchens, handles humidity and scrubbing",
+   "keywords": [
+    "paint",
+    "bathroom",
+    "kitchen",
+    "mildew",
+    "moisture",
+    "humidity",
+    "satin",
+    "zinsser"
+   ]
+  },
+  {
+   "sku": "100191",
+   "name": "Behr Exterior Paint & Primer, Satin",
+   "brand": "Behr",
+   "size": "1 gal",
+   "price": 52.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 7,
+   "location": "aisle 1, bay 7",
+   "stock": 30,
+   "description": "weather and fade resistant for siding and trim",
+   "keywords": [
+    "paint",
+    "exterior",
+    "siding",
+    "outdoor",
+    "behr"
+   ]
+  },
+  {
+   "sku": "100198",
+   "name": "Glidden Ceiling Paint, Flat White",
+   "brand": "Glidden",
+   "size": "1 gal",
+   "price": 29.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 8,
+   "location": "aisle 1, bay 8",
+   "stock": 3,
+   "description": "spatter-resistant flat white for ceilings",
+   "keywords": [
+    "paint",
+    "ceiling",
+    "glidden"
+   ]
+  },
+  {
+   "sku": "100205",
+   "name": "Behr Cabinet & Trim Enamel, Semi-Gloss",
+   "brand": "Behr",
+   "size": "1 qt",
+   "price": 26.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 8,
+   "location": "aisle 1, bay 8",
+   "stock": 9,
+   "description": "self-leveling enamel for cabinets, doors and trim",
+   "keywords": [
+    "paint",
+    "cabinet",
+    "trim",
+    "enamel",
+    "doors",
+    "behr"
+   ]
+  },
+  {
+   "sku": "100212",
+   "name": "KILZ Stain-Blocking Primer",
+   "brand": "KILZ",
+   "size": "1 gal",
+   "price": 32.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 9,
+   "location": "aisle 1, bay 9",
+   "stock": 9,
+   "description": "blocks water stains, smoke and tannin bleed; seals new drywall",
+   "keywords": [
+    "primer",
+    "stain blocking",
+    "water stain",
+    "smoke",
+    "drywall",
+    "kilz"
+   ]
+  },
+  {
+   "sku": "100219",
+   "name": "Zinsser Mildew-Resistant Bath Primer",
+   "brand": "Zinsser",
+   "size": "1 qt",
+   "price": 17.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 9,
+   "location": "aisle 1, bay 9",
+   "stock": 6,
+   "description": "primer for bathrooms and other humid rooms; resists mildew",
+   "keywords": [
+    "primer",
+    "bathroom",
+    "mildew",
+    "moisture",
+    "humidity",
+    "zinsser"
+   ]
+  },
+  {
+   "sku": "100226",
+   "name": "Zinsser Bonding Primer",
+   "brand": "Zinsser",
+   "size": "1 qt",
+   "price": 19.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 10,
+   "location": "aisle 1, bay 10",
+   "stock": 0,
+   "description": "grips glossy surfaces like tile, laminate and old oil paint",
+   "keywords": [
+    "primer",
+    "bonding",
+    "glossy",
+    "laminate",
+    "tile",
+    "cabinets",
+    "zinsser"
+   ]
+  },
+  {
+   "sku": "100233",
+   "name": "KILZ Drywall Primer-Sealer",
+   "brand": "KILZ",
+   "size": "1 gal",
+   "price": 18.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 10,
+   "location": "aisle 1, bay 10",
+   "stock": 0,
+   "description": "low-cost sealer for new drywall and patches before painting",
+   "keywords": [
+    "primer",
+    "drywall",
+    "patch",
+    "sealer",
+    "new drywall",
+    "kilz"
+   ]
+  },
+  {
+   "sku": "100240",
+   "name": "Zinsser Shellac Primer Spray",
+   "brand": "Zinsser",
+   "size": "13 oz",
+   "price": 12.98,
+   "department": "Paint",
+   "aisle": "1",
+   "bay": 11,
+   "location": "aisle 1, bay 11",
+   "stock": 6,
+   "description": "spray primer for spot-sealing patches, knots and stains",
+   "keywords": [
+    "primer",
+    "spray",
+    "shellac",
+    "spot prime",
+    "patch",
+    "knots",
+    "zinsser"
+   ]
+  },
+  {
+   "sku": "100247",
+   "name": "Wooster Nylon-Polyester Angled Sash Brush, 2 in",
+   "brand": "Wooster",
+   "size": "2 in",
+   "price": 9.97,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 1,
+   "location": "aisle 2, bay 1",
+   "stock": 3,
+   "description": "all-paint brush for latex and oil; angled tip for cutting in along trim",
+   "keywords": [
+    "brush",
+    "paint brush",
+    "angled",
+    "cutting in",
+    "latex",
+    "trim",
+    "sash",
+    "wooster"
+   ]
+  },
+  {
+   "sku": "100254",
+   "name": "Wooster Nylon-Polyester Angled Sash Brush, 2.5 in",
+   "brand": "Wooster",
+   "size": "2.5 in",
+   "price": 12.97,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 1,
+   "location": "aisle 2, bay 1",
+   "stock": 14,
+   "description": "all-paint brush for latex and oil; angled tip for cutting in along trim",
+   "keywords": [
+    "brush",
+    "paint brush",
+    "angled",
+    "cutting in",
+    "latex",
+    "trim",
+    "sash",
+    "wooster"
+   ]
+  },
+  {
+   "sku": "100261",
+   "name": "Wooster Nylon-Polyester Angled Sash Brush, 3 in",
+   "brand": "Wooster",
+   "size": "3 in",
+   "price": 14.97,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 2,
+   "location": "aisle 2, bay 2",
+   "stock": 48,
+   "description": "all-paint brush for latex and oil; angled tip for cutting in along trim",
+   "keywords": [
+    "brush",
+    "paint brush",
+    "angled",
+    "cutting in",
+    "latex",
+    "trim",
+    "sash",
+    "wooster"
+   ]
+  },
+  {
+   "sku": "100268",
+   "name": "Wooster Flat Wall Brush",
+   "brand": "Wooster",
+   "size": "4 in",
+   "price": 16.97,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 2,
+   "location": "aisle 2, bay 2",
+   "stock": 30,
+   "description": "wide brush for large flat areas",
+   "keywords": [
+    "brush",
+    "paint brush",
+    "wall",
+    "wooster"
+   ]
+  },
+  {
+   "sku": "100275",
+   "name": "Wooster Microfiber Roller Cover, 3/8 in nap",
+   "brand": "Wooster",
+   "size": "9 in, 3-pack",
+   "price": 13.97,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 3,
+   "location": "aisle 2, bay 3",
+   "stock": 14,
+   "description": "for smooth to semi-smooth walls and ceilings",
+   "keywords": [
+    "roller",
+    "roller cover",
+    "nap",
+    "microfiber",
+    "wooster"
+   ]
+  },
+  {
+   "sku": "100282",
+   "name": "Wooster Microfiber Roller Cover, 1/2 in nap",
+   "brand": "Wooster",
+   "size": "9 in, 3-pack",
+   "price": 13.97,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 3,
+   "location": "aisle 2, bay 3",
+   "stock": 9,
+   "description": "for lightly textured walls",
+   "keywords": [
+    "roller",
+    "roller cover",
+    "nap",
+    "microfiber",
+    "wooster"
+   ]
+  },
+  {
+   "sku": "100289",
+   "name": "Wooster Microfiber Roller Cover, 3/4 in nap",
+   "brand": "Wooster",
+   "size": "9 in, 3-pack",
+   "price": 13.97,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 4,
+   "location": "aisle 2, bay 4",
+   "stock": 48,
+   "description": "for rough surfaces like stucco and masonry",
+   "keywords": [
+    "roller",
+    "roller cover",
+    "nap",
+    "microfiber",
+    "wooster"
+   ]
+  },
+  {
+   "sku": "100296",
+   "name": "Wooster Roller Frame",
+   "brand": "Wooster",
+   "size": "9 in",
+   "price": 6.97,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 4,
+   "location": "aisle 2, bay 4",
+   "stock": 3,
+   "description": "heavy-duty frame with threaded handle for extension poles",
+   "keywords": [
+    "roller",
+    "roller frame",
+    "wooster"
+   ]
+  },
+  {
+   "sku": "100303",
+   "name": "Wooster Extension Pole",
+   "brand": "Wooster",
+   "size": "4-8 ft",
+   "price": 19.97,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 5,
+   "location": "aisle 2, bay 5",
+   "stock": 22,
+   "description": "telescoping pole for ceilings and high walls",
+   "keywords": [
+    "extension pole",
+    "ceiling",
+    "roller",
+    "wooster"
+   ]
+  },
+  {
+   "sku": "100310",
+   "name": "Wooster Paint Tray Kit",
+   "brand": "Wooster",
+   "size": "9 in, 7-piece",
+   "price": 11.97,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 5,
+   "location": "aisle 2, bay 5",
+   "stock": 9,
+   "description": "tray, liners, frame, cover and brush",
+   "keywords": [
+    "paint tray",
+    "kit",
+    "roller",
+    "wooster"
+   ]
+  },
+  {
+   "sku": "100317",
+   "name": "ScotchBlue Painter's Tape, Delicate Surfaces",
+   "brand": "ScotchBlue",
+   "size": "1.41 in x 60 yd",
+   "price": 7.48,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 6,
+   "location": "aisle 2, bay 6",
+   "stock": 3,
+   "description": "clean release on fresh paint and wallpaper",
+   "keywords": [
+    "painter's tape",
+    "tape",
+    "masking",
+    "trim",
+    "scotchblue"
+   ]
+  },
+  {
+   "sku": "100324",
+   "name": "ScotchBlue Painter's Tape, Multi-Surface",
+   "brand": "ScotchBlue",
+   "size": "1.88 in x 60 yd",
+   "price": 8.98,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 6,
+   "location": "aisle 2, bay 6",
+   "stock": 0,
+   "description": "sharp lines on trim, glass and walls; 14-day clean removal",
+   "keywords": [
+    "painter's tape",
+    "tape",
+    "masking",
+    "trim",
+    "scotchblue"
+   ]
+  },
+  {
+   "sku": "100331",
+   "name": "Hearthstone Canvas Drop Cloth",
+   "brand": "Hearthstone",
+   "size": "9 x 12 ft",
+   "price": 19.98,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 7,
+   "location": "aisle 2, bay 7",
+   "stock": 9,
+   "description": "reusable absorbent canvas; won't slip on floors",
+   "keywords": [
+    "drop cloth",
+    "canvas",
+    "protect floors",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "100338",
+   "name": "Hearthstone Plastic Drop Cloth",
+   "brand": "Hearthstone",
+   "size": "9 x 12 ft, 2 mil",
+   "price": 3.98,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 7,
+   "location": "aisle 2, bay 7",
+   "stock": 48,
+   "description": "disposable plastic sheeting for furniture",
+   "keywords": [
+    "drop cloth",
+    "plastic",
+    "sheeting",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "100345",
+   "name": "Hearthstone Paint Stir Sticks",
+   "brand": "Hearthstone",
+   "size": "10-pack",
+   "price": 1.98,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 8,
+   "location": "aisle 2, bay 8",
+   "stock": 9,
+   "description": "wooden mixing sticks",
+   "keywords": [
+    "stir stick",
+    "mixing",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "100352",
+   "name": "Hearthstone TSP Substitute Cleaner",
+   "brand": "Hearthstone",
+   "size": "32 oz",
+   "price": 8.48,
+   "department": "Paint Supplies",
+   "aisle": "2",
+   "bay": 8,
+   "location": "aisle 2, bay 8",
+   "stock": 48,
+   "description": "degreases and dulls walls before painting",
+   "keywords": [
+    "cleaner",
+    "tsp",
+    "degreaser",
+    "prep",
+    "wash walls",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "100359",
+   "name": "DAP Lightweight Spackling",
+   "brand": "DAP",
+   "size": "8 oz",
+   "price": 6.98,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 1,
+   "location": "aisle 3, bay 1",
+   "stock": 22,
+   "description": "fills nail holes and small dents; no shrinking, sand in 30 minutes",
+   "keywords": [
+    "spackle",
+    "spackling",
+    "nail holes",
+    "small holes",
+    "dents",
+    "patch",
+    "dap"
+   ]
+  },
+  {
+   "sku": "100366",
+   "name": "USG Sheetrock All-Purpose Joint Compound, Premixed",
+   "brand": "USG Sheetrock",
+   "size": "4.5 gal",
+   "price": 18.98,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 1,
+   "location": "aisle 3, bay 1",
+   "stock": 6,
+   "description": "for taping, finishing and skim coats",
+   "keywords": [
+    "joint compound",
+    "mud",
+    "taping",
+    "skim coat",
+    "drywall",
+    "usg sheetrock"
+   ]
+  },
+  {
+   "sku": "100373",
+   "name": "USG Sheetrock Lightweight Joint Compound, Premixed",
+   "brand": "USG Sheetrock",
+   "size": "1 gal",
+   "price": 12.48,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 2,
+   "location": "aisle 3, bay 2",
+   "stock": 14,
+   "description": "easy sanding topping compound for patches",
+   "keywords": [
+    "joint compound",
+    "mud",
+    "lightweight",
+    "patch",
+    "drywall",
+    "usg sheetrock"
+   ]
+  },
+  {
+   "sku": "100380",
+   "name": "USG Sheetrock Setting-Type Joint Compound, 20-minute",
+   "brand": "USG Sheetrock",
+   "size": "18 lb bag",
+   "price": 15.98,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 2,
+   "location": "aisle 3, bay 2",
+   "stock": 6,
+   "description": "hardens fast with low shrinkage for deep fills",
+   "keywords": [
+    "joint compound",
+    "setting type",
+    "hot mud",
+    "deep holes",
+    "quick set",
+    "usg sheetrock"
+   ]
+  },
+  {
+   "sku": "100387",
+   "name": "Hyde Self-Adhesive Wall Patch",
+   "brand": "Hyde",
+   "size": "6 x 6 in",
+   "price": 6.48,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 3,
+   "location": "aisle 3, bay 3",
+   "stock": 3,
+   "description": "aluminum mesh patch for holes up to 5 inches",
+   "keywords": [
+    "drywall patch",
+    "patch",
+    "hole",
+    "mesh",
+    "doorknob hole",
+    "hyde"
+   ]
+  },
+  {
+   "sku": "100394",
+   "name": "Hyde Drywall Repair Kit",
+   "brand": "Hyde",
+   "size": "kit",
+   "price": 12.98,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 3,
+   "location": "aisle 3, bay 3",
+   "stock": 0,
+   "description": "patch, spackle, putty knife and sanding pad for holes up to 4 inches",
+   "keywords": [
+    "drywall repair",
+    "patch kit",
+    "hole",
+    "kit",
+    "hyde"
+   ]
+  },
+  {
+   "sku": "100401",
+   "name": "USG Sheetrock Fiberglass Mesh Drywall Tape",
+   "brand": "USG Sheetrock",
+   "size": "1.88 in x 300 ft",
+   "price": 7.98,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 4,
+   "location": "aisle 3, bay 4",
+   "stock": 22,
+   "description": "self-adhesive joint tape",
+   "keywords": [
+    "drywall tape",
+    "mesh tape",
+    "joints",
+    "cracks",
+    "usg sheetrock"
+   ]
+  },
+  {
+   "sku": "100408",
+   "name": "USG Sheetrock Paper Drywall Tape",
+   "brand": "USG Sheetrock",
+   "size": "2.06 in x 250 ft",
+   "price": 4.48,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 4,
+   "location": "aisle 3, bay 4",
+   "stock": 3,
+   "description": "strong paper tape for joints and inside corners",
+   "keywords": [
+    "drywall tape",
+    "paper tape",
+    "corners",
+    "usg sheetrock"
+   ]
+  },
+  {
+   "sku": "100415",
+   "name": "Hyde Flexible Putty Knife",
+   "brand": "Hyde",
+   "size": "2 in",
+   "price": 5.97,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 5,
+   "location": "aisle 3, bay 5",
+   "stock": 9,
+   "description": "for spackling small holes",
+   "keywords": [
+    "putty knife",
+    "spackle",
+    "patch",
+    "hyde"
+   ]
+  },
+  {
+   "sku": "100422",
+   "name": "Hyde Taping Knife",
+   "brand": "Hyde",
+   "size": "6 in",
+   "price": 9.97,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 5,
+   "location": "aisle 3, bay 5",
+   "stock": 3,
+   "description": "stainless blade for joint compound",
+   "keywords": [
+    "taping knife",
+    "drywall knife",
+    "mud",
+    "hyde"
+   ]
+  },
+  {
+   "sku": "100429",
+   "name": "3M Drywall Sanding Sponge, Medium/Fine",
+   "brand": "3M",
+   "size": "2-pack",
+   "price": 4.97,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 6,
+   "location": "aisle 3, bay 6",
+   "stock": 30,
+   "description": "dual-grit sponge for patches",
+   "keywords": [
+    "sanding sponge",
+    "sanding",
+    "patch",
+    "3m"
+   ]
+  },
+  {
+   "sku": "100436",
+   "name": "Hearthstone Drywall Panel, 1/2 in",
+   "brand": "Hearthstone",
+   "size": "4 x 8 ft",
+   "price": 15.48,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 6,
+   "location": "aisle 3, bay 6",
+   "stock": 9,
+   "description": "standard wall panel",
+   "keywords": [
+    "drywall",
+    "sheetrock",
+    "panel",
+    "wallboard",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "100443",
+   "name": "Hearthstone Moisture-Resistant Drywall, 1/2 in",
+   "brand": "Hearthstone",
+   "size": "4 x 8 ft",
+   "price": 19.98,
+   "department": "Drywall & Patching",
+   "aisle": "3",
+   "bay": 7,
+   "location": "aisle 3, bay 7",
+   "stock": 0,
+   "description": "for bathrooms and laundry rooms",
+   "keywords": [
+    "drywall",
+    "moisture resistant",
+    "bathroom",
+    "green board",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "100450",
+   "name": "GE Kitchen & Bath Silicone Sealant, White",
+   "brand": "GE",
+   "size": "10.1 oz",
+   "price": 9.98,
+   "department": "Caulk, Adhesives & Sealants",
+   "aisle": "4",
+   "bay": 1,
+   "location": "aisle 4, bay 1",
+   "stock": 30,
+   "description": "100% silicone, mold and mildew resistant, waterproof",
+   "keywords": [
+    "caulk",
+    "silicone",
+    "bathroom",
+    "tub",
+    "shower",
+    "sink",
+    "mildew",
+    "waterproof",
+    "ge"
+   ]
+  },
+  {
+   "sku": "100457",
+   "name": "DAP Painter's Acrylic Latex Caulk",
+   "brand": "DAP",
+   "size": "10.1 oz",
+   "price": 3.98,
+   "department": "Caulk, Adhesives & Sealants",
+   "aisle": "4",
+   "bay": 1,
+   "location": "aisle 4, bay 1",
+   "stock": 30,
+   "description": "paintable caulk for trim gaps and baseboards",
+   "keywords": [
+    "caulk",
+    "paintable",
+    "trim",
+    "baseboard",
+    "gaps",
+    "dap"
+   ]
+  },
+  {
+   "sku": "100464",
+   "name": "DAP Window & Door Sealant, Clear",
+   "brand": "DAP",
+   "size": "10.1 oz",
+   "price": 8.48,
+   "department": "Caulk, Adhesives & Sealants",
+   "aisle": "4",
+   "bay": 2,
+   "location": "aisle 4, bay 2",
+   "stock": 6,
+   "description": "exterior-grade, flexible, paintable",
+   "keywords": [
+    "caulk",
+    "window",
+    "door",
+    "exterior",
+    "drafts",
+    "dap"
+   ]
+  },
+  {
+   "sku": "100471",
+   "name": "Newborn Caulk Gun, Smooth Rod",
+   "brand": "Newborn",
+   "size": "standard",
+   "price": 7.98,
+   "department": "Caulk, Adhesives & Sealants",
+   "aisle": "4",
+   "bay": 2,
+   "location": "aisle 4, bay 2",
+   "stock": 6,
+   "description": "dripless caulk gun",
+   "keywords": [
+    "caulk gun",
+    "caulk",
+    "newborn"
+   ]
+  },
+  {
+   "sku": "100478",
+   "name": "Red Devil Caulk Removal Tool",
+   "brand": "Red Devil",
+   "size": "3-in-1",
+   "price": 5.98,
+   "department": "Caulk, Adhesives & Sealants",
+   "aisle": "4",
+   "bay": 3,
+   "location": "aisle 4, bay 3",
+   "stock": 30,
+   "description": "removes old caulk and smooths new beads",
+   "keywords": [
+    "caulk removal",
+    "caulk tool",
+    "smoothing",
+    "red devil"
+   ]
+  },
+  {
+   "sku": "100485",
+   "name": "Loctite Construction Adhesive, Heavy Duty",
+   "brand": "Loctite",
+   "size": "10 oz",
+   "price": 5.48,
+   "department": "Caulk, Adhesives & Sealants",
+   "aisle": "4",
+   "bay": 3,
+   "location": "aisle 4, bay 3",
+   "stock": 30,
+   "description": "bonds wood, drywall, concrete and foam",
+   "keywords": [
+    "construction adhesive",
+    "glue",
+    "adhesive",
+    "loctite"
+   ]
+  },
+  {
+   "sku": "100492",
+   "name": "Titebond Wood Glue",
+   "brand": "Titebond",
+   "size": "8 oz",
+   "price": 4.98,
+   "department": "Caulk, Adhesives & Sealants",
+   "aisle": "4",
+   "bay": 4,
+   "location": "aisle 4, bay 4",
+   "stock": 9,
+   "description": "strong interior wood glue, sandable",
+   "keywords": [
+    "wood glue",
+    "glue",
+    "woodworking",
+    "titebond"
+   ]
+  },
+  {
+   "sku": "100499",
+   "name": "Great Stuff Expanding Foam Sealant",
+   "brand": "Great Stuff",
+   "size": "12 oz",
+   "price": 6.98,
+   "department": "Caulk, Adhesives & Sealants",
+   "aisle": "4",
+   "bay": 4,
+   "location": "aisle 4, bay 4",
+   "stock": 6,
+   "description": "fills gaps up to 1 inch around pipes and windows",
+   "keywords": [
+    "spray foam",
+    "foam",
+    "gaps",
+    "insulation",
+    "drafts",
+    "great stuff"
+   ]
+  },
+  {
+   "sku": "100506",
+   "name": "J-B Weld Two-Part Epoxy, 5-minute",
+   "brand": "J-B Weld",
+   "size": "0.85 oz",
+   "price": 6.48,
+   "department": "Caulk, Adhesives & Sealants",
+   "aisle": "4",
+   "bay": 5,
+   "location": "aisle 4, bay 5",
+   "stock": 14,
+   "description": "bonds metal, ceramic, glass and wood",
+   "keywords": [
+    "epoxy",
+    "glue",
+    "repair",
+    "j-b weld"
+   ]
+  },
+  {
+   "sku": "100513",
+   "name": "Grip-Rite 1-1/4 in drywall screws",
+   "brand": "Grip-Rite",
+   "size": "1 lb box",
+   "price": 7.98,
+   "department": "Fasteners",
+   "aisle": "5",
+   "bay": 1,
+   "location": "aisle 5, bay 1",
+   "stock": 48,
+   "description": "coated, sharp point, star drive",
+   "keywords": [
+    "screws",
+    "in",
+    "fasteners",
+    "grip-rite"
+   ]
+  },
+  {
+   "sku": "100520",
+   "name": "Grip-Rite 1-5/8 in drywall screws",
+   "brand": "Grip-Rite",
+   "size": "1 lb box",
+   "price": 8.98,
+   "department": "Fasteners",
+   "aisle": "5",
+   "bay": 1,
+   "location": "aisle 5, bay 1",
+   "stock": 22,
+   "description": "coated, sharp point, star drive",
+   "keywords": [
+    "screws",
+    "in",
+    "fasteners",
+    "grip-rite"
+   ]
+  },
+  {
+   "sku": "100527",
+   "name": "Grip-Rite 2-1/2 in wood screws",
+   "brand": "Grip-Rite",
+   "size": "1 lb box",
+   "price": 10.98,
+   "department": "Fasteners",
+   "aisle": "5",
+   "bay": 2,
+   "location": "aisle 5, bay 2",
+   "stock": 48,
+   "description": "coated, sharp point, star drive",
+   "keywords": [
+    "screws",
+    "in",
+    "fasteners",
+    "grip-rite"
+   ]
+  },
+  {
+   "sku": "100534",
+   "name": "GRK 3 in deck screws, exterior",
+   "brand": "GRK",
+   "size": "5 lb box",
+   "price": 32.98,
+   "department": "Fasteners",
+   "aisle": "5",
+   "bay": 2,
+   "location": "aisle 5, bay 2",
+   "stock": 30,
+   "description": "coated, sharp point, star drive",
+   "keywords": [
+    "screws",
+    "in",
+    "fasteners",
+    "deck",
+    "grk"
+   ]
+  },
+  {
+   "sku": "100541",
+   "name": "E-Z Ancor Self-Drilling Drywall Anchors with Screws",
+   "brand": "E-Z Ancor",
+   "size": "25-pack",
+   "price": 8.98,
+   "department": "Fasteners",
+   "aisle": "5",
+   "bay": 3,
+   "location": "aisle 5, bay 3",
+   "stock": 48,
+   "description": "holds up to 50 lb in 1/2 in drywall",
+   "keywords": [
+    "anchors",
+    "drywall anchors",
+    "wall anchor",
+    "hang",
+    "picture",
+    "shelf",
+    "e-z ancor"
+   ]
+  },
+  {
+   "sku": "100548",
+   "name": "TOGGLER Toggle Bolts, Heavy Duty",
+   "brand": "TOGGLER",
+   "size": "10-pack",
+   "price": 11.98,
+   "department": "Fasteners",
+   "aisle": "5",
+   "bay": 3,
+   "location": "aisle 5, bay 3",
+   "stock": 48,
+   "description": "holds up to 100 lb in drywall",
+   "keywords": [
+    "toggle bolt",
+    "anchors",
+    "heavy",
+    "tv mount",
+    "shelf",
+    "toggler"
+   ]
+  },
+  {
+   "sku": "100555",
+   "name": "Hillman Picture Hanging Kit",
+   "brand": "Hillman",
+   "size": "100-piece",
+   "price": 9.98,
+   "department": "Fasteners",
+   "aisle": "5",
+   "bay": 4,
+   "location": "aisle 5, bay 4",
+   "stock": 9,
+   "description": "hooks, nails and wire for frames and mirrors",
+   "keywords": [
+    "picture hanging",
+    "hooks",
+    "frames",
+    "mirror",
+    "hillman"
+   ]
+  },
+  {
+   "sku": "100562",
+   "name": "Grip-Rite Finish Nails, 2 in",
+   "brand": "Grip-Rite",
+   "size": "1 lb",
+   "price": 5.98,
+   "department": "Fasteners",
+   "aisle": "5",
+   "bay": 4,
+   "location": "aisle 5, bay 4",
+   "stock": 9,
+   "description": "for trim and moulding",
+   "keywords": [
+    "nails",
+    "finish nails",
+    "trim",
+    "grip-rite"
+   ]
+  },
+  {
+   "sku": "100569",
+   "name": "Tapcon Concrete Screws, 1/4 x 2-3/4 in",
+   "brand": "Tapcon",
+   "size": "25-pack",
+   "price": 12.98,
+   "department": "Fasteners",
+   "aisle": "5",
+   "bay": 5,
+   "location": "aisle 5, bay 5",
+   "stock": 0,
+   "description": "drive into concrete and brick with a masonry bit",
+   "keywords": [
+    "concrete screws",
+    "masonry",
+    "brick",
+    "tapcon"
+   ]
+  },
+  {
+   "sku": "100576",
+   "name": "National Hardware Door Hinge, Satin Nickel",
+   "brand": "National Hardware",
+   "size": "3.5 in, 3-pack",
+   "price": 9.98,
+   "department": "Hardware",
+   "aisle": "6",
+   "bay": 1,
+   "location": "aisle 6, bay 1",
+   "stock": 0,
+   "description": "residential interior door hinges",
+   "keywords": [
+    "hinge",
+    "door",
+    "hardware",
+    "national hardware"
+   ]
+  },
+  {
+   "sku": "100583",
+   "name": "Kwikset Passage Door Knob, Satin Nickel",
+   "brand": "Kwikset",
+   "size": "each",
+   "price": 14.98,
+   "department": "Hardware",
+   "aisle": "6",
+   "bay": 1,
+   "location": "aisle 6, bay 1",
+   "stock": 9,
+   "description": "non-locking knob for halls and closets",
+   "keywords": [
+    "door knob",
+    "doorknob",
+    "passage",
+    "hardware",
+    "kwikset"
+   ]
+  },
+  {
+   "sku": "100590",
+   "name": "Kwikset Privacy Lever, Matte Black",
+   "brand": "Kwikset",
+   "size": "each",
+   "price": 22.98,
+   "department": "Hardware",
+   "aisle": "6",
+   "bay": 2,
+   "location": "aisle 6, bay 2",
+   "stock": 3,
+   "description": "locking lever for bedrooms and bathrooms",
+   "keywords": [
+    "door lever",
+    "privacy",
+    "lock",
+    "bathroom",
+    "kwikset"
+   ]
+  },
+  {
+   "sku": "100597",
+   "name": "Kwikset Single-Cylinder Deadbolt",
+   "brand": "Kwikset",
+   "size": "each",
+   "price": 29.98,
+   "department": "Hardware",
+   "aisle": "6",
+   "bay": 2,
+   "location": "aisle 6, bay 2",
+   "stock": 6,
+   "description": "Grade 2 security deadbolt",
+   "keywords": [
+    "deadbolt",
+    "lock",
+    "security",
+    "front door",
+    "kwikset"
+   ]
+  },
+  {
+   "sku": "100604",
+   "name": "Liberty Cabinet Pulls, Brushed Brass",
+   "brand": "Liberty",
+   "size": "3 in, 10-pack",
+   "price": 24.98,
+   "department": "Hardware",
+   "aisle": "6",
+   "bay": 3,
+   "location": "aisle 6, bay 3",
+   "stock": 22,
+   "description": "kitchen cabinet hardware",
+   "keywords": [
+    "cabinet pulls",
+    "handles",
+    "kitchen",
+    "cabinet hardware",
+    "liberty"
+   ]
+  },
+  {
+   "sku": "100611",
+   "name": "National Hardware Magnetic Door Stop",
+   "brand": "National Hardware",
+   "size": "each",
+   "price": 6.98,
+   "department": "Hardware",
+   "aisle": "6",
+   "bay": 3,
+   "location": "aisle 6, bay 3",
+   "stock": 6,
+   "description": "wall mount, holds door open",
+   "keywords": [
+    "door stop",
+    "doorstop",
+    "national hardware"
+   ]
+  },
+  {
+   "sku": "100618",
+   "name": "Estwing Claw Hammer",
+   "brand": "Estwing",
+   "size": "16 oz",
+   "price": 17.97,
+   "department": "Hand Tools",
+   "aisle": "7",
+   "bay": 1,
+   "location": "aisle 7, bay 1",
+   "stock": 0,
+   "description": "fiberglass handle, anti-vibration grip",
+   "keywords": [
+    "hammer",
+    "estwing"
+   ]
+  },
+  {
+   "sku": "100625",
+   "name": "Stanley Tape Measure",
+   "brand": "Stanley",
+   "size": "25 ft",
+   "price": 14.97,
+   "department": "Hand Tools",
+   "aisle": "7",
+   "bay": 1,
+   "location": "aisle 7, bay 1",
+   "stock": 3,
+   "description": "magnetic hook, 11 ft standout",
+   "keywords": [
+    "tape measure",
+    "measuring",
+    "stanley"
+   ]
+  },
+  {
+   "sku": "100632",
+   "name": "Empire Torpedo Level",
+   "brand": "Empire",
+   "size": "9 in",
+   "price": 9.97,
+   "department": "Hand Tools",
+   "aisle": "7",
+   "bay": 2,
+   "location": "aisle 7, bay 2",
+   "stock": 6,
+   "description": "magnetic, three vials",
+   "keywords": [
+    "level",
+    "empire"
+   ]
+  },
+  {
+   "sku": "100639",
+   "name": "Empire Box Level",
+   "brand": "Empire",
+   "size": "48 in",
+   "price": 29.97,
+   "department": "Hand Tools",
+   "aisle": "7",
+   "bay": 2,
+   "location": "aisle 7, bay 2",
+   "stock": 48,
+   "description": "aluminum, for shelves and framing",
+   "keywords": [
+    "level",
+    "empire"
+   ]
+  },
+  {
+   "sku": "100646",
+   "name": "Stanley Utility Knife",
+   "brand": "Stanley",
+   "size": "retractable",
+   "price": 8.97,
+   "department": "Hand Tools",
+   "aisle": "7",
+   "bay": 3,
+   "location": "aisle 7, bay 3",
+   "stock": 48,
+   "description": "quick blade change, includes 5 blades",
+   "keywords": [
+    "utility knife",
+    "box cutter",
+    "knife",
+    "stanley"
+   ]
+  },
+  {
+   "sku": "100653",
+   "name": "Klein Tools Screwdriver Set",
+   "brand": "Klein Tools",
+   "size": "10-piece",
+   "price": 19.97,
+   "department": "Hand Tools",
+   "aisle": "7",
+   "bay": 3,
+   "location": "aisle 7, bay 3",
+   "stock": 6,
+   "description": "Phillips and slotted, cushion grip",
+   "keywords": [
+    "screwdriver",
+    "set",
+    "klein tools"
+   ]
+  },
+  {
+   "sku": "100660",
+   "name": "Crescent Adjustable Wrench",
+   "brand": "Crescent",
+   "size": "10 in",
+   "price": 15.97,
+   "department": "Hand Tools",
+   "aisle": "7",
+   "bay": 4,
+   "location": "aisle 7, bay 4",
+   "stock": 14,
+   "description": "wide jaw opening",
+   "keywords": [
+    "wrench",
+    "adjustable wrench",
+    "crescent"
+   ]
+  },
+  {
+   "sku": "100667",
+   "name": "Channellock Tongue-and-Groove Pliers",
+   "brand": "Channellock",
+   "size": "10 in",
+   "price": 16.97,
+   "department": "Hand Tools",
+   "aisle": "7",
+   "bay": 4,
+   "location": "aisle 7, bay 4",
+   "stock": 0,
+   "description": "for plumbing nuts and fittings",
+   "keywords": [
+    "pliers",
+    "plumbing",
+    "channel locks",
+    "channellock"
+   ]
+  },
+  {
+   "sku": "100674",
+   "name": "Zircon Stud Finder",
+   "brand": "Zircon",
+   "size": "electronic",
+   "price": 24.97,
+   "department": "Hand Tools",
+   "aisle": "7",
+   "bay": 5,
+   "location": "aisle 7, bay 5",
+   "stock": 22,
+   "description": "finds wood and metal studs and live AC wire",
+   "keywords": [
+    "stud finder",
+    "studs",
+    "hang",
+    "tv",
+    "zircon"
+   ]
+  },
+  {
+   "sku": "100681",
+   "name": "Lenox Hacksaw",
+   "brand": "Lenox",
+   "size": "12 in",
+   "price": 12.97,
+   "department": "Hand Tools",
+   "aisle": "7",
+   "bay": 5,
+   "location": "aisle 7, bay 5",
+   "stock": 14,
+   "description": "cuts metal, PVC and plastic pipe",
+   "keywords": [
+    "hacksaw",
+    "saw",
+    "pipe",
+    "lenox"
+   ]
+  },
+  {
+   "sku": "100688",
+   "name": "Stanley Pry Bar",
+   "brand": "Stanley",
+   "size": "15 in",
+   "price": 11.97,
+   "department": "Hand Tools",
+   "aisle": "7",
+   "bay": 6,
+   "location": "aisle 7, bay 6",
+   "stock": 14,
+   "description": "for trim and molding removal",
+   "keywords": [
+    "pry bar",
+    "crowbar",
+    "demolition",
+    "trim removal",
+    "stanley"
+   ]
+  },
+  {
+   "sku": "100695",
+   "name": "DeWalt 20V Cordless Drill/Driver Kit",
+   "brand": "DeWalt",
+   "size": "1/2 in",
+   "price": 99.0,
+   "department": "Power Tools",
+   "aisle": "8",
+   "bay": 1,
+   "location": "aisle 8, bay 1",
+   "stock": 48,
+   "description": "two batteries, charger, bag; drives screws and drills holes",
+   "keywords": [
+    "drill",
+    "cordless drill",
+    "driver",
+    "20v",
+    "dewalt"
+   ]
+  },
+  {
+   "sku": "100702",
+   "name": "DeWalt 20V Impact Driver",
+   "brand": "DeWalt",
+   "size": "tool only",
+   "price": 89.0,
+   "department": "Power Tools",
+   "aisle": "8",
+   "bay": 1,
+   "location": "aisle 8, bay 1",
+   "stock": 48,
+   "description": "high torque for long screws and lag bolts",
+   "keywords": [
+    "impact driver",
+    "20v",
+    "deck screws",
+    "dewalt"
+   ]
+  },
+  {
+   "sku": "100709",
+   "name": "DeWalt 20V Circular Saw",
+   "brand": "DeWalt",
+   "size": "6-1/2 in, tool only",
+   "price": 109.0,
+   "department": "Power Tools",
+   "aisle": "8",
+   "bay": 2,
+   "location": "aisle 8, bay 2",
+   "stock": 9,
+   "description": "cuts lumber and plywood",
+   "keywords": [
+    "circular saw",
+    "saw",
+    "20v",
+    "plywood",
+    "lumber",
+    "dewalt"
+   ]
+  },
+  {
+   "sku": "100716",
+   "name": "DeWalt 20V Jigsaw",
+   "brand": "DeWalt",
+   "size": "tool only",
+   "price": 79.0,
+   "department": "Power Tools",
+   "aisle": "8",
+   "bay": 2,
+   "location": "aisle 8, bay 2",
+   "stock": 30,
+   "description": "curved cuts in wood and countertops",
+   "keywords": [
+    "jigsaw",
+    "saw",
+    "curves",
+    "dewalt"
+   ]
+  },
+  {
+   "sku": "100723",
+   "name": "DeWalt Random Orbit Sander",
+   "brand": "DeWalt",
+   "size": "5 in, corded",
+   "price": 59.0,
+   "department": "Power Tools",
+   "aisle": "8",
+   "bay": 3,
+   "location": "aisle 8, bay 3",
+   "stock": 48,
+   "description": "smooth finish on wood and patches",
+   "keywords": [
+    "sander",
+    "orbital sander",
+    "sanding",
+    "dewalt"
+   ]
+  },
+  {
+   "sku": "100730",
+   "name": "DeWalt 20V Oscillating Multi-Tool",
+   "brand": "DeWalt",
+   "size": "tool only",
+   "price": 99.0,
+   "department": "Power Tools",
+   "aisle": "8",
+   "bay": 3,
+   "location": "aisle 8, bay 3",
+   "stock": 22,
+   "description": "cuts trim, grout and drywall in tight spots",
+   "keywords": [
+    "multi-tool",
+    "oscillating",
+    "grout removal",
+    "trim",
+    "dewalt"
+   ]
+  },
+  {
+   "sku": "100737",
+   "name": "DeWalt Drill Bit Set",
+   "brand": "DeWalt",
+   "size": "29-piece",
+   "price": 34.97,
+   "department": "Power Tools",
+   "aisle": "8",
+   "bay": 4,
+   "location": "aisle 8, bay 4",
+   "stock": 9,
+   "description": "titanium bits for wood, metal and plastic",
+   "keywords": [
+    "drill bits",
+    "bits",
+    "dewalt"
+   ]
+  },
+  {
+   "sku": "100744",
+   "name": "Bosch Masonry Drill Bit Set",
+   "brand": "Bosch",
+   "size": "5-piece",
+   "price": 14.97,
+   "department": "Power Tools",
+   "aisle": "8",
+   "bay": 4,
+   "location": "aisle 8, bay 4",
+   "stock": 48,
+   "description": "carbide tips for brick and concrete",
+   "keywords": [
+    "masonry bits",
+    "concrete",
+    "brick",
+    "drill bits",
+    "bosch"
+   ]
+  },
+  {
+   "sku": "100751",
+   "name": "Irwin Spade Bit Set",
+   "brand": "Irwin",
+   "size": "6-piece",
+   "price": 12.97,
+   "department": "Power Tools",
+   "aisle": "8",
+   "bay": 5,
+   "location": "aisle 8, bay 5",
+   "stock": 3,
+   "description": "fast holes in wood up to 1 inch",
+   "keywords": [
+    "spade bits",
+    "drill bits",
+    "wood",
+    "irwin"
+   ]
+  },
+  {
+   "sku": "100758",
+   "name": "Leviton Tamper-Resistant Outlet, White",
+   "brand": "Leviton",
+   "size": "15 A, 10-pack",
+   "price": 9.98,
+   "department": "Electrical",
+   "aisle": "9",
+   "bay": 1,
+   "location": "aisle 9, bay 1",
+   "stock": 14,
+   "description": "standard duplex receptacles",
+   "keywords": [
+    "outlet",
+    "receptacle",
+    "electrical",
+    "leviton"
+   ]
+  },
+  {
+   "sku": "100765",
+   "name": "Leviton GFCI Outlet, White",
+   "brand": "Leviton",
+   "size": "15 A",
+   "price": 19.98,
+   "department": "Electrical",
+   "aisle": "9",
+   "bay": 1,
+   "location": "aisle 9, bay 1",
+   "stock": 48,
+   "description": "required near water in kitchens, baths and outdoors",
+   "keywords": [
+    "gfci",
+    "outlet",
+    "bathroom",
+    "kitchen",
+    "electrical",
+    "leviton"
+   ]
+  },
+  {
+   "sku": "100772",
+   "name": "Leviton USB-C Outlet",
+   "brand": "Leviton",
+   "size": "15 A",
+   "price": 27.98,
+   "department": "Electrical",
+   "aisle": "9",
+   "bay": 2,
+   "location": "aisle 9, bay 2",
+   "stock": 48,
+   "description": "two USB-C charging ports plus two outlets",
+   "keywords": [
+    "usb outlet",
+    "outlet",
+    "charging",
+    "leviton"
+   ]
+  },
+  {
+   "sku": "100779",
+   "name": "Leviton Single-Pole Light Switch, White",
+   "brand": "Leviton",
+   "size": "15 A",
+   "price": 2.98,
+   "department": "Electrical",
+   "aisle": "9",
+   "bay": 2,
+   "location": "aisle 9, bay 2",
+   "stock": 3,
+   "description": "standard toggle switch",
+   "keywords": [
+    "light switch",
+    "switch",
+    "leviton"
+   ]
+  },
+  {
+   "sku": "100786",
+   "name": "Leviton LED Dimmer Switch",
+   "brand": "Leviton",
+   "size": "single-pole/3-way",
+   "price": 24.98,
+   "department": "Electrical",
+   "aisle": "9",
+   "bay": 3,
+   "location": "aisle 9, bay 3",
+   "stock": 3,
+   "description": "flicker-free dimming for LED bulbs",
+   "keywords": [
+    "dimmer",
+    "switch",
+    "led",
+    "leviton"
+   ]
+  },
+  {
+   "sku": "100793",
+   "name": "Leviton Smart Wi-Fi Switch",
+   "brand": "Leviton",
+   "size": "single-pole",
+   "price": 34.98,
+   "department": "Electrical",
+   "aisle": "9",
+   "bay": 3,
+   "location": "aisle 9, bay 3",
+   "stock": 30,
+   "description": "app and voice control, needs neutral wire",
+   "keywords": [
+    "smart switch",
+    "wifi",
+    "switch",
+    "leviton"
+   ]
+  },
+  {
+   "sku": "100800",
+   "name": "Klein Tools Non-Contact Voltage Tester",
+   "brand": "Klein Tools",
+   "size": "each",
+   "price": 19.98,
+   "department": "Electrical",
+   "aisle": "9",
+   "bay": 4,
+   "location": "aisle 9, bay 4",
+   "stock": 30,
+   "description": "checks for live wires before you work",
+   "keywords": [
+    "voltage tester",
+    "tester",
+    "safety",
+    "electrical",
+    "klein tools"
+   ]
+  },
+  {
+   "sku": "100807",
+   "name": "Ideal Wire Nuts Assortment",
+   "brand": "Ideal",
+   "size": "100-pack",
+   "price": 6.98,
+   "department": "Electrical",
+   "aisle": "9",
+   "bay": 4,
+   "location": "aisle 9, bay 4",
+   "stock": 30,
+   "description": "connectors for 22-10 AWG wire",
+   "keywords": [
+    "wire nuts",
+    "connectors",
+    "wiring",
+    "ideal"
+   ]
+  },
+  {
+   "sku": "100814",
+   "name": "Southwire NM-B Electrical Wire 14/2",
+   "brand": "Southwire",
+   "size": "50 ft",
+   "price": 54.98,
+   "department": "Electrical",
+   "aisle": "9",
+   "bay": 5,
+   "location": "aisle 9, bay 5",
+   "stock": 0,
+   "description": "for 15 A lighting and outlet circuits",
+   "keywords": [
+    "wire",
+    "romex",
+    "electrical",
+    "southwire"
+   ]
+  },
+  {
+   "sku": "100821",
+   "name": "Southwire Outdoor Extension Cord",
+   "brand": "Southwire",
+   "size": "50 ft, 14 gauge",
+   "price": 39.98,
+   "department": "Electrical",
+   "aisle": "9",
+   "bay": 5,
+   "location": "aisle 9, bay 5",
+   "stock": 9,
+   "description": "weather-resistant, lighted end",
+   "keywords": [
+    "extension cord",
+    "outdoor",
+    "cord",
+    "southwire"
+   ]
+  },
+  {
+   "sku": "100828",
+   "name": "Leviton Wall Plates, White",
+   "brand": "Leviton",
+   "size": "10-pack",
+   "price": 7.98,
+   "department": "Electrical",
+   "aisle": "9",
+   "bay": 6,
+   "location": "aisle 9, bay 6",
+   "stock": 48,
+   "description": "for outlets and switches",
+   "keywords": [
+    "wall plate",
+    "cover plate",
+    "outlet cover",
+    "leviton"
+   ]
+  },
+  {
+   "sku": "100835",
+   "name": "Philips LED A19 Bulbs, Soft White",
+   "brand": "Philips",
+   "size": "60 W equivalent, 8-pack",
+   "price": 12.98,
+   "department": "Lighting",
+   "aisle": "10",
+   "bay": 1,
+   "location": "aisle 10, bay 1",
+   "stock": 6,
+   "description": "2700 K warm light",
+   "keywords": [
+    "light bulbs",
+    "led",
+    "bulbs",
+    "soft white",
+    "philips"
+   ]
+  },
+  {
+   "sku": "100842",
+   "name": "Philips LED A19 Bulbs, Daylight",
+   "brand": "Philips",
+   "size": "60 W equivalent, 8-pack",
+   "price": 12.98,
+   "department": "Lighting",
+   "aisle": "10",
+   "bay": 1,
+   "location": "aisle 10, bay 1",
+   "stock": 0,
+   "description": "5000 K bright white for garages and kitchens",
+   "keywords": [
+    "light bulbs",
+    "led",
+    "daylight",
+    "bulbs",
+    "philips"
+   ]
+  },
+  {
+   "sku": "100849",
+   "name": "Lithonia Lighting LED Flush-Mount Ceiling Light",
+   "brand": "Lithonia Lighting",
+   "size": "13 in",
+   "price": 39.98,
+   "department": "Lighting",
+   "aisle": "10",
+   "bay": 2,
+   "location": "aisle 10, bay 2",
+   "stock": 30,
+   "description": "dimmable, easy replacement for old fixtures",
+   "keywords": [
+    "ceiling light",
+    "light fixture",
+    "flush mount",
+    "led",
+    "lithonia lighting"
+   ]
+  },
+  {
+   "sku": "100856",
+   "name": "Lithonia Lighting LED Under-Cabinet Light Kit",
+   "brand": "Lithonia Lighting",
+   "size": "3-bar",
+   "price": 44.98,
+   "department": "Lighting",
+   "aisle": "10",
+   "bay": 2,
+   "location": "aisle 10, bay 2",
+   "stock": 14,
+   "description": "plug-in kitchen task lighting",
+   "keywords": [
+    "under cabinet",
+    "kitchen lighting",
+    "led",
+    "lithonia lighting"
+   ]
+  },
+  {
+   "sku": "100863",
+   "name": "Kichler Bathroom Vanity Light, 3-Light",
+   "brand": "Kichler",
+   "size": "24 in, matte black",
+   "price": 79.98,
+   "department": "Lighting",
+   "aisle": "10",
+   "bay": 3,
+   "location": "aisle 10, bay 3",
+   "stock": 48,
+   "description": "over-mirror fixture",
+   "keywords": [
+    "vanity light",
+    "bathroom",
+    "light fixture",
+    "kichler"
+   ]
+  },
+  {
+   "sku": "100870",
+   "name": "Lithonia Lighting Motion-Sensor Security Light",
+   "brand": "Lithonia Lighting",
+   "size": "LED, dual head",
+   "price": 49.98,
+   "department": "Lighting",
+   "aisle": "10",
+   "bay": 3,
+   "location": "aisle 10, bay 3",
+   "stock": 48,
+   "description": "outdoor, dusk to dawn",
+   "keywords": [
+    "security light",
+    "motion",
+    "outdoor lighting",
+    "flood light",
+    "lithonia lighting"
+   ]
+  },
+  {
+   "sku": "100877",
+   "name": "Fluidmaster Universal Toilet Flapper",
+   "brand": "Fluidmaster",
+   "size": "2 in",
+   "price": 7.98,
+   "department": "Plumbing",
+   "aisle": "11",
+   "bay": 1,
+   "location": "aisle 11, bay 1",
+   "stock": 30,
+   "description": "stops a running toilet; fits most tanks",
+   "keywords": [
+    "toilet",
+    "flapper",
+    "running toilet",
+    "toilet repair",
+    "fluidmaster"
+   ]
+  },
+  {
+   "sku": "100884",
+   "name": "Fluidmaster Toilet Fill Valve",
+   "brand": "Fluidmaster",
+   "size": "universal",
+   "price": 12.98,
+   "department": "Plumbing",
+   "aisle": "11",
+   "bay": 1,
+   "location": "aisle 11, bay 1",
+   "stock": 0,
+   "description": "fixes slow filling or hissing tanks",
+   "keywords": [
+    "toilet",
+    "fill valve",
+    "toilet repair",
+    "fluidmaster"
+   ]
+  },
+  {
+   "sku": "100891",
+   "name": "Oatey Wax Ring with Sleeve",
+   "brand": "Oatey",
+   "size": "each",
+   "price": 6.98,
+   "department": "Plumbing",
+   "aisle": "11",
+   "bay": 2,
+   "location": "aisle 11, bay 2",
+   "stock": 30,
+   "description": "seals a toilet to the floor flange",
+   "keywords": [
+    "toilet",
+    "wax ring",
+    "toilet install",
+    "oatey"
+   ]
+  },
+  {
+   "sku": "100898",
+   "name": "Korky Toilet Plunger, Flange",
+   "brand": "Korky",
+   "size": "each",
+   "price": 9.98,
+   "department": "Plumbing",
+   "aisle": "11",
+   "bay": 2,
+   "location": "aisle 11, bay 2",
+   "stock": 22,
+   "description": "for toilet clogs",
+   "keywords": [
+    "plunger",
+    "clog",
+    "toilet",
+    "korky"
+   ]
+  },
+  {
+   "sku": "100905",
+   "name": "RIDGID Drain Snake",
+   "brand": "RIDGID",
+   "size": "25 ft",
+   "price": 24.98,
+   "department": "Plumbing",
+   "aisle": "11",
+   "bay": 3,
+   "location": "aisle 11, bay 3",
+   "stock": 0,
+   "description": "clears sink and tub clogs",
+   "keywords": [
+    "drain snake",
+    "auger",
+    "clog",
+    "drain",
+    "ridgid"
+   ]
+  },
+  {
+   "sku": "100912",
+   "name": "Hearthstone Drain Cleaning Strip",
+   "brand": "Hearthstone",
+   "size": "20 in",
+   "price": 4.98,
+   "department": "Plumbing",
+   "aisle": "11",
+   "bay": 3,
+   "location": "aisle 11, bay 3",
+   "stock": 14,
+   "description": "pulls hair from sink and tub drains",
+   "keywords": [
+    "drain",
+    "hair clog",
+    "zip it",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "100919",
+   "name": "Oatey PTFE Thread Seal Tape",
+   "brand": "Oatey",
+   "size": "1/2 in x 520 in",
+   "price": 1.98,
+   "department": "Plumbing",
+   "aisle": "11",
+   "bay": 4,
+   "location": "aisle 11, bay 4",
+   "stock": 30,
+   "description": "seals threaded pipe joints",
+   "keywords": [
+    "teflon tape",
+    "thread tape",
+    "plumber's tape",
+    "leak",
+    "oatey"
+   ]
+  },
+  {
+   "sku": "100926",
+   "name": "SharkBite Push-to-Connect Coupling",
+   "brand": "SharkBite",
+   "size": "1/2 in",
+   "price": 9.98,
+   "department": "Plumbing",
+   "aisle": "11",
+   "bay": 4,
+   "location": "aisle 11, bay 4",
+   "stock": 48,
+   "description": "joins copper, PEX and CPVC without tools",
+   "keywords": [
+    "push fitting",
+    "coupling",
+    "pipe repair",
+    "leak",
+    "sharkbite"
+   ]
+  },
+  {
+   "sku": "100933",
+   "name": "SharkBite PEX Tubing, Red",
+   "brand": "SharkBite",
+   "size": "1/2 in x 100 ft",
+   "price": 39.98,
+   "department": "Plumbing",
+   "aisle": "11",
+   "bay": 5,
+   "location": "aisle 11, bay 5",
+   "stock": 6,
+   "description": "flexible hot water supply line",
+   "keywords": [
+    "pex",
+    "pipe",
+    "water line",
+    "sharkbite"
+   ]
+  },
+  {
+   "sku": "100940",
+   "name": "Fluidmaster Braided Faucet Supply Line",
+   "brand": "Fluidmaster",
+   "size": "3/8 x 20 in",
+   "price": 7.98,
+   "department": "Plumbing",
+   "aisle": "11",
+   "bay": 5,
+   "location": "aisle 11, bay 5",
+   "stock": 3,
+   "description": "stainless steel, connects faucet to shut-off",
+   "keywords": [
+    "supply line",
+    "faucet",
+    "leak",
+    "fluidmaster"
+   ]
+  },
+  {
+   "sku": "100947",
+   "name": "BrassCraft Quarter-Turn Shut-Off Valve",
+   "brand": "BrassCraft",
+   "size": "1/2 x 3/8 in",
+   "price": 11.98,
+   "department": "Plumbing",
+   "aisle": "11",
+   "bay": 6,
+   "location": "aisle 11, bay 6",
+   "stock": 9,
+   "description": "under-sink stop valve",
+   "keywords": [
+    "shut off valve",
+    "valve",
+    "sink",
+    "brasscraft"
+   ]
+  },
+  {
+   "sku": "100954",
+   "name": "Oatey Plumber's Putty",
+   "brand": "Oatey",
+   "size": "14 oz",
+   "price": 4.48,
+   "department": "Plumbing",
+   "aisle": "11",
+   "bay": 6,
+   "location": "aisle 11, bay 6",
+   "stock": 0,
+   "description": "seals sink drains and strainers",
+   "keywords": [
+    "plumber's putty",
+    "sink",
+    "drain",
+    "oatey"
+   ]
+  },
+  {
+   "sku": "100961",
+   "name": "Moen Single-Handle Bathroom Faucet, Brushed Nickel",
+   "brand": "Moen",
+   "size": "4 in centerset",
+   "price": 69.0,
+   "department": "Bath",
+   "aisle": "12",
+   "bay": 1,
+   "location": "aisle 12, bay 1",
+   "stock": 9,
+   "description": "includes drain assembly",
+   "keywords": [
+    "bathroom faucet",
+    "faucet",
+    "sink",
+    "moen"
+   ]
+  },
+  {
+   "sku": "100968",
+   "name": "Delta Rain Showerhead",
+   "brand": "Delta",
+   "size": "8 in, chrome",
+   "price": 39.98,
+   "department": "Bath",
+   "aisle": "12",
+   "bay": 1,
+   "location": "aisle 12, bay 1",
+   "stock": 9,
+   "description": "full-coverage spray",
+   "keywords": [
+    "showerhead",
+    "shower",
+    "delta"
+   ]
+  },
+  {
+   "sku": "100975",
+   "name": "Delta Handheld Shower Combo",
+   "brand": "Delta",
+   "size": "5-setting",
+   "price": 49.98,
+   "department": "Bath",
+   "aisle": "12",
+   "bay": 2,
+   "location": "aisle 12, bay 2",
+   "stock": 22,
+   "description": "fixed head plus handheld wand",
+   "keywords": [
+    "showerhead",
+    "handheld shower",
+    "shower",
+    "delta"
+   ]
+  },
+  {
+   "sku": "100982",
+   "name": "Broan-NuTone Bathroom Exhaust Fan",
+   "brand": "Broan-NuTone",
+   "size": "80 CFM, quiet",
+   "price": 89.0,
+   "department": "Bath",
+   "aisle": "12",
+   "bay": 2,
+   "location": "aisle 12, bay 2",
+   "stock": 22,
+   "description": "removes humidity to prevent mildew; 1.0 sone",
+   "keywords": [
+    "exhaust fan",
+    "bathroom fan",
+    "ventilation",
+    "mildew",
+    "humidity",
+    "broan-nutone"
+   ]
+  },
+  {
+   "sku": "100989",
+   "name": "Bemis Elongated Toilet Seat, Slow-Close",
+   "brand": "Bemis",
+   "size": "white",
+   "price": 34.98,
+   "department": "Bath",
+   "aisle": "12",
+   "bay": 3,
+   "location": "aisle 12, bay 3",
+   "stock": 9,
+   "description": "no-slam hinges, easy clean",
+   "keywords": [
+    "toilet seat",
+    "bemis"
+   ]
+  },
+  {
+   "sku": "100996",
+   "name": "Moen Grab Bar",
+   "brand": "Moen",
+   "size": "24 in, stainless",
+   "price": 29.98,
+   "department": "Bath",
+   "aisle": "12",
+   "bay": 3,
+   "location": "aisle 12, bay 3",
+   "stock": 0,
+   "description": "mounts into studs for safety",
+   "keywords": [
+    "grab bar",
+    "safety",
+    "bathroom",
+    "shower",
+    "moen"
+   ]
+  },
+  {
+   "sku": "101003",
+   "name": "Moen Pull-Down Kitchen Faucet, Stainless",
+   "brand": "Moen",
+   "size": "single handle",
+   "price": 129.0,
+   "department": "Kitchen",
+   "aisle": "13",
+   "bay": 1,
+   "location": "aisle 13, bay 1",
+   "stock": 22,
+   "description": "magnetic docking spray head",
+   "keywords": [
+    "kitchen faucet",
+    "faucet",
+    "sink",
+    "moen"
+   ]
+  },
+  {
+   "sku": "101010",
+   "name": "InSinkErator Garbage Disposal",
+   "brand": "InSinkErator",
+   "size": "1/2 HP",
+   "price": 99.0,
+   "department": "Kitchen",
+   "aisle": "13",
+   "bay": 1,
+   "location": "aisle 13, bay 1",
+   "stock": 30,
+   "description": "continuous feed, includes mounting",
+   "keywords": [
+    "garbage disposal",
+    "disposal",
+    "sink",
+    "insinkerator"
+   ]
+  },
+  {
+   "sku": "101017",
+   "name": "Hearthstone Peel-and-Stick Backsplash Tile",
+   "brand": "Hearthstone",
+   "size": "10 x 10 in, 4-pack",
+   "price": 24.98,
+   "department": "Kitchen",
+   "aisle": "13",
+   "bay": 2,
+   "location": "aisle 13, bay 2",
+   "stock": 3,
+   "description": "subway look, no grout needed",
+   "keywords": [
+    "backsplash",
+    "peel and stick",
+    "kitchen",
+    "tile",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101024",
+   "name": "Hearthstone Cabinet Shelf Liner",
+   "brand": "Hearthstone",
+   "size": "20 in x 6 ft",
+   "price": 9.98,
+   "department": "Kitchen",
+   "aisle": "13",
+   "bay": 2,
+   "location": "aisle 13, bay 2",
+   "stock": 6,
+   "description": "non-adhesive grip liner",
+   "keywords": [
+    "shelf liner",
+    "cabinet",
+    "drawer",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101031",
+   "name": "Shaw Waterproof Luxury Vinyl Plank, Oak",
+   "brand": "Shaw",
+   "size": "20 sq ft/case",
+   "price": 59.8,
+   "department": "Flooring",
+   "aisle": "14",
+   "bay": 1,
+   "location": "aisle 14, bay 1",
+   "stock": 14,
+   "description": "click-lock, 100% waterproof, kitchens and baths",
+   "keywords": [
+    "vinyl plank",
+    "lvp",
+    "flooring",
+    "waterproof",
+    "shaw"
+   ]
+  },
+  {
+   "sku": "101038",
+   "name": "Pergo Laminate Flooring, Hickory",
+   "brand": "Pergo",
+   "size": "22 sq ft/case",
+   "price": 43.78,
+   "department": "Flooring",
+   "aisle": "14",
+   "bay": 1,
+   "location": "aisle 14, bay 1",
+   "stock": 3,
+   "description": "scratch resistant, click-lock",
+   "keywords": [
+    "laminate",
+    "flooring",
+    "pergo"
+   ]
+  },
+  {
+   "sku": "101045",
+   "name": "Roberts Foam Underlayment",
+   "brand": "Roberts",
+   "size": "100 sq ft",
+   "price": 24.98,
+   "department": "Flooring",
+   "aisle": "14",
+   "bay": 2,
+   "location": "aisle 14, bay 2",
+   "stock": 6,
+   "description": "sound reduction under laminate",
+   "keywords": [
+    "underlayment",
+    "flooring",
+    "roberts"
+   ]
+  },
+  {
+   "sku": "101052",
+   "name": "Roberts Flooring Installation Kit",
+   "brand": "Roberts",
+   "size": "3-piece",
+   "price": 19.98,
+   "department": "Flooring",
+   "aisle": "14",
+   "bay": 2,
+   "location": "aisle 14, bay 2",
+   "stock": 14,
+   "description": "tapping block, pull bar, spacers",
+   "keywords": [
+    "flooring tools",
+    "install kit",
+    "roberts"
+   ]
+  },
+  {
+   "sku": "101059",
+   "name": "Alexandria Moulding Quarter-Round Moulding",
+   "brand": "Alexandria Moulding",
+   "size": "8 ft",
+   "price": 6.98,
+   "department": "Flooring",
+   "aisle": "14",
+   "bay": 3,
+   "location": "aisle 14, bay 3",
+   "stock": 48,
+   "description": "finishes the gap at baseboards",
+   "keywords": [
+    "quarter round",
+    "moulding",
+    "trim",
+    "flooring",
+    "alexandria moulding"
+   ]
+  },
+  {
+   "sku": "101066",
+   "name": "Daltile Porcelain Floor Tile, Gray",
+   "brand": "Daltile",
+   "size": "12 x 24 in, 15.5 sq ft/case",
+   "price": 31.0,
+   "department": "Tile",
+   "aisle": "15",
+   "bay": 1,
+   "location": "aisle 15, bay 1",
+   "stock": 6,
+   "description": "matte, rated for floors and showers",
+   "keywords": [
+    "tile",
+    "porcelain",
+    "floor tile",
+    "daltile"
+   ]
+  },
+  {
+   "sku": "101073",
+   "name": "Daltile Ceramic Subway Tile, White",
+   "brand": "Daltile",
+   "size": "3 x 6 in, 12.5 sq ft/case",
+   "price": 18.75,
+   "department": "Tile",
+   "aisle": "15",
+   "bay": 1,
+   "location": "aisle 15, bay 1",
+   "stock": 22,
+   "description": "glossy wall tile for backsplashes and showers",
+   "keywords": [
+    "subway tile",
+    "tile",
+    "backsplash",
+    "shower",
+    "daltile"
+   ]
+  },
+  {
+   "sku": "101080",
+   "name": "Custom Building Products Pre-Mixed Grout, Bright White",
+   "brand": "Custom Building Products",
+   "size": "1 gal",
+   "price": 49.98,
+   "department": "Tile",
+   "aisle": "15",
+   "bay": 2,
+   "location": "aisle 15, bay 2",
+   "stock": 48,
+   "description": "stain resistant, no sealing needed",
+   "keywords": [
+    "grout",
+    "tile",
+    "custom building products"
+   ]
+  },
+  {
+   "sku": "101087",
+   "name": "Miracle Sealants Grout Sealer",
+   "brand": "Miracle Sealants",
+   "size": "16 oz",
+   "price": 12.98,
+   "department": "Tile",
+   "aisle": "15",
+   "bay": 2,
+   "location": "aisle 15, bay 2",
+   "stock": 22,
+   "description": "protects cement grout from stains and mildew",
+   "keywords": [
+    "grout sealer",
+    "sealer",
+    "grout",
+    "mildew",
+    "shower",
+    "miracle sealants"
+   ]
+  },
+  {
+   "sku": "101094",
+   "name": "QEP Grout Removal Tool",
+   "brand": "QEP",
+   "size": "carbide",
+   "price": 7.98,
+   "department": "Tile",
+   "aisle": "15",
+   "bay": 3,
+   "location": "aisle 15, bay 3",
+   "stock": 0,
+   "description": "scrapes out old grout for regrouting",
+   "keywords": [
+    "grout removal",
+    "grout",
+    "regrout",
+    "qep"
+   ]
+  },
+  {
+   "sku": "101101",
+   "name": "Custom Building Products Thinset Mortar, Modified",
+   "brand": "Custom Building Products",
+   "size": "50 lb",
+   "price": 22.98,
+   "department": "Tile",
+   "aisle": "15",
+   "bay": 3,
+   "location": "aisle 15, bay 3",
+   "stock": 9,
+   "description": "for floor and wall tile",
+   "keywords": [
+    "thinset",
+    "mortar",
+    "tile",
+    "custom building products"
+   ]
+  },
+  {
+   "sku": "101108",
+   "name": "QEP Tile Spacers",
+   "brand": "QEP",
+   "size": "1/8 in, 250-pack",
+   "price": 3.98,
+   "department": "Tile",
+   "aisle": "15",
+   "bay": 4,
+   "location": "aisle 15, bay 4",
+   "stock": 48,
+   "description": "even grout lines",
+   "keywords": [
+    "tile spacers",
+    "tile",
+    "qep"
+   ]
+  },
+  {
+   "sku": "101115",
+   "name": "QEP Notched Trowel",
+   "brand": "QEP",
+   "size": "1/4 x 3/8 in",
+   "price": 9.98,
+   "department": "Tile",
+   "aisle": "15",
+   "bay": 4,
+   "location": "aisle 15, bay 4",
+   "stock": 30,
+   "description": "spreads thinset for large tile",
+   "keywords": [
+    "trowel",
+    "tile",
+    "thinset",
+    "qep"
+   ]
+  },
+  {
+   "sku": "101122",
+   "name": "Hearthstone Heavy-Duty Storage Tote",
+   "brand": "Hearthstone",
+   "size": "27 gal",
+   "price": 12.98,
+   "department": "Storage & Organization",
+   "aisle": "16",
+   "bay": 1,
+   "location": "aisle 16, bay 1",
+   "stock": 9,
+   "description": "stackable with snap lid",
+   "keywords": [
+    "storage",
+    "tote",
+    "bin",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101129",
+   "name": "Hearthstone 5-Shelf Steel Shelving Unit",
+   "brand": "Hearthstone",
+   "size": "48 x 24 x 72 in",
+   "price": 89.0,
+   "department": "Storage & Organization",
+   "aisle": "16",
+   "bay": 1,
+   "location": "aisle 16, bay 1",
+   "stock": 3,
+   "description": "holds 800 lb per shelf",
+   "keywords": [
+    "shelving",
+    "garage storage",
+    "shelves",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101136",
+   "name": "Hearthstone Floating Shelf, Walnut",
+   "brand": "Hearthstone",
+   "size": "24 in",
+   "price": 24.98,
+   "department": "Storage & Organization",
+   "aisle": "16",
+   "bay": 2,
+   "location": "aisle 16, bay 2",
+   "stock": 48,
+   "description": "hidden bracket, holds 30 lb",
+   "keywords": [
+    "floating shelf",
+    "shelf",
+    "wall shelf",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101143",
+   "name": "Hearthstone Garage Wall Hooks",
+   "brand": "Hearthstone",
+   "size": "6-pack",
+   "price": 19.98,
+   "department": "Storage & Organization",
+   "aisle": "16",
+   "bay": 2,
+   "location": "aisle 16, bay 2",
+   "stock": 14,
+   "description": "for bikes, ladders and tools",
+   "keywords": [
+    "hooks",
+    "garage",
+    "storage",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101150",
+   "name": "Hearthstone Mold & Mildew Remover Spray",
+   "brand": "Hearthstone",
+   "size": "32 oz",
+   "price": 6.98,
+   "department": "Cleaning",
+   "aisle": "17",
+   "bay": 1,
+   "location": "aisle 17, bay 1",
+   "stock": 30,
+   "description": "bleach-based, kills mold and mildew stains",
+   "keywords": [
+    "mildew",
+    "mold",
+    "cleaner",
+    "bathroom",
+    "shower",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101157",
+   "name": "Hearthstone Shop Vacuum",
+   "brand": "Hearthstone",
+   "size": "6 gal, wet/dry",
+   "price": 69.0,
+   "department": "Cleaning",
+   "aisle": "17",
+   "bay": 1,
+   "location": "aisle 17, bay 1",
+   "stock": 22,
+   "description": "for job site dust and spills",
+   "keywords": [
+    "shop vac",
+    "vacuum",
+    "wet dry",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101164",
+   "name": "Hearthstone Microfiber Cleaning Cloths",
+   "brand": "Hearthstone",
+   "size": "24-pack",
+   "price": 14.98,
+   "department": "Cleaning",
+   "aisle": "17",
+   "bay": 2,
+   "location": "aisle 17, bay 2",
+   "stock": 48,
+   "description": "lint-free",
+   "keywords": [
+    "cloths",
+    "rags",
+    "microfiber",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101171",
+   "name": "Hearthstone Safety Glasses",
+   "brand": "Hearthstone",
+   "size": "anti-fog",
+   "price": 6.98,
+   "department": "Safety & Workwear",
+   "aisle": "18",
+   "bay": 1,
+   "location": "aisle 18, bay 1",
+   "stock": 0,
+   "description": "impact rated",
+   "keywords": [
+    "safety glasses",
+    "eye protection",
+    "goggles",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101178",
+   "name": "Hearthstone N95 Dust Masks",
+   "brand": "Hearthstone",
+   "size": "10-pack",
+   "price": 17.98,
+   "department": "Safety & Workwear",
+   "aisle": "18",
+   "bay": 1,
+   "location": "aisle 18, bay 1",
+   "stock": 30,
+   "description": "for sanding and drywall dust",
+   "keywords": [
+    "dust mask",
+    "n95",
+    "respirator",
+    "sanding",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101185",
+   "name": "Hearthstone Nitrile Work Gloves",
+   "brand": "Hearthstone",
+   "size": "3-pair",
+   "price": 9.98,
+   "department": "Safety & Workwear",
+   "aisle": "18",
+   "bay": 2,
+   "location": "aisle 18, bay 2",
+   "stock": 22,
+   "description": "grip coated, touchscreen tips",
+   "keywords": [
+    "gloves",
+    "work gloves",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101192",
+   "name": "Hearthstone Step Ladder, Fiberglass",
+   "brand": "Hearthstone",
+   "size": "6 ft",
+   "price": 89.0,
+   "department": "Safety & Workwear",
+   "aisle": "18",
+   "bay": 2,
+   "location": "aisle 18, bay 2",
+   "stock": 6,
+   "description": "300 lb rating, non-conductive",
+   "keywords": [
+    "ladder",
+    "step ladder",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101199",
+   "name": "Hearthstone Step Stool",
+   "brand": "Hearthstone",
+   "size": "2-step",
+   "price": 29.98,
+   "department": "Safety & Workwear",
+   "aisle": "18",
+   "bay": 3,
+   "location": "aisle 18, bay 3",
+   "stock": 30,
+   "description": "folding, 225 lb rating",
+   "keywords": [
+    "step stool",
+    "ladder",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101206",
+   "name": "Filtrete Pleated Air Filter, MERV 11",
+   "brand": "Filtrete",
+   "size": "16 x 25 x 1 in, 4-pack",
+   "price": 39.98,
+   "department": "Heating & Cooling",
+   "aisle": "19",
+   "bay": 1,
+   "location": "aisle 19, bay 1",
+   "stock": 30,
+   "description": "captures pollen, pet dander and dust",
+   "keywords": [
+    "air filter",
+    "hvac",
+    "furnace filter",
+    "merv",
+    "filtrete"
+   ]
+  },
+  {
+   "sku": "101213",
+   "name": "Google Nest Smart Thermostat",
+   "brand": "Google Nest",
+   "size": "Wi-Fi",
+   "price": 129.0,
+   "department": "Heating & Cooling",
+   "aisle": "19",
+   "bay": 1,
+   "location": "aisle 19, bay 1",
+   "stock": 6,
+   "description": "learning schedule and app control; needs C-wire",
+   "keywords": [
+    "thermostat",
+    "smart thermostat",
+    "hvac",
+    "google nest"
+   ]
+  },
+  {
+   "sku": "101220",
+   "name": "Honeywell Home Programmable Thermostat",
+   "brand": "Honeywell Home",
+   "size": "7-day",
+   "price": 39.98,
+   "department": "Heating & Cooling",
+   "aisle": "19",
+   "bay": 2,
+   "location": "aisle 19, bay 2",
+   "stock": 6,
+   "description": "basic schedule control",
+   "keywords": [
+    "thermostat",
+    "honeywell home"
+   ]
+  },
+  {
+   "sku": "101227",
+   "name": "Lasko Ceramic Space Heater",
+   "brand": "Lasko",
+   "size": "1500 W",
+   "price": 39.98,
+   "department": "Heating & Cooling",
+   "aisle": "19",
+   "bay": 2,
+   "location": "aisle 19, bay 2",
+   "stock": 3,
+   "description": "tip-over shutoff",
+   "keywords": [
+    "space heater",
+    "heater",
+    "lasko"
+   ]
+  },
+  {
+   "sku": "101234",
+   "name": "Frost King Foam Weatherstrip Tape",
+   "brand": "Frost King",
+   "size": "3/8 in x 17 ft",
+   "price": 6.98,
+   "department": "Doors & Windows",
+   "aisle": "20",
+   "bay": 1,
+   "location": "aisle 20, bay 1",
+   "stock": 3,
+   "description": "seals gaps around doors and windows",
+   "keywords": [
+    "weatherstripping",
+    "drafts",
+    "door",
+    "window",
+    "insulation",
+    "frost king"
+   ]
+  },
+  {
+   "sku": "101241",
+   "name": "Frost King Door Sweep, Aluminum",
+   "brand": "Frost King",
+   "size": "36 in",
+   "price": 12.98,
+   "department": "Doors & Windows",
+   "aisle": "20",
+   "bay": 1,
+   "location": "aisle 20, bay 1",
+   "stock": 3,
+   "description": "blocks drafts under exterior doors",
+   "keywords": [
+    "door sweep",
+    "drafts",
+    "weatherstripping",
+    "frost king"
+   ]
+  },
+  {
+   "sku": "101248",
+   "name": "Frost King Window Insulation Kit",
+   "brand": "Frost King",
+   "size": "5-window",
+   "price": 14.98,
+   "department": "Doors & Windows",
+   "aisle": "20",
+   "bay": 2,
+   "location": "aisle 20, bay 2",
+   "stock": 0,
+   "description": "shrink film for winter drafts",
+   "keywords": [
+    "window insulation",
+    "drafts",
+    "window film",
+    "frost king"
+   ]
+  },
+  {
+   "sku": "101255",
+   "name": "Masonite Interior Pre-Hung Door, Shaker",
+   "brand": "Masonite",
+   "size": "32 in",
+   "price": 149.0,
+   "department": "Doors & Windows",
+   "aisle": "20",
+   "bay": 2,
+   "location": "aisle 20, bay 2",
+   "stock": 0,
+   "description": "primed, ready to paint",
+   "keywords": [
+    "door",
+    "interior door",
+    "pre-hung",
+    "masonite"
+   ]
+  },
+  {
+   "sku": "101262",
+   "name": "Quikrete Fast-Setting Concrete Mix",
+   "brand": "Quikrete",
+   "size": "50 lb",
+   "price": 7.48,
+   "department": "Building Materials",
+   "aisle": "21",
+   "bay": 1,
+   "location": "aisle 21, bay 1",
+   "stock": 9,
+   "description": "sets fence posts in 20-40 minutes without mixing",
+   "keywords": [
+    "concrete",
+    "fence post",
+    "quikrete",
+    "quikrete"
+   ]
+  },
+  {
+   "sku": "101269",
+   "name": "Quikrete Concrete Crack Filler",
+   "brand": "Quikrete",
+   "size": "10 oz",
+   "price": 7.98,
+   "department": "Building Materials",
+   "aisle": "21",
+   "bay": 1,
+   "location": "aisle 21, bay 1",
+   "stock": 6,
+   "description": "self-leveling for driveway cracks",
+   "keywords": [
+    "concrete",
+    "crack",
+    "driveway",
+    "quikrete"
+   ]
+  },
+  {
+   "sku": "101276",
+   "name": "Quikrete Mortar Mix",
+   "brand": "Quikrete",
+   "size": "60 lb",
+   "price": 8.98,
+   "department": "Building Materials",
+   "aisle": "21",
+   "bay": 2,
+   "location": "aisle 21, bay 2",
+   "stock": 14,
+   "description": "for brick, block and stone",
+   "keywords": [
+    "mortar",
+    "brick",
+    "masonry",
+    "quikrete"
+   ]
+  },
+  {
+   "sku": "101283",
+   "name": "Hearthstone Fiberglass Insulation, R-13",
+   "brand": "Hearthstone",
+   "size": "15 in x 32 ft roll",
+   "price": 21.98,
+   "department": "Building Materials",
+   "aisle": "21",
+   "bay": 2,
+   "location": "aisle 21, bay 2",
+   "stock": 22,
+   "description": "for 2x4 walls",
+   "keywords": [
+    "insulation",
+    "r-13",
+    "walls",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101290",
+   "name": "Hearthstone Deck Stain & Sealer, Semi-Transparent",
+   "brand": "Hearthstone",
+   "size": "1 gal",
+   "price": 39.98,
+   "department": "Outdoor Living",
+   "aisle": "22",
+   "bay": 1,
+   "location": "aisle 22, bay 1",
+   "stock": 3,
+   "description": "protects decks and fences from sun and water",
+   "keywords": [
+    "deck stain",
+    "stain",
+    "deck",
+    "fence",
+    "sealer",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101297",
+   "name": "Hearthstone Deck Cleaner",
+   "brand": "Hearthstone",
+   "size": "1 gal",
+   "price": 14.98,
+   "department": "Outdoor Living",
+   "aisle": "22",
+   "bay": 1,
+   "location": "aisle 22, bay 1",
+   "stock": 3,
+   "description": "prepares wood before staining",
+   "keywords": [
+    "deck cleaner",
+    "deck",
+    "prep",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101304",
+   "name": "Hearthstone Patio Paver, Gray",
+   "brand": "Hearthstone",
+   "size": "12 x 12 in",
+   "price": 3.48,
+   "department": "Outdoor Living",
+   "aisle": "22",
+   "bay": 2,
+   "location": "aisle 22, bay 2",
+   "stock": 14,
+   "description": "concrete paver for patios and walkways",
+   "keywords": [
+    "pavers",
+    "patio",
+    "walkway",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101311",
+   "name": "Miracle-Gro Premium Potting Mix",
+   "brand": "Miracle-Gro",
+   "size": "1.5 cu ft",
+   "price": 9.97,
+   "department": "Garden Soil & Mulch",
+   "aisle": "G1",
+   "bay": 1,
+   "location": "garden center section G1, bay 1",
+   "stock": 0,
+   "description": "for containers, feeds up to 6 months",
+   "keywords": [
+    "potting soil",
+    "soil",
+    "containers",
+    "miracle-gro"
+   ]
+  },
+  {
+   "sku": "101318",
+   "name": "Miracle-Gro Raised Bed Soil",
+   "brand": "Miracle-Gro",
+   "size": "1.5 cu ft",
+   "price": 11.97,
+   "department": "Garden Soil & Mulch",
+   "aisle": "G1",
+   "bay": 1,
+   "location": "garden center section G1, bay 1",
+   "stock": 22,
+   "description": "blend for vegetable gardens",
+   "keywords": [
+    "soil",
+    "raised bed",
+    "vegetables",
+    "miracle-gro"
+   ]
+  },
+  {
+   "sku": "101325",
+   "name": "Scotts Brown Hardwood Mulch",
+   "brand": "Scotts",
+   "size": "2 cu ft",
+   "price": 3.97,
+   "department": "Garden Soil & Mulch",
+   "aisle": "G1",
+   "bay": 2,
+   "location": "garden center section G1, bay 2",
+   "stock": 3,
+   "description": "retains moisture, suppresses weeds",
+   "keywords": [
+    "mulch",
+    "landscaping",
+    "scotts"
+   ]
+  },
+  {
+   "sku": "101332",
+   "name": "Dewitt Landscape Fabric",
+   "brand": "Dewitt",
+   "size": "3 x 50 ft",
+   "price": 14.97,
+   "department": "Garden Soil & Mulch",
+   "aisle": "G1",
+   "bay": 2,
+   "location": "garden center section G1, bay 2",
+   "stock": 6,
+   "description": "blocks weeds under mulch",
+   "keywords": [
+    "landscape fabric",
+    "weed barrier",
+    "dewitt"
+   ]
+  },
+  {
+   "sku": "101339",
+   "name": "Fiskars Bypass Pruning Shears",
+   "brand": "Fiskars",
+   "size": "8 in",
+   "price": 14.97,
+   "department": "Garden Tools",
+   "aisle": "G2",
+   "bay": 1,
+   "location": "garden center section G2, bay 1",
+   "stock": 0,
+   "description": "clean cuts on live stems",
+   "keywords": [
+    "pruners",
+    "shears",
+    "pruning",
+    "fiskars"
+   ]
+  },
+  {
+   "sku": "101346",
+   "name": "Ames Round-Point Shovel",
+   "brand": "Ames",
+   "size": "fiberglass handle",
+   "price": 29.97,
+   "department": "Garden Tools",
+   "aisle": "G2",
+   "bay": 1,
+   "location": "garden center section G2, bay 1",
+   "stock": 30,
+   "description": "for digging and planting",
+   "keywords": [
+    "shovel",
+    "digging",
+    "ames"
+   ]
+  },
+  {
+   "sku": "101353",
+   "name": "Ames Leaf Rake",
+   "brand": "Ames",
+   "size": "24 in",
+   "price": 19.97,
+   "department": "Garden Tools",
+   "aisle": "G2",
+   "bay": 2,
+   "location": "garden center section G2, bay 2",
+   "stock": 0,
+   "description": "clog-free tines",
+   "keywords": [
+    "rake",
+    "leaves",
+    "ames"
+   ]
+  },
+  {
+   "sku": "101360",
+   "name": "True Temper Wheelbarrow",
+   "brand": "True Temper",
+   "size": "6 cu ft",
+   "price": 89.0,
+   "department": "Garden Tools",
+   "aisle": "G2",
+   "bay": 2,
+   "location": "garden center section G2, bay 2",
+   "stock": 22,
+   "description": "steel tray, flat-free tire",
+   "keywords": [
+    "wheelbarrow",
+    "true temper"
+   ]
+  },
+  {
+   "sku": "101367",
+   "name": "Flexzilla Flexible Garden Hose",
+   "brand": "Flexzilla",
+   "size": "5/8 in x 50 ft",
+   "price": 29.97,
+   "department": "Watering",
+   "aisle": "G3",
+   "bay": 1,
+   "location": "garden center section G3, bay 1",
+   "stock": 3,
+   "description": "kink-resistant, lightweight",
+   "keywords": [
+    "hose",
+    "garden hose",
+    "flexzilla"
+   ]
+  },
+  {
+   "sku": "101374",
+   "name": "Gilmour Hose Nozzle, 8-Pattern",
+   "brand": "Gilmour",
+   "size": "metal",
+   "price": 12.97,
+   "department": "Watering",
+   "aisle": "G3",
+   "bay": 1,
+   "location": "garden center section G3, bay 1",
+   "stock": 9,
+   "description": "thumb control",
+   "keywords": [
+    "nozzle",
+    "hose",
+    "gilmour"
+   ]
+  },
+  {
+   "sku": "101381",
+   "name": "Melnor Oscillating Sprinkler",
+   "brand": "Melnor",
+   "size": "3,600 sq ft",
+   "price": 24.97,
+   "department": "Watering",
+   "aisle": "G3",
+   "bay": 2,
+   "location": "garden center section G3, bay 2",
+   "stock": 9,
+   "description": "adjustable coverage",
+   "keywords": [
+    "sprinkler",
+    "lawn",
+    "watering",
+    "melnor"
+   ]
+  },
+  {
+   "sku": "101388",
+   "name": "Rain Bird Drip Irrigation Kit",
+   "brand": "Rain Bird",
+   "size": "garden bed",
+   "price": 34.97,
+   "department": "Watering",
+   "aisle": "G3",
+   "bay": 2,
+   "location": "garden center section G3, bay 2",
+   "stock": 22,
+   "description": "waters beds and containers efficiently",
+   "keywords": [
+    "drip irrigation",
+    "watering",
+    "rain bird"
+   ]
+  },
+  {
+   "sku": "101395",
+   "name": "Scotts All-Purpose Lawn Fertilizer",
+   "brand": "Scotts",
+   "size": "5,000 sq ft",
+   "price": 29.97,
+   "department": "Lawn & Pest",
+   "aisle": "G4",
+   "bay": 1,
+   "location": "garden center section G4, bay 1",
+   "stock": 3,
+   "description": "feeds for up to 3 months",
+   "keywords": [
+    "fertilizer",
+    "lawn",
+    "grass",
+    "scotts"
+   ]
+  },
+  {
+   "sku": "101402",
+   "name": "Scotts Grass Seed, Sun & Shade Mix",
+   "brand": "Scotts",
+   "size": "7 lb",
+   "price": 39.97,
+   "department": "Lawn & Pest",
+   "aisle": "G4",
+   "bay": 1,
+   "location": "garden center section G4, bay 1",
+   "stock": 30,
+   "description": "covers up to 2,800 sq ft",
+   "keywords": [
+    "grass seed",
+    "lawn",
+    "bare spots",
+    "scotts"
+   ]
+  },
+  {
+   "sku": "101409",
+   "name": "Roundup Weed & Grass Killer",
+   "brand": "Roundup",
+   "size": "1.33 gal, ready-to-use",
+   "price": 19.97,
+   "department": "Lawn & Pest",
+   "aisle": "G4",
+   "bay": 2,
+   "location": "garden center section G4, bay 2",
+   "stock": 14,
+   "description": "visible results in 3 hours",
+   "keywords": [
+    "weed killer",
+    "weeds",
+    "roundup"
+   ]
+  },
+  {
+   "sku": "101416",
+   "name": "Raid Ant & Roach Killer",
+   "brand": "Raid",
+   "size": "17.5 oz",
+   "price": 7.97,
+   "department": "Lawn & Pest",
+   "aisle": "G4",
+   "bay": 2,
+   "location": "garden center section G4, bay 2",
+   "stock": 3,
+   "description": "indoor and outdoor spray",
+   "keywords": [
+    "insect killer",
+    "ants",
+    "roaches",
+    "pest",
+    "raid"
+   ]
+  },
+  {
+   "sku": "101423",
+   "name": "Hearthstone 2 x 4 Stud",
+   "brand": "Hearthstone",
+   "size": "8 ft",
+   "price": 3.98,
+   "department": "Dimensional Lumber",
+   "aisle": "L1",
+   "bay": 1,
+   "location": "lumber yard section L1, bay 1",
+   "stock": 30,
+   "description": "kiln-dried framing lumber",
+   "keywords": [
+    "2x4",
+    "stud",
+    "lumber",
+    "framing",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101430",
+   "name": "Hearthstone Pressure-Treated 2 x 6",
+   "brand": "Hearthstone",
+   "size": "8 ft",
+   "price": 9.48,
+   "department": "Dimensional Lumber",
+   "aisle": "L1",
+   "bay": 1,
+   "location": "lumber yard section L1, bay 1",
+   "stock": 30,
+   "description": "for decks and outdoor projects",
+   "keywords": [
+    "pressure treated",
+    "2x6",
+    "lumber",
+    "deck",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101437",
+   "name": "Hearthstone Pressure-Treated 4 x 4 Post",
+   "brand": "Hearthstone",
+   "size": "8 ft",
+   "price": 12.98,
+   "department": "Dimensional Lumber",
+   "aisle": "L1",
+   "bay": 2,
+   "location": "lumber yard section L1, bay 2",
+   "stock": 0,
+   "description": "fence and deck posts",
+   "keywords": [
+    "4x4",
+    "post",
+    "pressure treated",
+    "fence",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101444",
+   "name": "Hearthstone Sanded Plywood, 3/4 in",
+   "brand": "Hearthstone",
+   "size": "4 x 8 ft",
+   "price": 64.98,
+   "department": "Plywood & Sheet Goods",
+   "aisle": "L2",
+   "bay": 1,
+   "location": "lumber yard section L2, bay 1",
+   "stock": 30,
+   "description": "smooth birch face for shelves and cabinets",
+   "keywords": [
+    "plywood",
+    "sheet goods",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101451",
+   "name": "Hearthstone OSB Sheathing, 7/16 in",
+   "brand": "Hearthstone",
+   "size": "4 x 8 ft",
+   "price": 17.98,
+   "department": "Plywood & Sheet Goods",
+   "aisle": "L2",
+   "bay": 1,
+   "location": "lumber yard section L2, bay 1",
+   "stock": 6,
+   "description": "subfloors, walls and roof sheathing",
+   "keywords": [
+    "osb",
+    "sheathing",
+    "sheet goods",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101458",
+   "name": "Hearthstone Primed MDF Baseboard",
+   "brand": "Hearthstone",
+   "size": "3-1/4 in x 8 ft",
+   "price": 9.98,
+   "department": "Trim & Moulding",
+   "aisle": "L3",
+   "bay": 1,
+   "location": "lumber yard section L3, bay 1",
+   "stock": 0,
+   "description": "ready to paint",
+   "keywords": [
+    "baseboard",
+    "trim",
+    "moulding",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101465",
+   "name": "Hearthstone Primed Door Casing",
+   "brand": "Hearthstone",
+   "size": "2-1/4 in x 7 ft",
+   "price": 7.98,
+   "department": "Trim & Moulding",
+   "aisle": "L3",
+   "bay": 1,
+   "location": "lumber yard section L3, bay 1",
+   "stock": 3,
+   "description": "colonial profile",
+   "keywords": [
+    "casing",
+    "door trim",
+    "moulding",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101472",
+   "name": "Hearthstone Crown Moulding, Primed",
+   "brand": "Hearthstone",
+   "size": "3-5/8 in x 8 ft",
+   "price": 16.98,
+   "department": "Trim & Moulding",
+   "aisle": "L3",
+   "bay": 2,
+   "location": "lumber yard section L3, bay 2",
+   "stock": 22,
+   "description": "MDF, paint grade",
+   "keywords": [
+    "crown moulding",
+    "trim",
+    "ceiling",
+    "hearthstone"
+   ]
+  },
+  {
+   "sku": "101479",
+   "name": "Snapper Gas Push Mower",
+   "brand": "Snapper",
+   "size": "21 in",
+   "price": 329.0,
+   "department": "Outdoor Power Equipment",
+   "aisle": "G5",
+   "bay": 1,
+   "location": "garden center section G5, bay 1",
+   "stock": 2,
+   "description": "side discharge and mulching; for small and medium lawns",
+   "keywords": [
+    "lawn mower",
+    "mower",
+    "push mower",
+    "gas mower",
+    "snapper"
+   ]
+  },
+  {
+   "sku": "101486",
+   "name": "Toro Gas Self-Propelled Mower",
+   "brand": "Toro",
+   "size": "22 in",
+   "price": 449.0,
+   "department": "Outdoor Power Equipment",
+   "aisle": "G5",
+   "bay": 1,
+   "location": "garden center section G5, bay 1",
+   "stock": 4,
+   "description": "rear-wheel drive for hills; bag, mulch or discharge",
+   "keywords": [
+    "lawn mower",
+    "mower",
+    "self-propelled",
+    "gas mower",
+    "toro"
+   ]
+  },
+  {
+   "sku": "101493",
+   "name": "EGO 56V Cordless Mower Kit",
+   "brand": "EGO",
+   "size": "21 in",
+   "price": 549.0,
+   "department": "Outdoor Power Equipment",
+   "aisle": "G5",
+   "bay": 2,
+   "location": "garden center section G5, bay 2",
+   "stock": 0,
+   "description": "battery and charger included; quiet, no gas",
+   "keywords": [
+    "lawn mower",
+    "mower",
+    "battery mower",
+    "cordless",
+    "electric mower",
+    "ego"
+   ]
+  },
+  {
+   "sku": "101500",
+   "name": "EGO 56V String Trimmer Kit",
+   "brand": "EGO",
+   "size": "15 in",
+   "price": 229.0,
+   "department": "Outdoor Power Equipment",
+   "aisle": "G5",
+   "bay": 2,
+   "location": "garden center section G5, bay 2",
+   "stock": 4,
+   "description": "battery and charger included",
+   "keywords": [
+    "string trimmer",
+    "weed eater",
+    "trimmer",
+    "edging",
+    "ego"
+   ]
+  },
+  {
+   "sku": "101507",
+   "name": "EGO 56V Leaf Blower Kit",
+   "brand": "EGO",
+   "size": "battery and charger",
+   "price": 249.0,
+   "department": "Outdoor Power Equipment",
+   "aisle": "G5",
+   "bay": 3,
+   "location": "garden center section G5, bay 3",
+   "stock": 4,
+   "description": "for leaves and clippings",
+   "keywords": [
+    "leaf blower",
+    "blower",
+    "leaves",
+    "ego"
+   ]
+  },
+  {
+   "sku": "101514",
+   "name": "Black+Decker Hedge Trimmer, Corded",
+   "brand": "Black+Decker",
+   "size": "22 in",
+   "price": 69.0,
+   "department": "Outdoor Power Equipment",
+   "aisle": "G5",
+   "bay": 3,
+   "location": "garden center section G5, bay 3",
+   "stock": 30,
+   "description": "dual-action blade",
+   "keywords": [
+    "hedge trimmer",
+    "hedges",
+    "shrubs",
+    "black+decker"
+   ]
+  },
+  {
+   "sku": "101521",
+   "name": "Oregon Mower Blade Sharpener",
+   "brand": "Oregon",
+   "size": "drill attachment",
+   "price": 14.97,
+   "department": "Outdoor Power Equipment",
+   "aisle": "G5",
+   "bay": 4,
+   "location": "garden center section G5, bay 4",
+   "stock": 30,
+   "description": "keeps blades cutting clean",
+   "keywords": [
+    "mower blade",
+    "sharpener",
+    "oregon"
+   ]
+  }
+ ],
+ "notice": "Simulated store: prices, stock and locations are illustrative."
+}

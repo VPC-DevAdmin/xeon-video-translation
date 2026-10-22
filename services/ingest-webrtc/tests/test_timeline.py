@@ -442,3 +442,74 @@ def test_reply_endpoint_matches_listening_poses_without_changing_speech():
     assert end == 4 and delta == 0
     idle=Timeline(idle_frames=loop).loop('front');idle.finalized=True;idle.wrap_blend=0
     idle.enter_from(frames[end-1]);assert np.array_equal(idle.frame(),frames[end-1])
+
+
+def _glance(count=100):
+    """Frames scripted like the thinking loop: out 0-10, away 10-60, back 60-70 (mirror of
+    the way out), a nod 75-87, a blink 90-94, rest otherwise."""
+    import numpy as np
+    level = np.zeros(count)
+    for i in range(count):
+        if i <= 10:
+            level[i] = i / 10
+        elif i < 60:
+            level[i] = 1 + 0.3 * np.sin(i)
+        elif i <= 70:
+            level[i] = (70 - i) / 10
+        elif 75 < i < 87:
+            level[i] = 0.4
+        elif 90 <= i < 94:
+            level[i] = 0.1
+    frames = np.ones((count, 16, 16, 3)) * 100 + level[:, None, None, None] * 60
+    frames[13:60, :, :8] += 40                                   # lingering: a pose the return never passes through
+    return frames.astype(np.uint8)
+
+
+def test_glance_profile_finds_rest_frames_and_exact_shortcuts():
+    from app.timeline import glance_profile
+    rest, shortcuts = glance_profile(_glance())
+    assert rest[70] and rest[74] and rest[88] and rest[96] and not rest[80] and not rest[91]
+    assert shortcuts[3] == 67 and shortcuts[9] == 61
+    assert 30 not in shortcuts                                   # lingering away: no matching return frame
+
+
+def test_glance_handoff_takes_the_earliest_seamless_start():
+    from app.timeline import glance_handoff, glance_profile
+    rest, shortcuts = glance_profile(_glance())
+    delay, jump = glance_handoff(3, 0, 25, rest, shortcuts)       # on the way out: return along the same path
+    assert jump == (0, 67) and delay == 3 / 25
+    delay, jump = glance_handoff(30, 0, 25, rest, shortcuts)      # away: wait for the return, not the nod and blink
+    assert jump is None and delay == 40 / 25
+    delay, jump = glance_handoff(80, 0, 25, rest, shortcuts)      # nodding: right after the nod
+    assert jump is None and delay == 7 / 25
+
+
+def test_loop_jump_moves_the_cursor_on_its_frame():
+    import numpy as np
+    from app.timeline import Timeline
+    tl = Timeline(25, still=np.zeros((4, 4, 3), np.uint8))
+    loop = tl.loop("thinking")
+    loop.frames, loop.finalized, loop.wrap_blend = np.arange(100, dtype=np.uint8)[:, None, None, None].repeat(4, 1).repeat(4, 2).repeat(3, 3), True, 0
+    tl.frame_at(0.0)
+    tl.jump_loop(0.2, "thinking", 67, tl.generation)               # frame index 5
+    for i in range(1, 8):
+        tl.frame_at(i / 25)
+    assert loop.cursor == 67 + 2
+
+
+def test_join_refinement_can_be_limited_to_allowed_loop_frames():
+    import numpy as np
+    from app.timeline import Timeline
+    tl = Timeline(25, still=np.zeros((4, 4, 3), np.uint8))
+    tl.add_idle(np.zeros((50, 4, 4, 3), np.uint8), True)
+    loop = tl.loop("thinking")
+    frames = np.zeros((100, 4, 4, 3), np.uint8)
+    frames[76:88] = 200                                           # "the nod" looks most like the target
+    loop.frames, loop.finalized, loop.wrap_blend = frames, True, 0
+    tl.set_mode(0.0, "thinking", tl.generation)
+    for i in range(0, 71):
+        tl.frame_at(i / 25)
+    target = np.full((4, 4, 3), 200, np.uint8)
+    assert round(tl.match_idle_start(71 / 25, target, max_wait=0.4) * 25) >= 76
+    allowed = np.ones(100, bool); allowed[76:88] = False
+    assert round(tl.match_idle_start(71 / 25, target, max_wait=0.4, allowed=allowed) * 25) < 76

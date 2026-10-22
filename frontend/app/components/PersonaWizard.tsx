@@ -1,8 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import GradeCard, { type Grade } from "./GradeCard";
 
-type Checks = { voice?: Record<string, unknown> & { problems?: string[]; warnings?: string[]; ok?: boolean }; portrait?: Record<string, unknown> & { problems?: string[]; warnings?: string[]; ok?: boolean }; idle?: unknown };
-type Script = { language: string; text: string; rules: { portrait: string; idle_seconds: number; voice_min_seconds: number; voice_target_seconds: number; voice_max_seconds: number }; consent: { version: string; text: string }; stock_voices?: string[] };
+type Checked = Record<string, unknown> & { problems?: string[]; warnings?: string[]; ok?: boolean; grade?: Grade };
+type Checks = { voice?: Checked; portrait?: Checked; idle?: unknown };
+type GradeState = { portrait?: Checked | "pending"; voice?: Checked | "pending" };
+const VOICE_FILES = "audio/*,video/*,.wav,.m4a,.mp3,.ogg,.flac,.webm,.mp4,.mov";
+type Script = { language: string; text: string; rules: { portrait: string; idle_seconds: number; voice_min_seconds: number; voice_target_seconds: number; voice_max_seconds: number; upload_max_seconds?: number }; consent: { version: string; text: string }; stock_voices?: string[] };
 type Props = { language: string; onDone: (persona: { id: string; name: string }) => void };
 
 const STEPS = ["consent", "portrait", "idle", "voice", "review"] as const;
@@ -21,7 +25,11 @@ export default function PersonaWizard({ language, onDone }: Props) {
   const [idleLeft, setIdleLeft] = useState<number | null>(null);
   const [voice, setVoice] = useState<Blob | null>(null);
   const [voiceSeconds, setVoiceSeconds] = useState(0);
-  const [voiceMode, setVoiceMode] = useState<"record" | "stock">("record");
+  const [voiceMode, setVoiceMode] = useState<"record" | "upload" | "stock">("record");
+  const [voiceName, setVoiceName] = useState("");            // file name of an uploaded sample
+  const [voiceUrl, setVoiceUrl] = useState("");
+  const [grades, setGrades] = useState<GradeState>({});
+  const gradeRequest = useRef({ portrait: 0, voice: 0 });     // newest request per kind wins
   const [stockVoice, setStockVoice] = useState("");
   const [recording, setRecording] = useState(false);
   const [level, setLevel] = useState(0);
@@ -93,6 +101,37 @@ export default function PersonaWizard({ language, onDone }: Props) {
 
   function go(next: Step) { setError(""); setStep(next); }
 
+  // Each new portrait or voice sample is graded right away, so a weak one can be
+  // replaced before the persona is built.
+  async function grade(kind: "portrait" | "voice", blob: Blob, filename: string, source?: "recorded" | "uploaded") {
+    const id = ++gradeRequest.current[kind];
+    setGrades(g => ({ ...g, [kind]: "pending" }));
+    const form = new FormData();
+    form.append("language", language); form.append(kind, blob, filename);
+    if (kind === "voice") { form.append("voice_source", source || "recorded"); if (script) form.append("script", script.text); }
+    let result: Checked | undefined;
+    try {
+      const response = await fetch("/api/personas/grade", { method: "POST", body: form });
+      const body = await response.json().catch(() => null);
+      result = response.ok ? body?.[kind] : { problems: [typeof body?.detail === "string" ? body.detail : `grading failed (${response.status})`] };
+    } catch (e) { result = { problems: ["grading failed: " + String(e)] }; }
+    if (id === gradeRequest.current[kind]) setGrades(g => ({ ...g, [kind]: result }));
+  }
+
+  function takePortrait(blob: Blob, filename: string) { setPortrait(blob); setPortraitUrl(objectUrl(blob)); void grade("portrait", blob, filename); }
+
+  function takeVoice(blob: Blob, source: "recorded" | "uploaded", filename: string) {
+    setVoice(blob); setVoiceName(source === "uploaded" ? filename : "");
+    const url = objectUrl(blob); setVoiceUrl(url);
+    if (source === "uploaded") { const probe = new Audio(); probe.preload = "metadata"; probe.onloadedmetadata = () => Number.isFinite(probe.duration) && setVoiceSeconds(probe.duration); probe.src = url; }
+    void grade("voice", blob, filename, source);
+  }
+
+  function pickVoiceMode(mode: "record" | "upload" | "stock") {
+    if (mode !== voiceMode) { setVoice(null); setVoiceUrl(""); setVoiceName(""); setVoiceSeconds(0); setGrades(g => ({ ...g, voice: undefined })); gradeRequest.current.voice++; }
+    setVoiceMode(mode);
+  }
+
   function capturePortrait() {
     const el = video.current; if (!el) { setError("Camera preview is not ready yet."); return; }
     if (!el.videoWidth) { setError("Camera has not delivered a frame yet; wait a moment and try again."); return; }
@@ -100,7 +139,7 @@ export default function PersonaWizard({ language, onDone }: Props) {
     const canvas = document.createElement("canvas"); canvas.width = 768; canvas.height = 768;
     const ctx = canvas.getContext("2d"); if (!ctx) return;
     ctx.drawImage(el, (el.videoWidth - side) / 2, (el.videoHeight - side) / 2, side, side, 0, 0, 768, 768);
-    canvas.toBlob(blob => { if (blob) { setPortrait(blob); setPortraitUrl(objectUrl(blob)); } }, "image/png");
+    canvas.toBlob(blob => { if (blob) takePortrait(blob, "portrait.png"); }, "image/png");
   }
 
   function recordIdle() {
@@ -120,7 +159,7 @@ export default function PersonaWizard({ language, onDone }: Props) {
     const chunks: Blob[] = [];
     const rec = new MediaRecorder(new MediaStream(stream.current.getAudioTracks()), { mimeType: MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm" });
     rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-    rec.onstop = () => { setVoice(new Blob(chunks, { type: "audio/webm" })); setRecording(false); };
+    rec.onstop = () => { takeVoice(new Blob(chunks, { type: "audio/webm" }), "recorded", "voice.webm"); setRecording(false); };
     recorder.current = rec; rec.start(250); setRecording(true); setVoiceSeconds(0);
     const started = Date.now();
     const tick = window.setInterval(() => {
@@ -139,7 +178,8 @@ export default function PersonaWizard({ language, onDone }: Props) {
       const form = new FormData();
       form.append("name", name || "New person"); form.append("language", language); form.append("consent", "yes"); form.append("script", script.text);
       form.append("portrait", portrait, "portrait.png");
-      if (usingStock) form.append("stock_voice", stockVoice); else if (voice) form.append("voice", voice, "voice.webm");
+      if (usingStock) form.append("stock_voice", stockVoice);
+      else if (voice) { form.append("voice", voice, voiceName || "voice.webm"); form.append("voice_source", voiceMode === "upload" ? "uploaded" : "recorded"); }
       if (idle) form.append("idle", idle, "idle.webm");
       const response = await fetch("/api/personas", { method: "POST", body: form });
       const body = await response.json().catch(() => null);
@@ -156,6 +196,10 @@ export default function PersonaWizard({ language, onDone }: Props) {
     {c?.problems?.length ? <ul className="list-disc ml-5 text-red-600">{c.problems.map((p, i) => <li key={i}>{p}</li>)}</ul> : <p className="text-green-700">OK</p>}
     {c?.warnings?.length ? <ul className="list-disc ml-5 text-amber-600">{c.warnings.map((p, i) => <li key={i}>{p}</li>)}</ul> : null}
   </>;
+
+  const gradeCard = (title: string, state?: Checked | "pending") => state === "pending" ? <GradeCard title={title} pending />
+    : state?.grade ? <GradeCard title={title} grade={state.grade} problems={state.problems} />
+    : state?.problems?.length ? <p role="alert" className="text-red-600">{state.problems.join("; ")}</p> : null;
 
   return <section className="aurora-wizard">
     <ol className="aurora-wizard-steps" aria-label="Setup progress">{STEPS.map((s, i) => <li key={s} className={s === step ? "is-current" : ""} title={s}>{i + 1}</li>)}</ol>
@@ -179,11 +223,12 @@ export default function PersonaWizard({ language, onDone }: Props) {
       <div className="flex gap-3 items-center flex-wrap">
         <button className={PRIMARY} onClick={capturePortrait} disabled={!cameraReady}>{portrait ? "Capture again" : "Capture portrait"}</button>
         <label className={SECONDARY + " cursor-pointer"}>Upload a photo instead
-          <input type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) { setPortrait(f); setPortraitUrl(objectUrl(f)); } }} />
+          <input type="file" accept="image/*" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) takePortrait(f, f.name); e.target.value = ""; }} />
         </label>
         {portraitUrl && <img src={portraitUrl} alt="captured portrait" className="w-24 h-24 rounded object-cover" />}
         <button className={SECONDARY} disabled={!portrait} onClick={() => go(retaking ? "review" : "idle")}>{retaking ? "Back to review" : "Next"}</button>
       </div>
+      {gradeCard("Portrait quality", grades.portrait)}
     </div>}
 
     {step === "idle" && script && <div className="space-y-3">
@@ -198,8 +243,9 @@ export default function PersonaWizard({ language, onDone }: Props) {
 
     {step === "voice" && script && <div className="space-y-3">
       <div className="flex gap-4 text-sm">
-        <label className="flex items-center gap-1"><input type="radio" checked={voiceMode === "record"} onChange={() => setVoiceMode("record")} /> Record my voice</label>
-        <label className="flex items-center gap-1"><input type="radio" checked={voiceMode === "stock"} onChange={() => setVoiceMode("stock")} /> Use a stock voice</label>
+        <label className="flex items-center gap-1"><input type="radio" checked={voiceMode === "record"} onChange={() => pickVoiceMode("record")} /> Record my voice</label>
+        <label className="flex items-center gap-1"><input type="radio" checked={voiceMode === "upload"} onChange={() => pickVoiceMode("upload")} /> Upload a recording</label>
+        <label className="flex items-center gap-1"><input type="radio" checked={voiceMode === "stock"} onChange={() => pickVoiceMode("stock")} /> Use a stock voice</label>
       </div>
       {voiceMode === "record" ? <>
         <p>Read this aloud at a natural pace (at least {script.rules.voice_min_seconds} seconds):</p>
@@ -210,6 +256,19 @@ export default function PersonaWizard({ language, onDone }: Props) {
           {voice && !recording && <span className="text-green-700">{voiceSeconds.toFixed(0)} s recorded</span>}
           <button className={SECONDARY} disabled={!voice || recording} onClick={() => go("review")}>{retaking ? "Back to review" : "Next"}</button>
         </div>
+        {voiceUrl && !recording && <audio controls src={voiceUrl} />}
+        {gradeCard("Voice quality", grades.voice)}
+      </> : voiceMode === "upload" ? <>
+        <p>Upload a recording of this person talking: any words, ideally 25–60 seconds of one person speaking steadily in a quiet room, with no music or other voices. An original voice memo, WAV or M4A works best; phone calls, video-call recordings and low-bitrate MP3s clone less well. Video files work too (the sound is used). The first {Math.round((script.rules.upload_max_seconds || 300) / 60)} minutes are analysed.</p>
+        <div className="flex gap-3 items-center flex-wrap">
+          <label className={SECONDARY + " cursor-pointer"}>{voice ? "Choose another file" : "Choose audio file"}
+            <input type="file" accept={VOICE_FILES} className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) takeVoice(f, "uploaded", f.name); e.target.value = ""; }} />
+          </label>
+          {voice && <span className="text-green-700">{voiceName}{voiceSeconds ? ` · ${voiceSeconds.toFixed(0)} s` : ""}</span>}
+          <button className={SECONDARY} disabled={!voice} onClick={() => go("review")}>{retaking ? "Back to review" : "Next"}</button>
+        </div>
+        {voiceUrl && <audio controls src={voiceUrl} />}
+        {gradeCard("Voice quality", grades.voice)}
       </> : <>
         <p>Pick one of the built-in voices. You can hear it in the preview on the next step.</p>
         <div className="flex gap-3 items-center">
@@ -224,11 +283,12 @@ export default function PersonaWizard({ language, onDone }: Props) {
 
     {step === "review" && <div className="space-y-3">
       <div className="flex gap-4 items-start">{portraitUrl && <img src={portraitUrl} alt="portrait" className="w-32 h-32 rounded object-cover" />}
-        <ul className="text-sm"><li>Portrait: {portrait ? "captured" : "missing"}</li><li>Idle clip: {idle ? "captured" : "skipped"}</li><li>Voice: {voiceMode === "stock" ? (stockVoice ? `stock voice “${stockVoice}”` : "no stock voice chosen") : voice ? `${voiceSeconds.toFixed(0)} s recorded` : "missing"}</li></ul></div>
+        <ul className="text-sm"><li>Portrait: {portrait ? "captured" : "missing"}</li><li>Idle clip: {idle ? "captured" : "skipped"}</li><li>Voice: {voiceMode === "stock" ? (stockVoice ? `stock voice “${stockVoice}”` : "no stock voice chosen") : voice ? (voiceMode === "upload" ? `uploaded ${voiceName}` : `${voiceSeconds.toFixed(0)} s recorded`) : "missing"}</li></ul></div>
+      {!checks && <div className="grid gap-3">{gradeCard("Portrait quality", grades.portrait)}{voiceMode !== "stock" && gradeCard("Voice quality", grades.voice)}</div>}
       {!persona && <button className={PRIMARY} disabled={!!busy || !portrait || (voiceMode === "stock" ? !stockVoice : !voice)} onClick={submit}>{busy || (checks ? "Check again and build" : "Check and build this persona")}</button>}
-      {checks && <div className="grid gap-3 sm:grid-cols-2 text-sm">
-        <div><h3 className="font-semibold">Portrait</h3>{problems(checks.portrait)}</div>
-        <div><h3 className="font-semibold">Voice</h3>{problems(checks.voice)}
+      {checks && <div className="grid gap-3 text-sm">
+        <div><h3 className="font-semibold">Portrait</h3>{problems(checks.portrait)}{checks.portrait?.grade && <GradeCard title="Portrait quality" grade={checks.portrait.grade} />}</div>
+        <div><h3 className="font-semibold">Voice</h3>{problems(checks.voice)}{checks.voice?.grade && <GradeCard title="Voice quality" grade={checks.voice.grade} />}
           {checks.voice && "speaker" in checks.voice && <p className="text-ink-400">stock voice {String(checks.voice.speaker)}</p>}
           {checks.voice && "script_match" in checks.voice && <p className="text-ink-400">words matched: {Math.round(Number(checks.voice.script_match) * 100)}% · {String(checks.voice.duration_seconds)} s · {String(checks.voice.level_dbfs)} dBFS</p>}</div>
       </div>}

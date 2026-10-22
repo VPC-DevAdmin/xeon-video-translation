@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import PersonaWizard from "../components/PersonaWizard";
 import AssistantIcon from "./AssistantIcon";
 import LookupCard, { notesFrom, type LookupState } from "./LookupCard";
+import ProductCard, { type Recommendation, type StoreLayout } from "./ProductCard";
 import "./assistant.css";
 
 const BASE = process.env.NEXT_PUBLIC_INGEST_BASE_URL || "/ingest";
@@ -35,6 +36,14 @@ export default function AssistantPage() {
   const [showSelf, setShowSelf] = useState(true);
   const [micOn, setMicOn] = useState(true);
   const [rx, setRx] = useState<Reception | null>(null);
+  // Speech engines the server offers (/config); switchable mid-conversation.
+  const [voiceEngines, setVoiceEngines] = useState<{ id: string; label: string }[]>([]);
+  const [voiceEngine, setVoiceEngine] = useState("");
+  // The persona's store (floor plan) and the products it is recommending right now.
+  const [storeLayout, setStoreLayout] = useState<StoreLayout | null>(null);
+  const [storeNotice, setStoreNotice] = useState<string | null>(null);
+  const [products, setProducts] = useState<Recommendation | null>(null);
+  const pendingProducts = useRef<Recommendation | null>(null);
   const rxPrev = useRef<{ frames: number; t: number } | null>(null);
   const stage = useRef<HTMLVideoElement>(null);
   const selfView = useRef<HTMLVideoElement>(null);
@@ -45,6 +54,9 @@ export default function AssistantPage() {
   const channel = useRef<RTCDataChannel | null>(null);
   const replyAt = useRef<number | null>(null);
   const callGeneration = useRef(0);
+  // Lip sync: the floor both receivers start with, and the video's current target.
+  const syncFloor = useRef(0);
+  const videoTarget = useRef(0);
   useEffect(() => () => end(), []);
   const active = phase !== "idle";
   const connected = phase === "live";
@@ -67,6 +79,23 @@ export default function AssistantPage() {
   }
 
   useEffect(() => { void loadPersonas(); }, []);
+  useEffect(() => {
+    setStoreLayout(null); setStoreNotice(null);
+    if (!personaId) return;
+    let cancelled = false;
+    void fetch(`/api/assistant/store?persona_id=${personaId}`).then(r => r.ok ? r.json() : null).then(store => {
+      if (cancelled || !store) return;
+      setStoreLayout(store.layout); setStoreNotice(store.notice ?? null);
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [personaId]);
+  useEffect(() => {
+    void fetch(`${BASE}/config`).then(r => r.ok ? r.json() : null).then(config => {
+      const engines = Array.isArray(config?.assistantVoiceEngines) ? config.assistantVoiceEngines : [];
+      setVoiceEngines(engines);
+      setVoiceEngine(current => current || engines[0]?.id || "");
+    }).catch(() => undefined);
+  }, []);
   useEffect(() => () => end(), []);
   useEffect(() => {
     if (!image) { setImagePreview(""); return; }
@@ -131,6 +160,39 @@ export default function AssistantPage() {
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
+    // Keep the voice on the lips. One late burst of audio over a TCP relay makes Chrome
+    // hold audio back ~100 ms for the rest of the call, and its own A/V sync then moves
+    // the video only a few ms per second (20-40 s with the voice behind the lips).
+    // Each second, move the video's jitter-buffer target by most of the measured
+    // offset; back towards the floor once audio no longer needs it.
+    const recent: number[] = [];
+    const timer = window.setInterval(async () => {
+      const pc = peer.current;
+      if (!pc || pc.connectionState !== "connected") return;
+      const receiver = pc.getReceivers().find(r => r.track?.kind === "video") as (RTCRtpReceiver & { jitterBufferTarget?: number }) | undefined;
+      if (!receiver || !("jitterBufferTarget" in receiver)) return;
+      try {
+        const report = await pc.getStats();
+        let audio: number | undefined, video: number | undefined;
+        report.forEach(item => {
+          if (item.type !== "inbound-rtp" || !item.estimatedPlayoutTimestamp) return;
+          if (item.kind === "audio") audio = item.estimatedPlayoutTimestamp;
+          if (item.kind === "video") video = item.estimatedPlayoutTimestamp;
+        });
+        if (audio === undefined || video === undefined) return;
+        recent.push(audio - video); if (recent.length > 3) recent.shift();
+        const skew = [...recent].sort((a, b) => a - b)[Math.floor(recent.length / 2)];   // median: ignore one noisy sample
+        if (Math.abs(skew) < 25) return;
+        // Negative: the sound being played is older than the picture, so delay the picture.
+        const next = Math.min(1500, Math.max(syncFloor.current, videoTarget.current - 0.8 * skew));
+        if (Math.abs(next - videoTarget.current) < 10) return;
+        videoTarget.current = next; recent.length = 0;
+        receiver.jitterBufferTarget = Math.round(next);
+      } catch { /* Sync assistance is best effort and must never interrupt a call. */ }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
     let cancelled = false;
     if (!connected || !showSelf) {
       camera.current?.getTracks().forEach(track => track.stop());
@@ -162,7 +224,7 @@ export default function AssistantPage() {
     if (selfView.current) selfView.current.srcObject = null;
     replyAt.current = null;
     rxPrev.current = null;
-    setLookup(null); setCountdown(null); setRx(null); setPhase("idle"); setState(""); setDetail(""); setMicOn(true);
+    setLookup(null); setProducts(null); pendingProducts.current = null; setCountdown(null); setRx(null); setPhase("idle"); setState(""); setDetail(""); setMicOn(true);
   }
 
   async function start() {
@@ -178,6 +240,7 @@ export default function AssistantPage() {
       const form = new FormData(); form.append("language", language);
       if (personaId) form.append("persona_id", personaId);
       else if (image) form.append("image", image);
+      if (voiceEngine) form.append("voice_engine", voiceEngine);
       const created = await fetch(`${BASE}/assistant/sessions`, { method: "POST", body: form });
       if (!created.ok) throw new Error(await created.text());
       const createdId: string = (await created.json()).session_id;
@@ -193,7 +256,21 @@ export default function AssistantPage() {
       if (!current()) return;
       const pc = peer.current = new RTCPeerConnection({ iceServers: config.assistantIceServers ?? config.iceServers, iceTransportPolicy: config.assistantIceTransportPolicy ?? "all" });
       const incoming = new MediaStream();
-      pc.ontrack = event => { if (!current()) return; incoming.addTrack(event.track); if (stage.current) stage.current.srcObject = incoming; };
+      // Server-configured (ASSISTANT_JITTER_BUFFER_MS) so the benchmark can compare floors.
+      const bufferTarget = Number.isFinite(config.assistantJitterBufferTargetMs) ? Number(config.assistantJitterBufferTargetMs) : 180;
+      syncFloor.current = videoTarget.current = Math.max(0, bufferTarget);
+      pc.ontrack = event => {
+        if (!current()) return;
+        // Apply the same floor to both tracks: TCP retransmissions otherwise
+        // leave video catching up while audio keeps playing. Browsers may grow
+        // this buffer further when required. Unsupported browsers retain defaults.
+        if (bufferTarget > 0 && "jitterBufferTarget" in event.receiver) {
+          try { (event.receiver as RTCRtpReceiver & { jitterBufferTarget: number }).jitterBufferTarget = bufferTarget; }
+          catch { /* A browser may expose a read-only experimental implementation. */ }
+        }
+        incoming.addTrack(event.track);
+        if (stage.current && stage.current.srcObject !== incoming) stage.current.srcObject = incoming;
+      };
       pc.onconnectionstatechange = () => {
         if (!current()) return;
         if (pc.connectionState === "connected") { setPhase("live"); setState("Listening"); setDetail("Say something."); }
@@ -207,16 +284,20 @@ export default function AssistantPage() {
         switch (data.type) {
           case "transcript": lastQuestion.current = String(data.text); setLookup(current => current ? { ...current, question: String(data.text) } : current); setMessages(old => [...old.slice(-19), { who: "You", text: String(data.text) }]); return;
           case "reply": setLookup(current => current ? { ...current, notes: notesFrom(String(data.text)) } : current); setMessages(old => [...old.slice(-19), { who: persona?.name ?? "Assistant", text: String(data.text) }]); return;
-          case "thinking": setState("Thinking…"); setDetail(""); setNotes([]); setLookup(null); lastQuestion.current = ""; return;
+          case "products": pendingProducts.current = { items: Array.isArray(data.items) ? data.items : [], aisles: Array.isArray(data.aisles) ? data.aisles : [] }; return;
+          case "facts": pendingProducts.current = { items: [], aisles: [], facts: Array.isArray(data.items) ? data.items : [] }; return;
+          case "thinking": setProducts(null); pendingProducts.current = null; setState("Thinking…"); setDetail(""); setNotes([]); setLookup(null); lastQuestion.current = ""; return;
           case "acknowledging": setDetail(data.pending ? "Acknowledgement rendering" : "Acknowledging"); return;
           case "filler_ready": if (data.kind === "opener" && data.count === 1) setDetail("Acknowledgement ready"); return;
           case "working": setState(data.mode === "lookup" ? "Looking it up…" : "Thinking…"); if (data.mode === "lookup") setLookup({ question: lastQuestion.current, notes: [], startedAt: Date.now() }); return;
           case "filler": if (data.kind !== "opener") setDetail(`“${data.text}”`); return;
           case "speech_check": setNotes(old => [...old.slice(-2), `“${data.text}”: ${data.fallback ? "stock voice used after cloned takes failed" : `take ${data.takes}, ${Math.round(data.match * 100)}% words matched`}`]); return;
           case "reply_scheduled": replyAt.current = Date.now() + data.start_in * 1000; setState("Thinking…"); setDetail("Preparing a reply"); return;
-          case "speaking": replyAt.current = null; setCountdown(null); setState("Speaking"); setDetail("Speak to interrupt."); setLookup(null); return;
+          case "speaking": if (pendingProducts.current) { setProducts(pendingProducts.current); pendingProducts.current = null; } replyAt.current = null; setCountdown(null); setState("Speaking"); setDetail("Speak to interrupt."); setLookup(null); return;
           case "listening": setState("Listening"); setDetail(""); replyAt.current = null; setCountdown(null); setLookup(null); return;
           case "ready": setDetail("Ready"); return;
+          case "greeting": setMessages(old => [...old.slice(-19), { who: persona?.name ?? "Assistant", text: String(data.text) }]); return;
+          case "voice": { const label = voiceEngines.find(v => v.id === data.engine)?.label ?? String(data.engine); setDetail(data.preparing ? `${label}: preparing fillers (${data.clips} ready)` : `${label} ready`); return; }
           case "error": setError(String(data.message)); return;
           default: return;
         }
@@ -276,6 +357,7 @@ export default function AssistantPage() {
 
     <div className={`aurora-workspace ${transcriptOpen ? "has-transcript" : ""}`}>
       <section className="aurora-call" aria-label="Video assistant">
+        <div className="aurora-stage-wrap">
         <div className="aurora-stage">
           {portrait && <img className="aurora-portrait" src={portrait} alt={displayName} />}
           <video ref={stage} autoPlay playsInline className={`aurora-video ${connected ? "is-active" : ""}`} aria-label="Assistant video" />
@@ -284,11 +366,14 @@ export default function AssistantPage() {
           <div className="aurora-stage-top"><span className="aurora-persona-pill"><i /><span><strong>{displayName}</strong><small>{phase === "live" ? "In conversation" : active ? "Connecting" : "Ready to talk"}</small></span></span>{active && <span className="aurora-hd">LIVE</span>}</div>
           <div className="aurora-stage-bottom"><div className="aurora-status"><span className="aurora-orb">⌁</span><span><strong aria-live="polite">{status}</strong><small>{subtitle}</small></span></div>{active && showSelf && <video ref={selfView} autoPlay playsInline muted className="aurora-self-view" aria-label="Your camera preview" />}</div>
         </div>
+        {connected && <ProductCard recommendation={products} layout={storeLayout} notice={storeNotice} />}
+        </div>
         <div className="aurora-dock">
           <button className={`aurora-round-button ${!micOn ? "is-off" : ""}`} disabled={!active} onClick={toggleMic} aria-label={micOn ? "Mute microphone" : "Unmute microphone"} title={micOn ? "Mute microphone" : "Unmute microphone"}><AssistantIcon name="microphone" /></button>
           <button className={`aurora-call-button ${active ? "is-ending" : ""}`} onClick={() => { if (active) end(); else void start(); }} disabled={!active && !personaId && !image}><span className="aurora-call-dot" />{active ? "End conversation" : "Start conversation"}</button>
           <button className="aurora-round-button" disabled={phase !== "live"} onClick={() => { if (channel.current?.readyState === "open") channel.current.send("interrupt"); }} aria-label="Interrupt assistant" title="Interrupt assistant"><AssistantIcon name="interrupt" /></button>
           <button className={`aurora-round-button ${!showSelf ? "is-off" : ""}`} disabled={!active} onClick={() => setShowSelf(value => !value)} aria-label={showSelf ? "Hide camera preview" : "Show camera preview"} title={showSelf ? "Hide camera preview" : "Show camera preview"}><AssistantIcon name="camera" /></button>
+          {voiceEngines.length > 1 && <select className="aurora-voice-select" value={voiceEngine} aria-label="Voice model" title="Voice model (applies from the next reply)" onChange={event => { const value = event.target.value; setVoiceEngine(value); if (channel.current?.readyState === "open") channel.current.send(`voice:${value}`); }}>{voiceEngines.map(v => <option key={v.id} value={v.id}>{v.label}</option>)}</select>}
         </div>
         {error && <div className="aurora-error" role="alert">{error}</div>}
         {cameraError && <div className="aurora-camera-note" role="status">{cameraError}</div>}

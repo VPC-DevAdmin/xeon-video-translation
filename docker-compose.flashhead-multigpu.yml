@@ -1,0 +1,20 @@
+# FlashHead across two GPUs (Ulysses sequence parallel, FlashHead's own xfuser path).
+# Apply after docker-compose.assistant.yml:
+#   docker compose ... -f docker-compose.assistant.yml -f docker-compose.flashhead-multigpu.yml up -d flashhead
+# Rank 0 serves HTTP on FLASHHEAD_PORT; the second rank follows its model calls.
+# Ulysses needs a GPU count that divides the model's 12 attention heads (2, 3, 4, 6).
+services:
+  flashhead:
+    command: ["bash", "-lc", "cd /experiment && PYTHONPATH=/experiment:/service torchrun --nproc_per_node=2 --master_port=${FLASHHEAD_MASTER_PORT:-29531} -m app.serve"]
+    shm_size: 16g
+    environment:
+      FLASHHEAD_PORT: ${FLASHHEAD_PORT:-8094}
+      NCCL_MIN_NCHANNELS: "4"
+      NVIDIA_VISIBLE_DEVICES: ${FLASHHEAD_GPU:-2},${FLASHHEAD_GPU_2:-3}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${FLASHHEAD_GPU:-2}", "${FLASHHEAD_GPU_2:-3}"]
+              capabilities: [gpu]

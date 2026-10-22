@@ -22,6 +22,7 @@ services:
       FLASHHEAD_SOURCE: /experiment
       FLASHHEAD_MODEL_ROOT: /experiment-models
       FLASHHEAD_WARMUP_IMAGE: ${AVATAR_WARMUP_IMAGE_PATH:-/models/avatar-warmup/portrait.png}
+      FLASHHEAD_LOOKAHEAD_FRAMES: ${FLASHHEAD_LOOKAHEAD_FRAMES:-0}   # future audio per chunk (8 = 320 ms); 0 = previous behaviour. Off until the browser A/B shows a gain
       JOB_ARTIFACTS_DIR: /jobs
       NVIDIA_VISIBLE_DEVICES: ${FLASHHEAD_GPU:-2}
       NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
@@ -67,6 +68,19 @@ services:
     environment:
       # Smaller RTP payloads avoid overlay-path fragmentation; encoded video is unchanged.
       WEBRTC_H264_PAYLOAD_BYTES: ${WEBRTC_H264_PAYLOAD_BYTES:-1100}
+      # NVENC: 25 fps rate control, 10 s GOP (PLI still forces an IDR), p4 preset, bounded VBV.
+      WEBRTC_VIDEO_FPS: ${WEBRTC_VIDEO_FPS:-25}
+      WEBRTC_GOP_FRAMES: ${WEBRTC_GOP_FRAMES:-250}
+      WEBRTC_NVENC_PRESET: ${WEBRTC_NVENC_PRESET:-p4}
+      WEBRTC_VBV_SECONDS: ${WEBRTC_VBV_SECONDS:-0.4}
+      WEBRTC_H264_START_BITRATE: ${WEBRTC_H264_START_BITRATE:-3200000}
+      WEBRTC_H264_MIN_BITRATE: ${WEBRTC_H264_MIN_BITRATE:-600000}
+      WEBRTC_H264_MAX_BITRATE: ${WEBRTC_H264_MAX_BITRATE:-4000000}
+      ASSISTANT_JITTER_BUFFER_MS: ${ASSISTANT_JITTER_BUFFER_MS:-180}       # browser playout floor, both tracks
+      ASSISTANT_AV_OFFSET_MS: ${ASSISTANT_AV_OFFSET_MS:-0}                 # set only from a sync-benchmark calibration
+      ASSISTANT_JOIN_SEARCH_SECONDS: ${ASSISTANT_JOIN_SEARCH_SECONDS:-0.4}
+      ASSISTANT_EARLY_START_RATIO: ${ASSISTANT_EARLY_START_RATIO:-1.15}    # start before TTS ends only with a faster-than-real-time renderer
+      ASSISTANT_SYNC_PROBE: ${ASSISTANT_SYNC_PROBE:-0}                     # 1 enables the benchmark's A/V marker endpoint
       ASSISTANT_BROWSER_TURN_URL: ${ASSISTANT_BROWSER_TURN_URL:-}
       ASSISTANT_BACKEND_URL: ${ASSISTANT_BACKEND_URL:-http://localhost:${BACKEND_PORT:-8088}}
       ASSISTANT_RENDERER_URL: ${ASSISTANT_RENDERER_URL:-http://localhost:${FLASHHEAD_PORT:-8094}}

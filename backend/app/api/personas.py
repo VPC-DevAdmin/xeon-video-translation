@@ -9,7 +9,8 @@ everything under JOB_ARTIFACTS_DIR/personas/<id>/ with a consent record.
 
 Endpoints
   GET  /personas/script?language=en      the reading script and the capture rules
-  POST /personas                         multipart: name, language, consent, script, portrait, voice[, idle]
+  POST /personas                         multipart: name, language, consent, script, portrait, voice[, idle, voice_source]
+  POST /personas/grade                   multipart: portrait and/or voice; how well each will work (persona_grade)
   GET  /personas                         the caller's personas
   GET  /personas/{id}                    record (paths are for services sharing /jobs)
   GET  /personas/{id}/portrait           the portrait image
@@ -37,6 +38,7 @@ from pydantic import BaseModel, Field
 from ..config import settings
 from ..pipeline.orchestrator import blocking_call, speech_lock
 from ..security import check_owner, principal
+from . import persona_grade
 
 router = APIRouter(prefix="/personas", tags=["personas"])
 ROOT = (settings.job_artifacts_dir / "personas").resolve()
@@ -45,7 +47,10 @@ CONSENT_TEXT = ("I am the person being recorded, or I have their permission. I a
                 "and voice sample may be used to generate speech and video of this person for this demo, "
                 "and that generated media will be marked as AI-generated.")
 RULES = {"portrait": "Face the camera in even light, neutral expression, face inside the oval, no glasses glare.",
-         "idle_seconds": 8, "voice_min_seconds": 15, "voice_target_seconds": 25, "voice_max_seconds": 45}
+         "idle_seconds": 8, "voice_min_seconds": 15, "voice_target_seconds": 25, "voice_max_seconds": 45,
+         "upload_max_seconds": 300, "upload_min_words": 30}
+VOICE_SOURCES = ("recorded", "uploaded")
+VOICE_UPLOAD_MB = 100
 SCRIPTS = {
     "en": ("Hi, I'm recording a short sample so the assistant can use my voice. The quick brown fox jumps over "
            "the lazy dog, but today it is far too hot to jump anywhere. Please read at the pace you would use "
@@ -87,7 +92,7 @@ def script_match(script: str, heard: str) -> float:
     return round(sum(block.size for block in matcher.get_matching_blocks()) / len(a), 3)
 
 
-def voice_level_checks(samples, sample_rate: int) -> dict:
+def voice_level_checks(samples, sample_rate: int, uploaded: bool = False) -> dict:
     """Duration, loudness and clipping of a float32 mono signal in [-1, 1]."""
     import numpy as np
 
@@ -103,7 +108,8 @@ def voice_level_checks(samples, sample_rate: int) -> dict:
               "clipped_fraction": round(clipped, 4), "active_fraction": round(active, 3)}
     problems = []
     if duration < RULES["voice_min_seconds"]:
-        problems.append(f"recording is {duration:.0f} s; read the whole script (at least {RULES['voice_min_seconds']} s)")
+        problems.append(f"recording is {duration:.0f} s; " + (f"upload at least {RULES['voice_min_seconds']} s of speech" if uploaded
+                        else f"read the whole script (at least {RULES['voice_min_seconds']} s)"))
     if dbfs < -38:
         problems.append("recording is too quiet; move closer to the microphone")
     if dbfs > -6:
@@ -179,6 +185,7 @@ def portrait_checks(image_path: Path) -> dict:
         if fh < 180:
             warnings.append(f"face is only {int(fh)} px tall in the capture; move closer or use a higher-resolution camera")
         result["warnings"] = warnings
+        result["light_balance"] = round(persona_grade.face_balance(gray, [int(x), int(y), int(fw), int(fh)]), 3)
     result["problems"] = problems
     result["ok"] = not problems
     return result
@@ -220,37 +227,60 @@ def _ffmpeg(*args: str) -> None:
         raise RuntimeError(proc.stderr.strip()[-400:] or "ffmpeg failed")
 
 
-def _build(directory: Path, language: str, script: str, stock_voice: str | None = None) -> dict:
-    import numpy as np
-    import soundfile as sf
-    from ..pipeline import transcribe, tts
+def _portrait(directory: Path) -> dict:
+    portrait = portrait_checks(directory / "portrait.png")
+    if portrait.get("face_box"):
+        portrait["render_crop"] = render_portrait(directory / "portrait.png", directory / "portrait_render.png", portrait["face_box"])
+    portrait["grade"] = persona_grade.grade_portrait(portrait)
+    return portrait
 
-    if stock_voice:
-        voice = {"ok": True, "mode": "stock", "speaker": stock_voice, "problems": []}
-        portrait = portrait_checks(directory / "portrait.png")
-        if portrait.get("face_box"):
-            portrait["render_crop"] = render_portrait(directory / "portrait.png", directory / "portrait_render.png", portrait["face_box"])
-        idle = _idle_clip(directory)
-        return {"voice": voice, "portrait": portrait, "idle": idle}
-    _ffmpeg("-i", str(directory / "voice.upload"), "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", str(directory / "voice.wav"))
+
+def _voice(directory: Path, language: str, script: str, source: str):
+    """Checks and grade for `voice.upload`, and its transcript. A recording must match the
+    script; an uploaded sample can say anything but must be mostly clear speech."""
+    import soundfile as sf
+    from ..pipeline import transcribe
+
+    uploaded = source == "uploaded"
+    limit = ["-t", str(RULES["upload_max_seconds"])] if uploaded else []
+    try:
+        _ffmpeg("-i", str(directory / "voice.upload"), *limit, "-vn", "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le",
+                str(directory / "voice.wav"))
+    except RuntimeError:
+        return {"ok": False, "source": source, "problems": ["could not read the audio; upload a WAV, M4A, MP3, OGG or video file"]}, None
     _ffmpeg("-i", str(directory / "voice.wav"), "-ar", "16000", "-c:a", "pcm_s16le", str(directory / "voice16.wav"))
     samples, rate = sf.read(str(directory / "voice.wav"), dtype="float32", always_2d=False)
     if samples.ndim > 1:
         samples = samples.mean(axis=1)
-    voice = voice_level_checks(samples, rate)
-    heard = ""
+    voice = voice_level_checks(samples, rate, uploaded)
+    voice["source"] = source
     transcript = None
+    words: list = []
     if voice["duration_seconds"] >= 3:
         transcript = transcribe.transcribe(directory / "voice16.wav", directory / "voice16.json", language)
-        heard = transcript.text.strip()
-        voice["heard"] = heard
-        voice["script_match"] = script_match(script, heard)
-        if voice["script_match"] < 0.6:
-            voice["problems"].append("the words did not match the script well enough; read the script shown")
-            voice["ok"] = False
-    portrait = portrait_checks(directory / "portrait.png")
-    if portrait.get("face_box"):
-        portrait["render_crop"] = render_portrait(directory / "portrait.png", directory / "portrait_render.png", portrait["face_box"])
+        voice["heard"] = transcript.text.strip()
+        words = [w for seg in transcript.segments for w in seg.words]
+        if uploaded:
+            if len(words) < RULES["upload_min_words"]:
+                voice["problems"].append("too little speech was heard; upload a sample of one person talking")
+        else:
+            voice["script_match"] = script_match(script, voice["heard"])
+            if voice["script_match"] < 0.6:
+                voice["problems"].append("the words did not match the script well enough; read the script shown")
+    speech_seconds = float(words[-1].end - words[0].start) if words else 0.0
+    voice["speech_seconds"] = round(speech_seconds, 1)
+    voice["measures"] = persona_grade.voice_measures(samples, rate)
+    voice["grade"] = persona_grade.grade_voice(voice["measures"], speech_seconds, len(words), voice.get("script_match"))
+    voice["ok"] = not voice["problems"]
+    return voice, transcript
+
+
+def _build(directory: Path, language: str, script: str, stock_voice: str | None = None, source: str = "recorded") -> dict:
+    if stock_voice:
+        voice = {"ok": True, "mode": "stock", "speaker": stock_voice, "problems": []}
+        return {"voice": voice, "portrait": _portrait(directory), "idle": _idle_clip(directory)}
+    voice, transcript = _voice(directory, language, script, source)
+    portrait = _portrait(directory)
     idle = _idle_clip(directory)
     checks = {"voice": voice, "portrait": portrait, "idle": idle}
     if voice["ok"] and portrait["ok"]:
@@ -302,6 +332,73 @@ def reference_span(directory: Path, transcript, max_seconds: float = 25.0, pad: 
             start, end = max(0.0, best), min(total, best + max_seconds)
     sf.write(str(directory / "voice_ref.wav"), audio[int(start * rate): int(end * rate)], rate)
     return {"start": round(start, 2), "end": round(end, 2), "seconds": round(end - start, 2), "words": len(words)}
+
+
+# The cloning engines (MOSS, CosyVoice) copy whatever they are given, so they get the
+# person's own speech: a continuous run of words from the recording, natural sentence
+# pauses kept, scored on noise and clipping. 8-18 s is the useful range: shorter loses
+# identity, and both services accept at most 30 s.
+ENGINE_REFERENCE_POLICY = "recorded-span-v1"
+ENGINE_REFERENCE_SECONDS = (8.0, 18.0)
+ENGINE_REFERENCE_GAP = 0.8                         # longest pause kept inside the clip
+
+
+def engine_spans(words: list[dict], lo: float = ENGINE_REFERENCE_SECONDS[0], hi: float = ENGINE_REFERENCE_SECONDS[1],
+                 gap: float = ENGINE_REFERENCE_GAP) -> list[tuple[int, int]]:
+    """(first, last) word indices of every maximal run lasting lo-hi seconds whose pauses
+    are all at most `gap`; cuts fall between words."""
+    spans = []
+    for i in range(len(words)):
+        j = i
+        while j + 1 < len(words) and words[j + 1]["start"] - words[j]["end"] <= gap and words[j + 1]["end"] - words[i]["start"] <= hi:
+            j += 1
+        if words[j]["end"] - words[i]["start"] >= lo:
+            spans.append((i, j))
+    return spans
+
+
+def engine_reference(persona_id: str) -> tuple[Path, str] | None:
+    """The persona's own speech for the cloning engines, and its exact transcript; None for
+    stock voices and recordings without a usable span. Cached next to the persona."""
+    import hashlib
+    import numpy as np
+    import soundfile as sf
+
+    directory = ROOT / persona_id
+    record = _load(persona_id)
+    source, transcript = directory / "voice.wav", directory / "voice16.json"
+    if record.get("voice_mode") == "stock" or not source.exists() or not transcript.exists():
+        return None
+    key = hashlib.sha256((ENGINE_REFERENCE_POLICY + json.dumps(ENGINE_REFERENCE_SECONDS)).encode() + source.read_bytes()).hexdigest()[:12]
+    out, meta = directory / f"engine-recorded-{key}.wav", directory / f"engine-recorded-{key}.json"
+    if out.exists() and meta.exists():
+        return out, json.loads(meta.read_text())["text"]
+    words = [w for seg in json.loads(transcript.read_text())["segments"] for w in seg.get("words", [])
+             if w.get("start") is not None and w.get("end") is not None and str(w.get("text", "")).strip()]
+    audio, rate = sf.read(str(source), dtype="float32", always_2d=False)
+    if audio.ndim > 1:
+        audio = audio.mean(axis=1)
+    best = None
+    for i, j in engine_spans(words):
+        start, end = max(0.0, words[i]["start"] - 0.15), min(len(audio) / rate, words[j]["end"] + 0.15)
+        clip = audio[int(start * rate): int(end * rate)]
+        m = persona_grade.voice_measures(clip, rate)
+        pauses = sum(max(0.0, words[k + 1]["start"] - words[k]["end"] - 0.4) for k in range(i, j))
+        score = (min(m["snr_db"], 45) / 45 + min(end - start, 15) / 15 - 50 * m["clipped_fraction"] - 0.3 * pauses)
+        if best is None or score > best[0]:
+            best = (score, start, end, " ".join(str(w["text"]).strip() for w in words[i: j + 1]))
+    if best is None:
+        return None
+    _, start, end, text = best
+    clip = audio[int(start * rate): int(end * rate)].copy()
+    fade = int(0.02 * rate)
+    clip[:fade] *= np.linspace(0, 1, fade, dtype=np.float32)
+    clip[-fade:] *= np.linspace(1, 0, fade, dtype=np.float32)
+    tmp = out.with_suffix(".tmp.wav")
+    sf.write(str(tmp), clip, rate)
+    tmp.rename(out)
+    meta.write_text(json.dumps({"policy": ENGINE_REFERENCE_POLICY, "start": round(start, 2), "end": round(end, 2), "text": text}))
+    return out, text
 
 
 def build_conditioning(directory: Path) -> None:
@@ -389,33 +486,73 @@ def stock_voices() -> list[str]:
     return list(tts._get_xtts().synthesizer.tts_model.speaker_manager.speakers)
 
 
+async def _picture(portrait: UploadFile):
+    from io import BytesIO
+    from PIL import Image, ImageOps
+
+    data = await portrait.read(12 * 1024 * 1024 + 1)
+    if len(data) > 12 * 1024 * 1024:
+        raise HTTPException(413, "portrait exceeds 12 MB")
+    try:
+        picture = ImageOps.exif_transpose(Image.open(BytesIO(data))).convert("RGB")
+        picture.thumbnail((1024, 1024))
+    except Exception as exc:
+        raise HTTPException(422, "portrait is not a valid image") from exc
+    return picture
+
+
+async def _voice_bytes(voice: UploadFile) -> bytes:
+    data = await voice.read(VOICE_UPLOAD_MB * 1024 * 1024 + 1)
+    if len(data) > VOICE_UPLOAD_MB * 1024 * 1024:
+        raise HTTPException(413, f"voice file exceeds {VOICE_UPLOAD_MB} MB")
+    return data
+
+
+@router.post("/grade")
+async def grade(language: str = Form("en"), script: str = Form("", max_length=2000),
+                portrait: UploadFile | None = File(None), voice: UploadFile | None = File(None),
+                voice_source: str = Form("recorded")):
+    """How well a portrait and/or voice sample will work, without building a persona."""
+    if portrait is None and voice is None:
+        raise HTTPException(400, "send a portrait or a voice sample")
+    if voice_source not in VOICE_SOURCES:
+        raise HTTPException(400, "voice_source must be recorded or uploaded")
+    picture = await _picture(portrait) if portrait is not None else None
+    voice_bytes = await _voice_bytes(voice) if voice is not None else None
+    directory = ROOT / "_grading" / uuid.uuid4().hex
+    directory.mkdir(parents=True)
+    try:
+        result = {}
+        if picture is not None:
+            picture.save(directory / "portrait.png")
+            result["portrait"] = await blocking_call(lambda: _portrait(directory))
+        if voice_bytes is not None:
+            (directory / "voice.upload").write_bytes(voice_bytes)
+            async with speech_lock(0):
+                result["voice"], _ = await blocking_call(lambda: _voice(directory, language, script, voice_source))
+        return result
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)
+
+
 @router.post("")
 async def create(name: str = Form(..., min_length=1, max_length=80), language: str = Form("en"),
                  consent: str = Form(...), script: str = Form("", max_length=2000),
                  portrait: UploadFile = File(...), voice: UploadFile | None = File(None),
-                 stock_voice: str | None = Form(None, max_length=100), idle: UploadFile | None = File(None)):
+                 stock_voice: str | None = Form(None, max_length=100), idle: UploadFile | None = File(None),
+                 voice_source: str = Form("recorded")):
     if consent.lower() not in ("yes", "true", "1", "on"):
         raise HTTPException(400, "consent is required")
+    if voice_source not in VOICE_SOURCES:
+        raise HTTPException(400, "voice_source must be recorded or uploaded")
     if voice is None and not stock_voice:
         raise HTTPException(400, "record a voice or choose a stock voice")
     if stock_voice and stock_voice not in await blocking_call(stock_voices):
         raise HTTPException(400, "unknown stock voice")
-    from PIL import Image, ImageOps
-    from io import BytesIO
-
-    portrait_bytes = await portrait.read(12 * 1024 * 1024 + 1)
-    if len(portrait_bytes) > 12 * 1024 * 1024:
-        raise HTTPException(413, "portrait exceeds 12 MB")
-    try:
-        picture = ImageOps.exif_transpose(Image.open(BytesIO(portrait_bytes))).convert("RGB")
-        picture.thumbnail((1024, 1024))
-    except Exception as exc:
-        raise HTTPException(422, "portrait is not a valid image") from exc
+    picture = await _picture(portrait)
     voice_bytes = None
     if voice is not None and not stock_voice:
-        voice_bytes = await voice.read(40 * 1024 * 1024 + 1)
-        if len(voice_bytes) > 40 * 1024 * 1024:
-            raise HTTPException(413, "voice recording exceeds 40 MB")
+        voice_bytes = await _voice_bytes(voice)
     idle_bytes = await idle.read(80 * 1024 * 1024 + 1) if idle is not None else None
     if idle_bytes is not None and len(idle_bytes) > 80 * 1024 * 1024:
         raise HTTPException(413, "idle clip exceeds 80 MB")
@@ -431,7 +568,7 @@ async def create(name: str = Form(..., min_length=1, max_length=80), language: s
     owner_id = principal.get()
     try:
         async with speech_lock(0):
-            checks = await blocking_call(lambda: _build(directory, language, script, stock_voice))
+            checks = await blocking_call(lambda: _build(directory, language, script, stock_voice, voice_source))
     except Exception as exc:
         shutil.rmtree(directory, ignore_errors=True)
         raise HTTPException(500, f"persona build failed: {type(exc).__name__}: {exc}")

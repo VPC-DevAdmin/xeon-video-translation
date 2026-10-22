@@ -1,0 +1,1609 @@
+{
+  "area": "PowerEdge servers",
+  "researched": "2026-10-21",
+  "items": [
+    {
+      "id": "poweredge-r770",
+      "name": "Dell PowerEdge R770",
+      "family": "PowerEdge rack servers",
+      "kind": "2U two-socket rack server",
+      "announced": "2025",
+      "status": "current",
+      "summary": "The R770 is Dell's mainstream 2U two-socket Intel Xeon 6 server, part of the 17th generation. It targets virtualization, hyper-converged infrastructure, big data and GPU-assisted work. Since March 2026 it can also take the NVIDIA RTX PRO 4500 Blackwell Server Edition GPU.",
+      "specs": {
+        "processors": "two Intel Xeon 6 P-core processors, up to 86 cores each",
+        "memory": "DDR5 RDIMMs at 6400 MT/s, 16 to 128 GB per DIMM",
+        "gpus": "NVIDIA L4; RTX PRO 4500 Blackwell Server Edition announced March 2026",
+        "storage": "up to 24 2.5-inch drives or up to 40 E3.S NVMe drives",
+        "networking": "OCP 3.0 slot, adapters from 1 to 400 GbE",
+        "form factor": "2U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "virtualization",
+        "hyper-converged infrastructure",
+        "big data",
+        "dense GPU support"
+      ],
+      "keywords": [
+        "r770",
+        "xeon 6",
+        "granite rapids",
+        "2u",
+        "two socket",
+        "17th generation",
+        "17g",
+        "virtualization"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-r770",
+        "https://insidehpc.com/2025/04/dell-unveils-xeon-6-servers-new-storage-appliances-and-software-for-hpc-ai",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm"
+      ]
+    },
+    {
+      "id": "poweredge-r670",
+      "name": "Dell PowerEdge R670",
+      "family": "PowerEdge rack servers",
+      "kind": "1U two-socket rack server",
+      "announced": "2025",
+      "status": "current",
+      "summary": "The R670 is the dense 1U two-socket Intel Xeon 6 server in the 17th generation. It suits dense virtualization, cloud-native apps and scale-out databases where rack space matters.",
+      "specs": {
+        "processors": "two Intel Xeon 6 processors, 8 to 86 cores",
+        "memory": "DDR5 RDIMMs at 6400 MT/s, 16 to 128 GB per DIMM",
+        "gpus": "NVIDIA L4 option; BlueField-3 DPU option",
+        "storage": "up to 10 drives, NVMe and E3.S chassis options",
+        "networking": "OCP 3.0, 1 to 400 GbE",
+        "form factor": "1U rack",
+        "cooling": "air, liquid cooling option"
+      },
+      "use_cases": [
+        "dense virtualization",
+        "cloud-native apps",
+        "scale-out databases"
+      ],
+      "keywords": [
+        "r670",
+        "xeon 6",
+        "1u",
+        "two socket",
+        "17th generation",
+        "dense compute"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-r670",
+        "https://insidehpc.com/2025/04/dell-unveils-xeon-6-servers-new-storage-appliances-and-software-for-hpc-ai"
+      ]
+    },
+    {
+      "id": "poweredge-r570",
+      "name": "Dell PowerEdge R570",
+      "family": "PowerEdge rack servers",
+      "kind": "2U single-socket rack server",
+      "announced": "2024-12",
+      "status": "current",
+      "summary": "The R570 is a 2U single-socket Intel Xeon 6 server with lots of drive and expansion room. It is aimed at virtualization, VDI, scale-out databases and software-defined storage, and Dell pitches it on performance per watt.",
+      "specs": {
+        "processors": "one Xeon 6 E-core up to 144 cores, or one Xeon 6 P-core up to 86 cores",
+        "memory": "16 DDR5 DIMMs, up to 4 TB with P-core",
+        "gpus": "up to 3 double-wide 400 W or 4 single-wide cards",
+        "storage": "up to 32 E3.S NVMe front plus 4 rear, or 12 3.5-inch",
+        "networking": "up to two OCP NIC 3.0",
+        "form factor": "2U rack",
+        "cooling": "air, four hot-plug fans"
+      },
+      "use_cases": [
+        "virtualization",
+        "VDI",
+        "scale-out databases",
+        "software-defined storage"
+      ],
+      "keywords": [
+        "r570",
+        "single socket",
+        "xeon 6",
+        "e-core",
+        "sierra forest",
+        "2u",
+        "storage dense"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-r570",
+        "https://www.storagereview.com/news/dell-unveils-poweredge-r470-and-r570-single-socket-servers"
+      ]
+    },
+    {
+      "id": "poweredge-r470",
+      "name": "Dell PowerEdge R470",
+      "family": "PowerEdge rack servers",
+      "kind": "1U single-socket rack server",
+      "announced": "2024-12",
+      "status": "current",
+      "summary": "The R470 is a 1U single-socket Intel Xeon 6 server for dense, efficient compute. Customers use it for virtualization, scale-out databases, edge compute and storage nodes.",
+      "specs": {
+        "processors": "one Xeon 6 E-core up to 144 cores, or one Xeon 6 P-core up to 86 cores",
+        "memory": "16 DDR5 DIMMs, up to 4 TB with P-core",
+        "gpus": "up to 4 single-wide 75 W cards",
+        "storage": "up to 16 E3.S NVMe front plus 2 rear",
+        "networking": "up to two OCP NIC 3.0",
+        "form factor": "1U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "virtualization",
+        "scale-out databases",
+        "edge compute",
+        "software-defined storage nodes"
+      ],
+      "keywords": [
+        "r470",
+        "single socket",
+        "xeon 6",
+        "1u",
+        "e-core"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-r470",
+        "https://www.storagereview.com/news/dell-unveils-poweredge-r470-and-r570-single-socket-servers"
+      ]
+    },
+    {
+      "id": "poweredge-r7725",
+      "name": "Dell PowerEdge R7725",
+      "family": "PowerEdge rack servers",
+      "kind": "2U two-socket AMD rack server",
+      "announced": "2024-10",
+      "status": "current",
+      "summary": "The R7725 is a 2U two-socket server on AMD EPYC 9005, built on Dell's DC-MHS chassis with support for dual 500 W CPUs. It is aimed at virtualization, VDI and HPC, and can take the RTX PRO 4500 Blackwell GPU.",
+      "specs": {
+        "processors": "two AMD EPYC 9005, up to 160 cores orderable",
+        "memory": "DDR5-6400 RDIMMs, 16 to 128 GB per DIMM",
+        "gpus": "NVIDIA L4; RTX PRO 4500 Blackwell announced March 2026",
+        "storage": "up to 24 2.5-inch, 12 3.5-inch or 40 E3.S NVMe",
+        "networking": "OCP 3.0, up to 400 GbE",
+        "form factor": "2U rack",
+        "cooling": "air, liquid-cooling risers listed"
+      },
+      "use_cases": [
+        "virtualization",
+        "VDI",
+        "HPC"
+      ],
+      "keywords": [
+        "r7725",
+        "amd",
+        "epyc 9005",
+        "turin",
+        "2u",
+        "two socket",
+        "17th generation"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-r7725",
+        "https://siliconangle.com/2024/10/10/dell-introduces-amd-based-ai-servers-tightens-hugging-face-ties/",
+        "https://www.storagereview.com/news/dell-technologies-expands-generative-ai-solutions-with-amd-powered-additions"
+      ]
+    },
+    {
+      "id": "poweredge-r6725",
+      "name": "Dell PowerEdge R6725",
+      "family": "PowerEdge rack servers",
+      "kind": "1U two-socket AMD rack server",
+      "announced": "2024-10",
+      "status": "current",
+      "summary": "The R6725 is the 1U two-socket AMD EPYC 9005 server. It packs high core counts into a dense box for virtualization, VDI and HPC.",
+      "specs": {
+        "processors": "two AMD EPYC 9005, up to 160 cores orderable",
+        "memory": "DDR5-6400 RDIMMs, 16 to 128 GB per DIMM",
+        "gpus": "NVIDIA L4 option",
+        "storage": "up to 10 2.5-inch or 20 E3.S NVMe",
+        "networking": "OCP 3.0, up to 400 GbE",
+        "form factor": "1U rack",
+        "cooling": "air, liquid cooling option"
+      },
+      "use_cases": [
+        "virtualization",
+        "VDI",
+        "HPC"
+      ],
+      "keywords": [
+        "r6725",
+        "amd",
+        "epyc 9005",
+        "1u",
+        "two socket"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-r6725",
+        "https://www.storagereview.com/news/dell-technologies-expands-generative-ai-solutions-with-amd-powered-additions"
+      ]
+    },
+    {
+      "id": "poweredge-r7715",
+      "name": "Dell PowerEdge R7715",
+      "family": "PowerEdge rack servers",
+      "kind": "2U single-socket AMD rack server",
+      "announced": "2024-10",
+      "status": "current",
+      "summary": "The R7715 is a 2U single-socket AMD EPYC 9005 server with 24 DIMMs and lots of drive bays. It suits data analytics, dense virtualization and software-defined storage, and can take the RTX PRO 4500 Blackwell GPU.",
+      "specs": {
+        "processors": "one AMD EPYC 9005, up to 160 cores orderable",
+        "memory": "24 DIMMs, DDR5-6400",
+        "gpus": "NVIDIA L4; RTX PRO 4500 Blackwell announced March 2026",
+        "storage": "up to 24 2.5-inch, 12 3.5-inch or 40 E3.S NVMe",
+        "networking": "OCP 3.0, up to 400 GbE",
+        "form factor": "2U rack",
+        "cooling": "air, liquid cooling option"
+      },
+      "use_cases": [
+        "data analytics",
+        "dense virtualization",
+        "software-defined storage"
+      ],
+      "keywords": [
+        "r7715",
+        "amd",
+        "epyc 9005",
+        "single socket",
+        "2u"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-r7715",
+        "https://www.storagereview.com/news/dell-technologies-expands-generative-ai-solutions-with-amd-powered-additions"
+      ]
+    },
+    {
+      "id": "poweredge-r6715",
+      "name": "Dell PowerEdge R6715",
+      "family": "PowerEdge rack servers",
+      "kind": "1U single-socket AMD rack server",
+      "announced": "2024-10",
+      "status": "current",
+      "summary": "The R6715 is a 1U single-socket AMD EPYC 9005 server with 24 DIMMs. It is a compact choice for analytics, dense virtualization and software-defined storage.",
+      "specs": {
+        "processors": "one AMD EPYC 9005, up to 160 cores orderable",
+        "memory": "24 DIMMs, DDR5-6400",
+        "gpus": "NVIDIA L4 option",
+        "storage": "up to 10 2.5-inch or 20 E3.S NVMe",
+        "networking": "OCP 3.0, up to 400 GbE",
+        "form factor": "1U rack",
+        "cooling": "air, liquid cooling option"
+      },
+      "use_cases": [
+        "data analytics",
+        "dense virtualization",
+        "software-defined storage"
+      ],
+      "keywords": [
+        "r6715",
+        "amd",
+        "epyc 9005",
+        "single socket",
+        "1u"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-r6715",
+        "https://www.storagereview.com/news/dell-technologies-expands-generative-ai-solutions-with-amd-powered-additions"
+      ]
+    },
+    {
+      "id": "poweredge-r770ap",
+      "name": "Dell PowerEdge R770AP",
+      "family": "PowerEdge rack servers",
+      "kind": "2U two-socket high-performance rack server",
+      "announced": "2025-11",
+      "status": "current",
+      "summary": "The R770AP uses Intel Xeon 6 6900-series P-core chips for high core counts, big caches and many PCIe lanes. Dell aims it at latency-sensitive work such as accelerated trading algorithms, plus HPC and analytics.",
+      "specs": {
+        "processors": "two Intel Xeon 6 6900-series P-core, up to 128 cores total",
+        "memory": "24 DDR5 DIMMs, up to 3 TB at 6400 MT/s",
+        "storage": "up to 16 2.5-inch NVMe or 32 E3.S NVMe",
+        "networking": "up to two OCP NIC 3.0; up to five Gen5 x16 slots",
+        "form factor": "2U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "financial trading",
+        "HPC",
+        "big data analytics",
+        "mission-critical databases"
+      ],
+      "keywords": [
+        "r770ap",
+        "xeon 6900",
+        "6900p",
+        "trading",
+        "low latency",
+        "fintech"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-r770ap",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~11~dell-technologies-accelerates-enterprise-ai-with-powerful-automated-solutions.htm"
+      ]
+    },
+    {
+      "id": "poweredge-r7725xd",
+      "name": "Dell PowerEdge R7725xd",
+      "family": "PowerEdge rack servers",
+      "kind": "2U two-socket storage-dense server",
+      "announced": null,
+      "status": "current",
+      "summary": "The R7725xd is a storage-dense 2U AMD EPYC 9005 server packed with Gen5 NVMe. It is the qualified hardware for software-defined PowerScale and fits analytics, HPC and object storage.",
+      "specs": {
+        "processors": "two AMD EPYC 9005, up to 192 cores each",
+        "memory": "24 DDR5 DIMMs, up to 3 TB",
+        "storage": "up to 24 U.2 Gen5 NVMe or 40 E3.S Gen5 NVMe",
+        "networking": "PCIe NICs up to 400 GbE",
+        "form factor": "2U rack"
+      },
+      "use_cases": [
+        "data analytics",
+        "HPC",
+        "object storage",
+        "software-defined PowerScale"
+      ],
+      "keywords": [
+        "r7725xd",
+        "storage server",
+        "nvme",
+        "powerscale",
+        "amd"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-r7725xd",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~11~dell-technologies-accelerates-enterprise-ai-with-powerful-automated-solutions.htm"
+      ]
+    },
+    {
+      "id": "poweredge-r4715",
+      "name": "Dell PowerEdge R4715",
+      "family": "PowerEdge rack servers",
+      "kind": "1U single-socket AMD rack server",
+      "announced": null,
+      "status": "current",
+      "summary": "The R4715 is an entry 1U single-socket AMD EPYC 9005 server for small and midsize businesses. It handles virtualization, scale-out databases and edge sites, and does not take GPUs.",
+      "specs": {
+        "processors": "one AMD EPYC 9005, up to 32 cores",
+        "memory": "24 DDR5 DIMMs, up to 1.5 TB",
+        "gpus": "none",
+        "storage": "up to 8 2.5-inch or 4 3.5-inch drives",
+        "networking": "up to two OCP 3.0, up to 25 GbE",
+        "form factor": "1U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "SMB virtualization",
+        "scale-out databases",
+        "edge compute"
+      ],
+      "keywords": [
+        "r4715",
+        "amd",
+        "entry server",
+        "smb",
+        "single socket"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-r4715",
+        "https://www.storagereview.com/review/dell-poweredge-r4715-review"
+      ]
+    },
+    {
+      "id": "poweredge-r5715",
+      "name": "Dell PowerEdge R5715",
+      "family": "PowerEdge rack servers",
+      "kind": "2U single-socket AMD rack server",
+      "announced": null,
+      "status": "current",
+      "summary": "The R5715 is the 2U sibling of the R4715, trading density for storage and I/O. It suits file shares, backup targets, databases and virtualization for midsize businesses.",
+      "specs": {
+        "processors": "one AMD EPYC 9005, up to 32 cores",
+        "memory": "24 DDR5 DIMMs, up to 1.5 TB",
+        "gpus": "none",
+        "storage": "up to 12 3.5-inch or 16 2.5-inch drives",
+        "networking": "up to two OCP 3.0, up to 25 GbE; four Gen5 slots",
+        "form factor": "2U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "file and backup storage",
+        "databases",
+        "virtualization",
+        "video surveillance"
+      ],
+      "keywords": [
+        "r5715",
+        "amd",
+        "entry server",
+        "smb",
+        "storage"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-r5715",
+        "https://www.storagereview.com/review/dell-poweredge-r5715-review"
+      ]
+    },
+    {
+      "id": "poweredge-t160",
+      "name": "Dell PowerEdge T160",
+      "family": "PowerEdge tower servers",
+      "kind": "3U single-socket tower server",
+      "announced": null,
+      "status": "current",
+      "summary": "The T160 is Dell's compact entry tower for small offices and near-edge sites. It now offers Intel Xeon 6 options alongside Xeon E-series chips.",
+      "specs": {
+        "processors": "one Intel Xeon 6 (6325P, 6333P, 6353P), Xeon E-2400 or Pentium",
+        "memory": "DDR5 ECC UDIMMs at 5600 MT/s",
+        "storage": "up to 3 3.5-inch drives plus optional 2.5-inch bays",
+        "networking": "dual 1 GbE onboard",
+        "form factor": "3U tower"
+      },
+      "use_cases": [
+        "small business",
+        "remote office",
+        "near edge"
+      ],
+      "keywords": [
+        "t160",
+        "tower",
+        "small business",
+        "smb",
+        "entry server"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-t160"
+      ]
+    },
+    {
+      "id": "poweredge-t360",
+      "name": "Dell PowerEdge T360",
+      "family": "PowerEdge tower servers",
+      "kind": "4.5U single-socket tower server",
+      "announced": null,
+      "status": "current",
+      "summary": "The T360 is a quiet, office-friendly single-socket tower for small businesses and private cloud. It offers Intel Xeon 6 or Xeon E-series processors and an optional small GPU.",
+      "specs": {
+        "processors": "one Intel Xeon 6, Xeon E-2400 or Pentium",
+        "memory": "DDR5 ECC UDIMMs at 5600 MT/s",
+        "gpus": "optional NVIDIA A2",
+        "storage": "up to 8 hot-plug drives",
+        "networking": "dual 1 GbE onboard, up to 25 GbE add-in",
+        "form factor": "4.5U tower"
+      },
+      "use_cases": [
+        "small business applications",
+        "private cloud",
+        "remote office"
+      ],
+      "keywords": [
+        "t360",
+        "tower",
+        "office server",
+        "smb"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-t360"
+      ]
+    },
+    {
+      "id": "poweredge-xe9680",
+      "name": "Dell PowerEdge XE9680",
+      "family": "PowerEdge XE AI servers",
+      "kind": "6U eight-GPU AI server",
+      "announced": null,
+      "status": "previous",
+      "summary": "The XE9680 was Dell's breakout eight-GPU AI server, with options for NVIDIA H100 and H200, AMD MI300X or Intel Gaudi 3. Dell positions the XE9780 and XE9785 as its successors.",
+      "specs": {
+        "processors": "two 4th or 5th Gen Intel Xeon Scalable, up to 64 cores",
+        "memory": "32 DDR5 DIMMs, up to 4 TB",
+        "gpus": "8x NVIDIA H200 or H100, AMD MI300X or Intel Gaudi 3",
+        "storage": "8 2.5-inch or 16 E3.S NVMe",
+        "form factor": "6U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "AI training",
+        "generative AI",
+        "large-scale inference"
+      ],
+      "keywords": [
+        "xe9680",
+        "h100",
+        "h200",
+        "mi300x",
+        "gaudi 3",
+        "eight gpu"
+      ],
+      "sources": [
+        "https://www.storagereview.com/review/dell-poweredge-xe9680-the-ultimate-ai-powerhouse",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~05~dell-technologies-and-nvidia-unveil-next-generation-enterprise-ai-solutions.htm"
+      ]
+    },
+    {
+      "id": "poweredge-xe9680l",
+      "name": "Dell PowerEdge XE9680L",
+      "family": "PowerEdge XE AI servers",
+      "kind": "4U liquid-cooled eight-GPU AI server",
+      "announced": "2024-05",
+      "status": "previous",
+      "summary": "The XE9680L is the liquid-cooled 4U version of the XE9680, built for NVIDIA HGX B200. It was among Dell's densest x86 B200 systems before the XE9780L arrived.",
+      "specs": {
+        "processors": "two 5th Gen Intel Xeon Scalable",
+        "memory": "32 DDR5 DIMMs, up to 4 TB",
+        "gpus": "8x NVIDIA HGX B200 or H200",
+        "networking": "up to 12 PCIe Gen5 slots",
+        "form factor": "4U rack",
+        "cooling": "direct liquid cooling"
+      },
+      "use_cases": [
+        "AI training",
+        "large-scale inference"
+      ],
+      "keywords": [
+        "xe9680l",
+        "b200",
+        "liquid cooled",
+        "blackwell"
+      ],
+      "sources": [
+        "https://www.delltechnologies.com/asset/en-us/products/servers/technical-support/poweredge-xe9680l-spec-sheet.pdf",
+        "https://www.dell.com/en-ca/blog/dell-poweredge-xe9680-ai-acceleration-announcements-at-nvidia-gtc"
+      ]
+    },
+    {
+      "id": "poweredge-xe9685l",
+      "name": "Dell PowerEdge XE9685L",
+      "family": "PowerEdge XE AI servers",
+      "kind": "4U liquid-cooled eight-GPU AI server",
+      "announced": "2024-11",
+      "status": "current",
+      "summary": "The XE9685L pairs two AMD EPYC 9005 CPUs with eight NVIDIA HGX B200 GPUs in a 4U liquid-cooled chassis. It is built for AI training and HPC at high rack density.",
+      "specs": {
+        "processors": "two AMD EPYC 9005, up to 192 cores each",
+        "memory": "24 DDR5 DIMMs, up to 3 TB",
+        "gpus": "8x NVIDIA HGX B200 180 GB",
+        "storage": "up to 8 2.5-inch NVMe",
+        "networking": "up to 12 PCIe Gen5 slots",
+        "form factor": "4U rack",
+        "cooling": "liquid-cooled CPUs, GPUs and NVLink switches"
+      },
+      "use_cases": [
+        "AI training",
+        "machine learning",
+        "HPC"
+      ],
+      "keywords": [
+        "xe9685l",
+        "b200",
+        "amd epyc",
+        "liquid cooled",
+        "hgx"
+      ],
+      "sources": [
+        "https://www.delltechnologies.com/asset/en-us/products/servers/technical-support/poweredge-xe9685l-spec-sheet.pdf",
+        "https://www.storagereview.com/news/dell-enhances-ai-infrastructure-with-poweredge-xe9685l-and-xe7740-servers"
+      ]
+    },
+    {
+      "id": "poweredge-xe9712",
+      "name": "Dell PowerEdge XE9712",
+      "family": "PowerEdge XE AI servers",
+      "kind": "rack-scale NVL72 AI system",
+      "announced": "2024-10",
+      "status": "current",
+      "summary": "The XE9712 is Dell's rack-scale NVIDIA Grace Blackwell system, linking 72 GPUs and 36 Grace CPUs in one NVLink domain. It launched with GB200 NVL72 and now ships with GB300 NVL72 for large-scale training and real-time inference.",
+      "specs": {
+        "processors": "two NVIDIA Grace CPUs per 1U sled, 72 cores each",
+        "memory": "up to 480 GB LPDDR5X per CPU",
+        "gpus": "4 Blackwell Ultra GPUs per sled, 288 GB HBM3e each; 72 per rack",
+        "networking": "BlueField-3 SuperNIC",
+        "form factor": "1U sleds in a 48U IR9048 rack",
+        "cooling": "direct liquid cooling"
+      },
+      "use_cases": [
+        "frontier model training",
+        "real-time inference",
+        "AI reasoning"
+      ],
+      "keywords": [
+        "xe9712",
+        "gb200",
+        "gb300",
+        "nvl72",
+        "grace blackwell",
+        "rack scale"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9712",
+        "https://www.constellationr.com/blog-news/insights/dell-technologies-launches-nvidia-blackwell-poweredge-system-new-rack-design",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~05~dell-technologies-and-nvidia-unveil-next-generation-enterprise-ai-solutions.htm"
+      ]
+    },
+    {
+      "id": "poweredge-xe8712",
+      "name": "Dell PowerEdge XE8712",
+      "family": "PowerEdge XE AI servers",
+      "kind": "liquid-cooled NVL4 sled server",
+      "announced": null,
+      "status": "current",
+      "summary": "The XE8712 is a dense Grace Blackwell NVL4 sled for the IR7000 rack, Dell's highest-density GPU server on that rack at up to 144 GPUs. It targets GPU-dense HPC and AI.",
+      "specs": {
+        "processors": "two NVIDIA Grace CPUs per sled, 72 cores each",
+        "memory": "480 GB LPDDR5 per CPU",
+        "gpus": "4 Blackwell Ultra GPUs per sled; up to 144 per rack",
+        "networking": "four CX7 or two CX8 OSFP ports, BlueField-3",
+        "form factor": "1OU sled, ORv3 IR7044 or IR7050 rack",
+        "cooling": "direct liquid cooling"
+      },
+      "use_cases": [
+        "HPC",
+        "scientific simulation",
+        "AI training"
+      ],
+      "keywords": [
+        "xe8712",
+        "gb200 nvl4",
+        "gb300",
+        "grace blackwell",
+        "hpc",
+        "ir7000"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe8712",
+        "https://www.delltechnologies.com/asset/en-us/products/servers/technical-support/poweredge-xe8712-spec-sheet.pdf"
+      ]
+    },
+    {
+      "id": "poweredge-xe9780",
+      "name": "Dell PowerEdge XE9780",
+      "family": "PowerEdge XE AI servers",
+      "kind": "10U air-cooled eight-GPU AI server",
+      "announced": "2025-05",
+      "status": "current",
+      "summary": "The XE9780 is the air-cooled Intel successor to the XE9680, carrying eight NVIDIA HGX B300 or B200 GPUs. It fits existing enterprise data centers without liquid cooling, and Dell projects up to 4x faster LLM training.",
+      "specs": {
+        "processors": "two Intel Xeon 6, up to 86 cores each",
+        "memory": "32 DDR5 DIMMs, up to 4 TB",
+        "gpus": "8x NVIDIA HGX B300 270 GB or B200 180 GB",
+        "storage": "up to 16 E3.S or 10 U.2 NVMe",
+        "networking": "eight CX8 OSFP ports with B300",
+        "form factor": "10U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "AI training",
+        "large-scale inference",
+        "HPC"
+      ],
+      "keywords": [
+        "xe9780",
+        "b300",
+        "blackwell ultra",
+        "hgx",
+        "eight gpu",
+        "xeon 6"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9780",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~05~dell-technologies-and-nvidia-unveil-next-generation-enterprise-ai-solutions.htm"
+      ]
+    },
+    {
+      "id": "poweredge-xe9780l",
+      "name": "Dell PowerEdge XE9780L",
+      "family": "PowerEdge XE AI servers",
+      "kind": "3OU liquid-cooled eight-GPU AI server",
+      "announced": "2025-05",
+      "status": "current",
+      "summary": "The XE9780L is the liquid-cooled, rack-scale version of the XE9780 for IR7000 racks. Dell says up to 256 Blackwell Ultra GPUs fit in one IR7000 rack.",
+      "specs": {
+        "processors": "two Intel Xeon 6, up to 72 cores each",
+        "memory": "32 DIMMs, 4 TB max listed",
+        "gpus": "8x NVIDIA HGX B300 or B200",
+        "storage": "up to 16 E1.S or 10 U.2 NVMe",
+        "networking": "OCP NIC 3.0 Gen5 x16",
+        "form factor": "3OU, ORv3 rack",
+        "cooling": "liquid-cooled CPUs, GPUs and NVLink switches"
+      },
+      "use_cases": [
+        "AI training",
+        "large-scale inference",
+        "HPC"
+      ],
+      "keywords": [
+        "xe9780l",
+        "b300",
+        "liquid cooled",
+        "ir7000",
+        "rack scale"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9780l",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~05~dell-technologies-and-nvidia-unveil-next-generation-enterprise-ai-solutions.htm"
+      ]
+    },
+    {
+      "id": "poweredge-xe9785",
+      "name": "Dell PowerEdge XE9785",
+      "family": "PowerEdge XE AI servers",
+      "kind": "10U air-cooled eight-GPU AI server",
+      "announced": "2025-05",
+      "status": "current",
+      "summary": "The XE9785 is the air-cooled AMD EPYC eight-GPU server, offered with either AMD Instinct MI355X or NVIDIA HGX B300. It pairs with AMD Pensando Pollara 400 AI NICs and became globally available in December 2025.",
+      "specs": {
+        "processors": "two AMD EPYC 9005, up to 192 cores each",
+        "memory": "24 DDR5 DIMMs",
+        "gpus": "8x AMD MI355X 288 GB or 8x NVIDIA HGX B300",
+        "networking": "AMD Pensando Pollara 400 AI NICs",
+        "form factor": "10U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "AI training",
+        "inference",
+        "HPC"
+      ],
+      "keywords": [
+        "xe9785",
+        "mi355x",
+        "instinct",
+        "amd gpu",
+        "b300",
+        "epyc"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9785",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~11~dell-technologies-accelerates-enterprise-ai-with-powerful-automated-solutions.htm",
+        "https://hothardware.com/news/dell-announces-poweredge-ai-servers"
+      ]
+    },
+    {
+      "id": "poweredge-xe9785l",
+      "name": "Dell PowerEdge XE9785L",
+      "family": "PowerEdge XE AI servers",
+      "kind": "3OU liquid-cooled eight-GPU AI server",
+      "announced": "2025-05",
+      "status": "current",
+      "summary": "The XE9785L is the direct liquid-cooled version of the XE9785 for IR7000 racks, with AMD MI355X or NVIDIA B300 GPUs. It was globally available by November 2025.",
+      "specs": {
+        "processors": "two AMD EPYC 9005, up to 192 cores each",
+        "memory": "24 DDR5 DIMMs, up to 6 TB",
+        "gpus": "8x AMD MI355X 288 GB or 8x NVIDIA HGX B300",
+        "networking": "OCP NIC 3.0 x16",
+        "form factor": "3OU node in a 44OU IR7000 rack",
+        "cooling": "direct-to-chip liquid cooling"
+      },
+      "use_cases": [
+        "AI training",
+        "large-scale inference",
+        "HPC"
+      ],
+      "keywords": [
+        "xe9785l",
+        "mi355x",
+        "liquid cooled",
+        "amd instinct",
+        "b300"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9785l",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~11~dell-technologies-accelerates-enterprise-ai-with-powerful-automated-solutions.htm"
+      ]
+    },
+    {
+      "id": "poweredge-xe7740",
+      "name": "Dell PowerEdge XE7740",
+      "family": "PowerEdge XE AI servers",
+      "kind": "4U air-cooled PCIe GPU server",
+      "announced": "2024-11",
+      "status": "current",
+      "summary": "The XE7740 is a 4U air-cooled Intel Xeon 6 server with eight double-wide PCIe GPU slots. Since 2025 it supports eight NVIDIA RTX PRO 6000 Blackwell Server Edition GPUs for inference, fine-tuning, digital twins and agentic AI.",
+      "specs": {
+        "processors": "two Intel Xeon 6, up to 86 cores each",
+        "memory": "32 DDR5 DIMMs, up to 4 TB",
+        "gpus": "8 double-wide 600 W slots, e.g. RTX PRO 6000 Blackwell; or 16 single-wide",
+        "storage": "up to 8 E3.S Gen5 NVMe",
+        "networking": "OCP NIC 3.0",
+        "form factor": "4U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "generative AI inference",
+        "fine-tuning",
+        "digital twins",
+        "agentic AI"
+      ],
+      "keywords": [
+        "xe7740",
+        "rtx pro 6000",
+        "pcie gpu",
+        "inference server",
+        "xeon 6"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7740",
+        "https://www.storagereview.com/news/dell-enhances-ai-infrastructure-with-poweredge-xe9685l-and-xe7740-servers",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~05~dell-technologies-and-nvidia-unveil-next-generation-enterprise-ai-solutions.htm"
+      ]
+    },
+    {
+      "id": "poweredge-xe7745",
+      "name": "Dell PowerEdge XE7745",
+      "family": "PowerEdge XE AI servers",
+      "kind": "4U air-cooled PCIe GPU server",
+      "announced": "2024-10",
+      "status": "current",
+      "summary": "The XE7745 is the AMD EPYC 9005 version of Dell's 4U PCIe GPU server, with eight double-wide or 16 single-wide GPUs. It supports RTX PRO 6000 Blackwell for inference, fine-tuning and HPC.",
+      "specs": {
+        "processors": "two AMD EPYC 9005, up to 192 cores each",
+        "memory": "24 DDR5 DIMMs, up to 3 TB",
+        "gpus": "8 double-wide 600 W or 16 single-wide 75 W slots",
+        "storage": "up to 8 E3.S Gen5 NVMe",
+        "networking": "OCP NIC 3.1, plus 8 Gen5 network slots",
+        "form factor": "4U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "AI inference",
+        "fine-tuning",
+        "HPC",
+        "digital twins"
+      ],
+      "keywords": [
+        "xe7745",
+        "rtx pro 6000",
+        "amd",
+        "pcie gpu",
+        "inference server"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe7745",
+        "https://www.storagereview.com/news/dell-technologies-expands-generative-ai-solutions-with-amd-powered-additions"
+      ]
+    },
+    {
+      "id": "poweredge-xe9812",
+      "name": "Dell PowerEdge XE9812",
+      "family": "PowerEdge XE AI servers",
+      "kind": "rack-scale Vera Rubin NVL72 system",
+      "announced": "2026-03",
+      "status": "announced",
+      "summary": "The XE9812 is Dell's flagship liquid-cooled system on NVIDIA Vera Rubin NVL72, shipping as a 72-GPU rack in the IR9000 rack. Dell was shipping it to CoreWeave by late May 2026, with global availability in the second half of 2026.",
+      "specs": {
+        "gpus": "NVIDIA Vera Rubin NVL72, 72 GPUs per rack",
+        "form factor": "rack-scale, IR9000 rack",
+        "cooling": "direct liquid cooling"
+      },
+      "use_cases": [
+        "large-scale AI training",
+        "large-scale inference"
+      ],
+      "keywords": [
+        "xe9812",
+        "vera rubin",
+        "rubin",
+        "nvl72",
+        "ir9000",
+        "rack scale"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm",
+        "https://convergedigest.com/dell-ships-liquid-cooled-racks-with-vera-rubin-nvl72-to-coreweave/"
+      ]
+    },
+    {
+      "id": "poweredge-xe9880l",
+      "name": "Dell PowerEdge XE9880L, XE9882L and XE9885L",
+      "family": "PowerEdge XE AI servers",
+      "kind": "liquid-cooled HGX Rubin NVL8 servers",
+      "announced": "2026-03",
+      "status": "announced",
+      "summary": "The XE9880L, XE9882L and XE9885L are liquid-cooled eight-GPU servers on NVIDIA HGX Rubin NVL8. Dell aims them at more AI performance inside existing data center footprints and power limits, with the XE9880L and XE9885L slated for Q3 2026.",
+      "specs": {
+        "gpus": "NVIDIA HGX Rubin NVL8",
+        "cooling": "liquid cooled"
+      },
+      "use_cases": [
+        "AI training",
+        "inference"
+      ],
+      "keywords": [
+        "xe9880l",
+        "xe9882l",
+        "xe9885l",
+        "rubin",
+        "hgx rubin",
+        "nvl8"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm"
+      ]
+    },
+    {
+      "id": "poweredge-xe8812",
+      "name": "Dell PowerEdge XE8812",
+      "family": "PowerEdge XE AI servers",
+      "kind": "fanless liquid-cooled Vera Rubin NVL4 server",
+      "announced": "2026-06",
+      "status": "announced",
+      "summary": "The XE8812 is a fanless, fully direct liquid-cooled server on NVIDIA Vera Rubin NVL4, scaling to 144 GPUs per PowerRack 9100. It is for supercomputing-class HPC and AI, such as the Doudna system at Berkeley Lab, and is due early 2027.",
+      "specs": {
+        "processors": "up to 176 cores, up from 144 on GB200 NVL4",
+        "gpus": "NVIDIA Vera Rubin NVL4; up to 144 GPUs per rack",
+        "form factor": "Dell PowerRack 9100, ORv3-style",
+        "cooling": "100% direct liquid cooled CPUs and GPUs, 300 kW+ per rack"
+      },
+      "use_cases": [
+        "HPC simulation",
+        "scientific AI",
+        "supercomputing"
+      ],
+      "keywords": [
+        "xe8812",
+        "vera rubin nvl4",
+        "hpc",
+        "supercomputer",
+        "doudna",
+        "powerrack"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~06~the-dell-ai-factory-with-nvidia-advances-supercomputing-class-infrastructure-powering-the-next-generation-of-hpc-and-ai.htm"
+      ]
+    },
+    {
+      "id": "poweredge-r9822",
+      "name": "Dell PowerEdge R9822",
+      "family": "PowerEdge rack servers",
+      "kind": "3U air-cooled NVIDIA Vera CPU server",
+      "announced": "2026-03",
+      "status": "announced",
+      "summary": "The R9822 brings NVIDIA's Vera CPU to a 3U air-cooled, expandable server for standard data centers. It targets agentic AI sandboxes, analytics and general-purpose CPU work, slated for global availability in September 2026.",
+      "specs": {
+        "processors": "NVIDIA Vera CPU",
+        "form factor": "3U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "agentic AI sandboxes",
+        "analytics",
+        "general-purpose compute"
+      ],
+      "keywords": [
+        "r9822",
+        "vera cpu",
+        "nvidia cpu",
+        "arm",
+        "agentic ai"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~06~dell-ai-factory-with-nvidia-adds-dell-poweredge-servers-with-nvidia-vera-cpus-to-support-agentic-ai-at-scale.htm",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm"
+      ]
+    },
+    {
+      "id": "poweredge-m9822",
+      "name": "Dell PowerEdge M9822",
+      "family": "PowerEdge modular servers",
+      "kind": "liquid-cooled NVIDIA Vera CPU server",
+      "announced": "2026-03",
+      "status": "announced",
+      "summary": "The M9822 is a dense, 100% direct liquid-cooled server built on NVIDIA Vera CPUs. It is for agentic AI and HPC at scale, slated for global availability in September 2026.",
+      "specs": {
+        "processors": "NVIDIA Vera CPU",
+        "cooling": "100% direct liquid cooled"
+      },
+      "use_cases": [
+        "agentic AI at scale",
+        "HPC"
+      ],
+      "keywords": [
+        "m9822",
+        "vera cpu",
+        "liquid cooled",
+        "dense compute"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~06~dell-ai-factory-with-nvidia-adds-dell-poweredge-servers-with-nvidia-vera-cpus-to-support-agentic-ai-at-scale.htm"
+      ]
+    },
+    {
+      "id": "poweredge-m7725",
+      "name": "Dell PowerEdge M7725",
+      "family": "PowerEdge modular servers",
+      "kind": "liquid-cooled dense compute sled",
+      "announced": "2024-10",
+      "status": "current",
+      "summary": "The M7725 is a dense two-socket AMD EPYC 9005 sled for the IR7000 rack, with direct liquid cooling to the CPUs. Dell quotes up to 72 nodes and about 27,000 cores per rack for HPC and research.",
+      "specs": {
+        "processors": "two AMD EPYC 9005 per node, up to 192 cores",
+        "memory": "24 DDR5 DIMMs per node",
+        "storage": "two E3.S Gen5 NVMe per node",
+        "networking": "OCP NIC 3.0 and optional DPU per node",
+        "form factor": "1OU sled, two per M7701 chassis, IR7000 rack",
+        "cooling": "direct liquid cooling to CPUs, hybrid"
+      },
+      "use_cases": [
+        "HPC",
+        "research computing",
+        "dense compute"
+      ],
+      "keywords": [
+        "m7725",
+        "amd",
+        "hpc",
+        "liquid cooled",
+        "ir7000",
+        "dense compute"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-m7725",
+        "https://www.delltechnologies.com/asset/en-ca/products/servers/technical-support/poweredge-m7725-spec-sheet.pdf"
+      ]
+    },
+    {
+      "id": "poweredge-m9825",
+      "name": "Dell PowerEdge M9825",
+      "family": "PowerEdge 18th generation",
+      "kind": "liquid-cooled modular AMD server",
+      "announced": "2026-05",
+      "status": "announced",
+      "summary": "The M9825 is an 18th generation, liquid-cooled, ultra-dense modular server on 6th Gen AMD EPYC, factory-integrated in IR7000 racks. It is for AI and HPC and is due in the second half of 2026.",
+      "specs": {
+        "processors": "6th Gen AMD EPYC",
+        "form factor": "modular, IR7000 rack",
+        "cooling": "liquid cooled"
+      },
+      "use_cases": [
+        "AI",
+        "HPC"
+      ],
+      "keywords": [
+        "m9825",
+        "18th generation",
+        "18g",
+        "epyc venice",
+        "liquid cooled"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm"
+      ]
+    },
+    {
+      "id": "poweredge-r9825",
+      "name": "Dell PowerEdge R9825",
+      "family": "PowerEdge 18th generation",
+      "kind": "3U two-socket AMD rack server",
+      "announced": "2026-05",
+      "status": "announced",
+      "summary": "The R9825 is an 18th generation 3U two-socket server on 6th Gen AMD EPYC, air cooled with no data center retrofit needed. Dell claims up to 70% better performance than the 17th generation, with availability in the second half of 2026.",
+      "specs": {
+        "processors": "two 6th Gen AMD EPYC",
+        "form factor": "3U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "consolidation",
+        "virtualization",
+        "AI-era general compute"
+      ],
+      "keywords": [
+        "r9825",
+        "18th generation",
+        "18g",
+        "epyc venice",
+        "3u"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm",
+        "https://www.servethehome.com/dell-showcases-upcoming-epyc-venice-poweredge-systems-adds-new-5-8pb-powerstore-elite/"
+      ]
+    },
+    {
+      "id": "poweredge-r9815",
+      "name": "Dell PowerEdge R9815",
+      "family": "PowerEdge 18th generation",
+      "kind": "2U single-socket AMD rack server",
+      "announced": "2026-05",
+      "status": "announced",
+      "summary": "The R9815 is an 18th generation 2U single-socket server on 6th Gen AMD EPYC, air cooled. Dell says the R9825 and R9815 reach up to 256 cores per system, with availability in the second half of 2026.",
+      "specs": {
+        "processors": "one 6th Gen AMD EPYC",
+        "form factor": "2U rack",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "consolidation",
+        "virtualization"
+      ],
+      "keywords": [
+        "r9815",
+        "18th generation",
+        "18g",
+        "epyc venice",
+        "single socket"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm"
+      ]
+    },
+    {
+      "id": "poweredge-r9810",
+      "name": "Dell PowerEdge R9810",
+      "family": "PowerEdge 18th generation",
+      "kind": "2U single-socket Intel rack server",
+      "announced": "2026-05",
+      "status": "announced",
+      "summary": "The R9810 is an 18th generation 2U single-socket server for Intel's Diamond Rapids Xeon. Dell cites up to 192 cores per socket and double the memory bandwidth, with availability in 2027.",
+      "specs": {
+        "processors": "one Intel Diamond Rapids Xeon, up to 192 cores",
+        "memory": "up to 12,800 MT/s",
+        "form factor": "2U rack"
+      },
+      "use_cases": [
+        "consolidation",
+        "memory-bandwidth-heavy workloads"
+      ],
+      "keywords": [
+        "r9810",
+        "diamond rapids",
+        "18th generation",
+        "intel",
+        "single socket"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm"
+      ]
+    },
+    {
+      "id": "poweredge-r6815-r8815",
+      "name": "Dell PowerEdge R6815 and R8815",
+      "family": "PowerEdge 18th generation",
+      "kind": "1U single-socket AMD rack servers",
+      "announced": "2026-05",
+      "status": "announced",
+      "summary": "The R6815 and R8815 are 18th generation 1U single-socket servers on 6th Gen AMD EPYC, designed to replace dual-socket footprints. They are due in 2027.",
+      "specs": {
+        "processors": "one 6th Gen AMD EPYC",
+        "form factor": "1U rack"
+      },
+      "use_cases": [
+        "two-socket consolidation",
+        "dense compute"
+      ],
+      "keywords": [
+        "r6815",
+        "r8815",
+        "18th generation",
+        "epyc venice",
+        "1u"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm"
+      ]
+    },
+    {
+      "id": "poweredge-r7815-r7825",
+      "name": "Dell PowerEdge R7815, R7815xd and R7825",
+      "family": "PowerEdge 18th generation",
+      "kind": "AMD rack servers",
+      "announced": "2026-05",
+      "status": "announced",
+      "summary": "The R7815 is an AMD EPYC server with flexible PCIe Gen6 and drive options, the R7815xd is its single-socket storage-dense variant, and the R7825 is a dual-socket model for dense virtualization and analytics. All three are due in 2027.",
+      "specs": {
+        "processors": "AMD EPYC; R7825 dual socket, R7815xd single socket",
+        "networking": "PCIe Gen6 on R7815"
+      },
+      "use_cases": [
+        "dense virtualization",
+        "analytics",
+        "storage-dense workloads"
+      ],
+      "keywords": [
+        "r7815",
+        "r7815xd",
+        "r7825",
+        "18th generation",
+        "pcie gen6"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm"
+      ]
+    },
+    {
+      "id": "poweredge-xe5845-xe7845",
+      "name": "Dell PowerEdge XE5845 and XE7845",
+      "family": "PowerEdge 18th generation",
+      "kind": "air-cooled PCIe AI servers",
+      "announced": "2026-05",
+      "status": "announced",
+      "summary": "The XE5845 and XE7845 are 18th generation air-cooled PCIe GPU servers for next-generation GPUs. They are aimed at PCIe-based AI deployments and are due in Q1 2027.",
+      "specs": {
+        "gpus": "next-generation PCIe GPUs",
+        "cooling": "air cooled"
+      },
+      "use_cases": [
+        "AI inference",
+        "PCIe GPU deployments"
+      ],
+      "keywords": [
+        "xe5845",
+        "xe7845",
+        "18th generation",
+        "pcie gpu",
+        "ai server"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm"
+      ]
+    },
+    {
+      "id": "poweredge-xr8720t",
+      "name": "Dell PowerEdge XR8720t",
+      "family": "PowerEdge XR edge servers",
+      "kind": "2U rugged telecom sled",
+      "announced": "2025-09",
+      "status": "current",
+      "summary": "The XR8720t is a rugged 2U sled for the XR8000 chassis, built on Intel Xeon 6 SoC with vRAN Boost. It is aimed at Cloud RAN, Open RAN and edge AI, with more than double its predecessor's compute, and shipped from Q1 2026.",
+      "specs": {
+        "processors": "one Intel Xeon 6 SoC, up to 72 cores, vRAN Boost",
+        "memory": "up to 768 GB DDR5",
+        "storage": "up to three M.2 NVMe, 5.76 TB",
+        "networking": "24 SFP28 25G ports, up to 600 GbE; PTP and SyncE",
+        "form factor": "2U sled for XR8000 chassis, 430 mm deep",
+        "cooling": "air, -5 to 55 C, NEBS Level 3"
+      },
+      "use_cases": [
+        "Cloud RAN",
+        "Open RAN",
+        "network edge",
+        "edge AI"
+      ],
+      "keywords": [
+        "xr8720t",
+        "telecom",
+        "vran",
+        "open ran",
+        "cloud ran",
+        "xr8000",
+        "rugged"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xr8720t",
+        "https://datacentrenews.uk/story/dell-unveils-poweredge-xr8720t-for-ai-ready-telecom-edge-use"
+      ]
+    },
+    {
+      "id": "poweredge-xr9700",
+      "name": "Dell PowerEdge XR9700",
+      "family": "PowerEdge XR edge servers",
+      "kind": "IP66 sealed outdoor edge server",
+      "announced": "2026-02",
+      "status": "announced",
+      "summary": "The XR9700 is a sealed, liquid-cooled 15-liter server that mounts on poles, rooftops and walls. It runs Cloud RAN and edge AI in harsh outdoor sites, and is due globally in the second half of 2026.",
+      "specs": {
+        "processors": "Intel Xeon 6 SoC with vRAN Boost and AMX",
+        "form factor": "15-liter IP66 enclosure",
+        "cooling": "closed-loop liquid cooling, -40 to 46 C"
+      },
+      "use_cases": [
+        "Cloud RAN at cell sites",
+        "outdoor edge AI",
+        "zero-footprint deployments"
+      ],
+      "keywords": [
+        "xr9700",
+        "outdoor",
+        "ip66",
+        "cell site",
+        "cloud ran",
+        "rakuten",
+        "rugged"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~2~dell-poweredge-xr9700-brings-cloud-ran-and-ai-to-harsh-edge-environments.htm"
+      ]
+    },
+    {
+      "id": "poweredge-xr7620",
+      "name": "Dell PowerEdge XR7620",
+      "family": "PowerEdge XR edge servers",
+      "kind": "2U rugged two-socket edge server",
+      "announced": null,
+      "status": "current",
+      "summary": "The XR7620 is a short-depth, rugged 2U two-socket edge server that can take GPUs. It suits factory floors, machine vision and AI inference at the edge, and fits MIL-901E transit cases.",
+      "specs": {
+        "processors": "two 4th Gen Intel Xeon Scalable, up to 32 cores each",
+        "memory": "16 DDR5 DIMMs, up to 1 TB",
+        "gpus": "up to 2 double-wide 300 W or 4 single-wide 150 W",
+        "storage": "up to 8 E3.S NVMe or 4 2.5-inch",
+        "form factor": "2U short-depth rack",
+        "cooling": "air, -5 to 55 C continuous"
+      },
+      "use_cases": [
+        "digital manufacturing",
+        "machine vision",
+        "edge AI inference"
+      ],
+      "keywords": [
+        "xr7620",
+        "rugged",
+        "edge",
+        "short depth",
+        "manufacturing"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xr7620"
+      ]
+    },
+    {
+      "id": "poweredge-xr5610",
+      "name": "Dell PowerEdge XR5610",
+      "family": "PowerEdge XR edge servers",
+      "kind": "1U rugged single-socket edge server",
+      "announced": null,
+      "status": "current",
+      "summary": "The XR5610 is a rugged, short-depth 1U single-socket edge server. It targets vRAN, network edge, retail and defense, and mounts in MIL-901E transit cases.",
+      "specs": {
+        "processors": "one 4th Gen Intel Xeon Scalable, up to 32 cores",
+        "memory": "8 DDR5 DIMMs, up to 1 TB",
+        "gpus": "up to 2 single-wide 75 W",
+        "storage": "up to 4 2.5-inch drives",
+        "form factor": "1U short-depth rack"
+      },
+      "use_cases": [
+        "vRAN",
+        "network edge",
+        "retail",
+        "defense"
+      ],
+      "keywords": [
+        "xr5610",
+        "rugged",
+        "edge",
+        "1u",
+        "telecom"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xr5610"
+      ]
+    },
+    {
+      "id": "poweredge-xr8000",
+      "name": "Dell PowerEdge XR8000 (XR8610t and XR8620t sleds)",
+      "family": "PowerEdge XR edge servers",
+      "kind": "rugged sled-based telecom chassis",
+      "announced": null,
+      "status": "current",
+      "summary": "The XR8000 is a short-depth, sled-based rugged chassis for telecom and edge sites. The XR8610t and XR8620t sleds use 4th Gen Xeon with vRAN Boost, and the newer XR8720t sled moves to Xeon 6 SoC.",
+      "specs": {
+        "processors": "XR8620t: one 4th Gen Xeon Scalable, up to 32 cores",
+        "memory": "XR8620t: 8 DDR5 DIMMs, up to 512 GB",
+        "storage": "two M.2 NVMe per sled",
+        "form factor": "1U and 2U half-width sleds"
+      },
+      "use_cases": [
+        "RAN",
+        "network edge",
+        "manufacturing",
+        "defense"
+      ],
+      "keywords": [
+        "xr8000",
+        "xr8610t",
+        "xr8620t",
+        "sled",
+        "telecom",
+        "rugged"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xr8620t",
+        "https://www.dell.com/en-us/shop/servers/sf/poweredge-edge-servers"
+      ]
+    },
+    {
+      "id": "poweredge-xr4000",
+      "name": "Dell PowerEdge XR4000",
+      "family": "PowerEdge XR edge servers",
+      "kind": "short-depth multi-node edge chassis",
+      "announced": null,
+      "status": "previous",
+      "summary": "The XR4000 is Dell's shortest-depth edge server, a sled-based chassis in rack or stackable versions. Its sleds use 3rd Gen Xeon D, with an optional witness module for two-node clusters.",
+      "specs": {
+        "processors": "one Intel Xeon D per sled, up to 20 cores",
+        "memory": "4 DDR4 DIMMs per sled, up to 512 GB",
+        "gpus": "XR4520c sled: up to 2 single-wide or 1 250 W GPU",
+        "networking": "4x 10 GbE SFP per XR4510c sled",
+        "form factor": "XR4000r rack or XR4000z stackable chassis"
+      },
+      "use_cases": [
+        "retail edge",
+        "video surveillance",
+        "VDI",
+        "two-node vSAN clusters"
+      ],
+      "keywords": [
+        "xr4000",
+        "xr4510c",
+        "xr4520c",
+        "xeon d",
+        "short depth",
+        "edge"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xr4510c",
+        "https://www.xbyte.com/content/PDF/dell-poweredge-xr4000-spec-sheet.pdf"
+      ]
+    },
+    {
+      "id": "dell-ir7000",
+      "name": "Dell Integrated Rack 7000 (IR7000)",
+      "family": "Integrated Rack Scalable Systems",
+      "kind": "liquid-cooled ORv3 rack",
+      "announced": "2024-10",
+      "status": "current",
+      "summary": "The IR7000 is Dell's 21-inch, Open Rack v3 rack for dense liquid-cooled AI and HPC, delivered factory integrated. It has built-in power busbars and liquid cooling manifolds and supports future sleds up to 480 kW.",
+      "specs": {
+        "form factor": "21-inch ORv3, 44OU or 50OU, 750 mm wide",
+        "cooling": "direct liquid cooling manifolds, in-rack or in-row CDUs",
+        "power": "future sleds up to 480 kW"
+      },
+      "use_cases": [
+        "rack-scale AI",
+        "HPC",
+        "dense GPU clusters"
+      ],
+      "keywords": [
+        "ir7000",
+        "integrated rack",
+        "irss",
+        "orv3",
+        "liquid cooling rack"
+      ],
+      "sources": [
+        "https://www.constellationr.com/blog-news/insights/dell-technologies-launches-nvidia-blackwell-poweredge-system-new-rack-design",
+        "https://datacenter.news/story/dell-unveils-ir9000-rack-powercool-erdhx-for-ai-efficiency"
+      ]
+    },
+    {
+      "id": "dell-ir9000",
+      "name": "Dell Integrated Rack 9000 (IR9000)",
+      "family": "Integrated Rack Scalable Systems",
+      "kind": "ORv3 rack for 19-inch sleds",
+      "announced": "2025-10",
+      "status": "current",
+      "summary": "The IR9000 extends Dell's ORv3 rack design to 19-inch sleds. It was built for systems like the XE9712 with GB300 NVL72 and now hosts the Vera Rubin XE9812.",
+      "specs": {
+        "form factor": "ORv3 for 19-inch sleds; IR9048 is 48U",
+        "power": "33 kW power shelves, 54 V busbar"
+      },
+      "use_cases": [
+        "NVL72 rack-scale AI"
+      ],
+      "keywords": [
+        "ir9000",
+        "ir9048",
+        "integrated rack",
+        "gb300",
+        "rack"
+      ],
+      "sources": [
+        "https://datacenter.news/story/dell-unveils-ir9000-rack-powercool-erdhx-for-ai-efficiency",
+        "https://www.dell.com/en-us/shop/ipovw/poweredge-xe9712"
+      ]
+    },
+    {
+      "id": "dell-powercool-erdhx",
+      "name": "Dell PowerCool Enclosed Rear Door Heat Exchanger (eRDHx)",
+      "family": "Data center cooling",
+      "kind": "enclosed rear door heat exchanger",
+      "announced": "2025-05",
+      "status": "current",
+      "summary": "The eRDHx is an enclosed rear door heat exchanger that captures 100% of IT heat using warm 32 to 36 C water. Dell claims up to 60% lower cooling energy costs and air cooling up to 80 kW per rack.",
+      "specs": {
+        "cooling": "100% heat capture, 32 to 36 C water",
+        "capacity": "air cooling up to 80 kW per rack"
+      },
+      "use_cases": [
+        "dense air-cooled racks",
+        "room-neutral cooling",
+        "cooling cost reduction"
+      ],
+      "keywords": [
+        "erdhx",
+        "powercool",
+        "rear door heat exchanger",
+        "cooling",
+        "liquid cooling"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~05~dell-technologies-fuels-enterprise-ai-innovation-with-infrastructure-solutions-and-services.htm",
+        "https://datacenter.news/story/dell-unveils-ir9000-rack-powercool-erdhx-for-ai-efficiency"
+      ]
+    },
+    {
+      "id": "dell-integrated-rack-controller",
+      "name": "Dell Integrated Rack Controller",
+      "family": "Integrated Rack Scalable Systems",
+      "kind": "rack-level management controller",
+      "announced": "2025-05",
+      "status": "current",
+      "summary": "The Integrated Rack Controller gives unified management of everything in a rack, including leak detection and real-time thermal monitoring. It works with OpenManage Enterprise for rack-level telemetry.",
+      "specs": {},
+      "use_cases": [
+        "leak detection",
+        "thermal monitoring",
+        "rack management"
+      ],
+      "keywords": [
+        "integrated rack controller",
+        "irc",
+        "leak detection",
+        "rack management"
+      ],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~05~dell-technologies-fuels-enterprise-ai-innovation-with-infrastructure-solutions-and-services.htm",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~06~the-dell-ai-factory-with-nvidia-advances-supercomputing-class-infrastructure-powering-the-next-generation-of-hpc-and-ai.htm"
+      ]
+    },
+    {
+      "id": "dell-idrac10",
+      "name": "Integrated Dell Remote Access Controller 10 (iDRAC10)",
+      "family": "Systems management",
+      "kind": "embedded server management controller",
+      "announced": null,
+      "status": "current",
+      "summary": "iDRAC10 is the built-in management controller on 17th generation PowerEdge servers onward. It adds a dedicated security processor and stronger encryption, and comes in Core, Enterprise and Datacenter license tiers.",
+      "specs": {
+        "processors": "four 64-bit cores at 1 GHz, 2 GB DDR4",
+        "security": "hardware root of trust, dedicated security enclave, AES-256",
+        "licensing": "Core, Enterprise, Datacenter",
+        "telemetry": "24 component types incl. GPUs, Datacenter tier"
+      },
+      "use_cases": [
+        "remote management",
+        "firmware updates",
+        "telemetry",
+        "security lockdown"
+      ],
+      "keywords": [
+        "idrac10",
+        "idrac",
+        "bmc",
+        "remote management",
+        "redfish"
+      ],
+      "sources": [
+        "https://www.dell.com/support/kbdoc/en-us/000348267/poweredge-support-for-integrated-dell-remote-access-controller-10-idrac10",
+        "https://siliconangle.com/2024/10/10/dell-introduces-amd-based-ai-servers-tightens-hugging-face-ties/"
+      ]
+    },
+    {
+      "id": "dell-openmanage-enterprise",
+      "name": "Dell OpenManage Enterprise",
+      "family": "Systems management",
+      "kind": "server fleet management console",
+      "announced": null,
+      "status": "current",
+      "summary": "OpenManage Enterprise is Dell's console for managing PowerEdge fleets, from firmware updates to rack-level telemetry. Version 4.6 shipped in January 2026 and a 4.7 release adds an MCP service.",
+      "specs": {
+        "versions": "4.6 January 2026; 4.7 later"
+      },
+      "use_cases": [
+        "fleet management",
+        "firmware compliance",
+        "power and thermal monitoring"
+      ],
+      "keywords": [
+        "openmanage",
+        "ome",
+        "openmanage enterprise",
+        "server management"
+      ],
+      "sources": [
+        "https://www.dell.com/support/kbdoc/en-ca/000175879/support-for-openmanage-enterprise",
+        "https://www.dell.com/support/manuals/en-us/dell-openmanage-enterprise/ome_4_2_online_help_and_user_guide"
+      ]
+    }
+  ]
+}

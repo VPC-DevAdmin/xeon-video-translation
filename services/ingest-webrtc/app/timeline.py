@@ -114,6 +114,18 @@ def closest_loop_end(frames, loop_frames, first: int, step: int = 8):
     return best, distance
 
 
+def motion_spikes(frames, threshold: float = 4.0, step: int = 4) -> tuple[int, float]:
+    """(frames whose sampled change from the previous frame exceeds `threshold`, largest
+    change). FlashHead's speech takes sometimes lurch: the head jerks and the face smears
+    for a few frames (changes of 5-9 against ~2 for ordinary talking). Lower is calmer."""
+    frames = np.asarray(frames)
+    if len(frames) < 2:
+        return 0, 0.0
+    sampled = frames[:, ::step, ::step].astype(np.int16)
+    change = np.abs(np.diff(sampled, axis=0)).mean(axis=(1, 2, 3))
+    return int((change > threshold).sum()), float(change.max())
+
+
 def stable_idle_end(frames, fps: int, max_delta: float = 6.0, min_seconds: float = 2.0,
                     step: int = 4) -> int:
     """Keep the neutral listening take before its face drifts far from rest.
@@ -212,6 +224,17 @@ class IdleLoop:
         self.cursor %= idle_loop_length([self.frames], self.effective_crossfade())
         return True
 
+    def sampled(self, step: int = 8):
+        """Spatially subsampled int16 copy of the loop, computed once per take.
+
+        Entry searches run inside the video tick; scanning every full frame there
+        delayed the frame on screen exactly at the join it was choosing."""
+        key = (id(self.frames), len(self.frames) if self.frames is not None else 0, step)
+        if getattr(self, "_sampled_key", None) != key:
+            self._sampled = None if self.frames is None else self.frames[:, ::step, ::step].astype(np.int16)
+            self._sampled_key = key
+        return self._sampled
+
     def enter_from(self, previous) -> None:
         """Enter at the nearest real pose, then continue forward at normal speed.
 
@@ -224,13 +247,10 @@ class IdleLoop:
         if np.asarray(previous).shape != self.frames.shape[1:]:
             return
         target = np.asarray(previous)[::8, ::8].astype(np.int16)
-        best_score = float("inf")
-        for index, frame in enumerate(self.frames):
-            sample = frame[::8, ::8].astype(np.int16)
-            following = self.frames[(index + 1) % len(self.frames), ::8, ::8].astype(np.int16)
-            score = float(np.abs(sample - target).mean() + 0.2 * np.abs(following - sample).mean())
-            if score < best_score:
-                self.cursor, best_score = index, score
+        samples = self.sampled(8)
+        pose = np.abs(samples - target).mean(axis=(1, 2, 3))
+        motion = np.abs(np.roll(samples, -1, axis=0) - samples).mean(axis=(1, 2, 3))
+        self.cursor = int(np.argmin(pose + 0.2 * motion))
 
     def restart(self) -> None:
         """Drop the take (used when the renderer's motion no longer continues it)."""
@@ -250,14 +270,18 @@ class IdleLoop:
 class Timeline:
     def __init__(self, fps: int = 25, still=None, idle_frames=None, audio_rate: int = 48000,
                  transition_seconds: float = 0.0, idle_crossfade_seconds: float = 0.0,
-                 join_blend_frames: int = 0, join_threshold: float = 4.0):
+                 join_blend_frames: int = 0, join_threshold: float = 4.0, audio_offset_seconds: float = 0.0):
         self.epoch = time.monotonic()
+        # Positive: audio plays this much later than the video it was scheduled with.
+        # Only for a calibrated renderer lag (see docs/testing/assistant-benchmark.md).
+        self.audio_offset = float(audio_offset_seconds)
         self.fps = int(fps)
         self.audio_rate = int(audio_rate)
         self.still = still
         self.idle_crossfade = int(round(idle_crossfade_seconds * self.fps))  # legacy wrap dissolve; off for faces
         self.loops: dict = {"front": IdleLoop(self.idle_crossfade, idle_frames)}
         self.mode_switches: list = []   # (seconds, loop name), sorted; "front" before the first
+        self.loop_jumps: list = []      # (frame index, loop name, target frame): see jump_loop
         self.transition_frames = int(round(transition_seconds * self.fps))   # optional legacy dissolve; off for face clips
         # Face joins use actual rendered poses. Pixel blends create double facial
         # features, even over three frames. Retain the opt-in legacy blend only
@@ -311,6 +335,12 @@ class Timeline:
     def idle_seconds(self, name: str = "front") -> float:
         return self.loop(name).frame_count / self.fps
 
+    def jump_loop(self, seconds: float, name: str, target: int, generation: int) -> None:
+        """At `seconds`, continue idle loop `name` from frame `target` (a shortcut between
+        two frames that look the same; see glance_profile)."""
+        if generation == self.generation:
+            self.loop_jumps.append((int(round(seconds * self.fps)), name, target))
+
     def set_mode(self, seconds: float, name: str, generation: int) -> None:
         """From `seconds` on, show the idle loop `name` whenever no clip is active."""
         if generation != self.generation:
@@ -332,13 +362,14 @@ class Timeline:
         self.clips.clear()
         self.promises.clear()
         self.mode_switches.clear()
+        self.loop_jumps.clear()
         self._blend = None
         # Keep the last displayed pose so cancellation can enter a matching idle
         # frame instead of snapping to an unrelated phase. No old audio survives.
         self._last_clip_start = None
         return self.generation
 
-    def match_idle_start(self, earliest: float, target, max_wait: float = 0.2) -> float:
+    def match_idle_start(self, earliest: float, target, max_wait: float = 0.2, allowed=None) -> float:
         """Choose a nearby join while the existing loop continues at normal speed.
 
         Never skip/retime speech, seek the active loop, or hold a frame. Search
@@ -353,6 +384,8 @@ class Timeline:
             return earliest
         if loop is None or not loop.finalized or not loop.ready or loop.effective_crossfade():
             return earliest
+        if any(jump[1] == name for jump in self.loop_jumps):
+            return earliest                              # the planned start already lands on the jump's rest frame
         if loop.frames.shape[1:] != np.asarray(target).shape:
             return earliest
         first = max(self._last_index + 1, math.ceil(earliest * self.fps))
@@ -363,6 +396,8 @@ class Timeline:
             if self.mode_at(at) != name or any(a <= at - 1 / self.fps < b for a, b, *_ in self.clips):
                 return earliest
             index = (loop.cursor + tick - 1 - self._last_index) % len(loop.frames)
+            if allowed is not None and not allowed[index]:
+                continue                                 # e.g. the thinking glance mid-nod: only its rest frames
             cost = join_difference(loop.frames[index], target)
             if cost < score:
                 best, score = at, cost
@@ -435,6 +470,12 @@ class Timeline:
         if generation == self.generation:
             self.promises.append((start, end))
 
+    def release_promises(self, after: float, generation: int) -> None:
+        """A reply turned out shorter than its early-start estimate: time after its real end
+        was never owed, and idle footage there is not a stall."""
+        if generation == self.generation:
+            self.promises = [(a, min(b, after)) for a, b in self.promises if a < after]
+
     def last_end(self) -> float:
         return max((c[1] for c in self.clips), default=self.now())
 
@@ -462,6 +503,11 @@ class Timeline:
         self._last_index = index
         for loop in self.loops.values():
             loop.advance(delta)
+        for jump in [j for j in self.loop_jumps if j[0] <= index]:
+            self.loop_jumps.remove(jump)
+            loop = self.loops.get(jump[1])
+            if loop is not None and loop.ready:
+                loop.cursor = (jump[2] + index - jump[0]) % len(loop.frames)
         clip = self.active(seconds)
         if clip is not None:
             frames = clip[3]
@@ -519,6 +565,7 @@ class Timeline:
     def audio_packet(self, seconds: float, samples: int):
         out = np.zeros(samples, dtype=np.int16)
         self.active(seconds)
+        seconds -= self.audio_offset
         for start, end, audio, _, _ in self.clips:
             lo = max(0, round((start - seconds) * self.audio_rate))
             hi = min(samples, round((end - seconds) * self.audio_rate))
@@ -616,6 +663,59 @@ def playback_wait(reply_seconds: float, buffered_seconds: float, render_ratio: f
     extra_chunks = max(0, final_chunks - speech_chunks)
     production = remaining / render_ratio + (1 + extra_chunks) * chunk_seconds / render_ratio
     return max(0.0, production - reply_seconds) + margin
+
+
+def glance_profile(frames, step: int = 8, rest_eps: float = 0.05, cut_max: float = 1.0,
+                   back: tuple = (0.6, 0.7)) -> tuple[np.ndarray, dict]:
+    """Where the thinking glance can hand over to a reply without a visible cut.
+
+    rest[i]: frame i is the rest pose (the glance is back at the camera and not nodding
+    or blinking), so the reply's first frame (also the rest pose) follows it seamlessly.
+    shortcuts[i] = j: frame i, on the way out, looks the same as return frame j (the
+    script returns along the path it left by, so these are exact); jumping there
+    returns at once instead of finishing the glance. Measured, not assumed: a pair
+    farther apart than `cut_max` (sampled mean pixel change) is not a shortcut."""
+    frames = np.asarray(frames)
+    count = len(frames)
+    sampled = frames[:, ::step, ::step].astype(np.int16)
+    to_rest = np.abs(sampled - sampled[0]).mean(axis=(1, 2, 3))
+    rest = to_rest <= rest_eps
+    first, last = round(back[0] * count), round(back[1] * count)
+    shortcuts = {}
+    for i in range(1, first):
+        if rest[i]:
+            continue
+        distance = np.abs(sampled[first:last + 1] - sampled[i]).mean(axis=(1, 2, 3))
+        j = int(np.argmin(distance))
+        if distance[j] <= cut_max:
+            shortcuts[i] = first + j
+    return rest, shortcuts
+
+
+def glance_handoff(cursor: int, wait: float, fps: int, rest, shortcuts: dict) -> tuple[float, tuple | None]:
+    """(extra delay, jump) for a reply that could start `wait` seconds from now while the
+    glance shows frame `cursor`: the earliest start on a rest frame, either by letting the
+    glance play on or by jumping (jump = (frames from now, target frame)) to the matching
+    return frame and starting when it reaches rest."""
+    count = len(rest)
+    start = cursor + max(0.0, wait) * fps
+    best: tuple[float, tuple | None] | None = None
+    for k in range(int(np.ceil(start - 1e-6)), int(np.ceil(start - 1e-6)) + count + 1):
+        position = k % count
+        if rest[position]:
+            if best is None or k - start < best[0]:
+                best = (k - start, None)
+            break                                          # later natural starts only wait longer
+        if position in shortcuts:
+            target = shortcuts[position]
+            back_at = next((r for r in range(target, count) if rest[r]), None)
+            if back_at is not None:
+                total = (k - start) + (back_at - target)
+                if best is None or total < best[0]:
+                    best = (total, (k - cursor, target))
+    if best is None:
+        return 0.0, None
+    return max(0.0, best[0]) / fps, best[1]
 
 
 def thinking_handoff_delay(cursor: int, count: int, fps: int, wait: float) -> float:

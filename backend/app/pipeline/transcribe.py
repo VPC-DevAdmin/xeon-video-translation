@@ -114,10 +114,15 @@ def transcribe(
     audio_path: Path,
     output_path: Path,
     language: str | None = None,
+    *,
+    initial_prompt: str | None = None,
+    hotwords: str | None = None,
 ) -> TranscriptionResult:
     """Run faster-whisper on `audio_path`, write JSON to `output_path`, return result.
 
     `language` is a 2-letter ISO code (e.g. "en"); if None, auto-detect.
+    `initial_prompt` (preceding context) and `hotwords` (expected vocabulary) bias
+    recognition toward the conversation's subject, e.g. "primer" over "primary".
     """
     model = _get_pipeline()
     extra = {"batch_size": settings.whisper_batch_size} if model is not _model else {}
@@ -133,6 +138,8 @@ def transcribe(
         # 500 ms matches the architecture review's anti-hallucination
         # recommendation. Shorter pauses are preserved in the transcript.
         vad_parameters={"min_silence_duration_ms": 500},
+        **({"initial_prompt": initial_prompt} if initial_prompt else {}),
+        **({"hotwords": hotwords} if hotwords else {}),
         **extra,
     )
 

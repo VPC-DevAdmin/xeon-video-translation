@@ -47,3 +47,29 @@ def test_audio_context_window_is_the_last_frame_num_frames():
     assert len(window) == 8 * 16000 and window[-1] == 1.0 and window[0] == 0.0
     ctx.reset()
     assert np.asarray(ctx.cache).sum() == 0
+
+
+def test_lookahead_window_ends_at_the_chunk_and_never_commits_future_audio():
+    from app.chunking import fit_lookahead
+    spec = ChunkSpec(frame_num=33, motion_frames=5, fps=25, sample_rate=16000, cached_seconds=8, lookahead_frames=8)
+    assert spec.lookahead_samples == 5120 and spec.as_dict()["lookahead_samples"] == 5120
+    context = AudioContext(spec)
+    chunk = np.full(spec.samples, 0.5, np.float32)
+    ahead = fit_lookahead(np.full(1000, 0.25, np.float32), spec)
+    assert len(ahead) == 5120 and ahead[1000:].sum() == 0
+    window = context.with_lookahead(context.push(chunk), ahead)
+    start, end = context.window
+    assert len(window) == spec.cached_samples and (start, end) == (200 - 8 - 33, 192)
+    # The chunk's audio occupies exactly the frames [end - 28, end) of the window.
+    first_frame_sample = (end - spec.frames) * 640
+    assert np.all(window[first_frame_sample:end * 640] == 0.5) and np.all(window[end * 640:end * 640 + 1000] == 0.25)
+    # Lookahead is not committed: the next push starts after the real chunk.
+    committed = context.push(np.zeros(spec.samples, np.float32))
+    assert np.all(committed[-2 * spec.samples:-spec.samples] == 0.5)
+
+
+def test_no_lookahead_keeps_the_original_window():
+    context = AudioContext(PRO)
+    committed = context.push(np.ones(PRO.samples, np.float32))
+    assert context.with_lookahead(committed, np.zeros(0, np.float32)) is committed
+    assert context.window == (200 - 33, 200)

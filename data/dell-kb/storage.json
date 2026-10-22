@@ -1,0 +1,1442 @@
+{
+ "area": "Storage and data protection",
+ "researched": "2026-10-21",
+ "items": [
+  {
+   "id": "powerstore-elite",
+   "name": "Dell PowerStore Elite (1500, 5500, 9500)",
+   "family": "PowerStore",
+   "kind": "all-flash unified storage appliance (Gen 3)",
+   "announced": "2026-05",
+   "status": "current",
+   "summary": "PowerStore Elite is the third generation of Dell's midrange all-flash array, in three models: 1500, 5500 and 9500. It packs up to 40 E3 NVMe drives in 3U, runs block, file, VM and container workloads, and can cluster with older PowerStores. Dell quotes up to 3 times the performance and density of the previous generation.",
+   "specs": {
+    "capacity": "up to 5.8 PB effective in 3U (9500, assuming 6:1)",
+    "performance": "up to 3x IOPS (1500 vs 1200T) and 3x throughput (9500 vs 9200T), Dell preliminary testing",
+    "protocols": "block, file, VM and containers; 64Gb FC, 200/400Gb Ethernet-ready",
+    "data reduction": "6:1 guarantee for new Gen 3 arrays on PowerStoreOS 5.0",
+    "form factor": "3U, up to 40 E3 NVMe drives (TLC or QLC), up to 40 ports",
+    "hardware": "Intel Xeon, DDR5, PCIe Gen 5, 200Gb RDMA node interconnect",
+    "availability": "globally available July 2026; buy or APEX subscription"
+   },
+   "use_cases": [
+    "database and VM consolidation",
+    "storage modernization",
+    "mixed block and file",
+    "private cloud storage"
+   ],
+   "keywords": [
+    "powerstore",
+    "powerstore elite",
+    "1500",
+    "5500",
+    "9500",
+    "gen 3",
+    "midrange storage",
+    "all flash",
+    "6 to 1",
+    "data reduction guarantee",
+    "unified storage"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-rewrites-the-rules-of-storage-modernization-and-performance-with-dell-powerstore-elite.htm",
+    "https://www.dell.com/en-us/blog/introducing-powerstore-elite-built-to-lead-in-an-unpredictable-world",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm"
+   ]
+  },
+  {
+   "id": "powerstoreos-5",
+   "name": "Dell PowerStoreOS 5.0",
+   "family": "PowerStore",
+   "kind": "storage operating system",
+   "announced": "2026-05",
+   "status": "current",
+   "summary": "PowerStoreOS 5.0 is the software behind PowerStore Elite. It adds a machine-learning data path tuned for QLC flash, unaligned deduplication and metadata acceleration, and existing PowerStore owners get faster reads too. Dell says its automation cuts manual effort by up to 95 percent.",
+   "specs": {
+    "performance": "reads up to 70% faster on a 500T (OS 4.3 vs 5.0, 100% read, 8K)",
+    "data reduction": "unaligned dedupe and better compression offload; 6:1 guarantee on new Gen 3 arrays",
+    "features": "Autonomous Data Path, log-structured metadata, dynamic core allocation, NAS server mobility"
+   },
+   "use_cases": [
+    "performance upgrade for existing PowerStore",
+    "QLC flash at enterprise performance"
+   ],
+   "keywords": [
+    "powerstoreos",
+    "powerstore os 5",
+    "software upgrade",
+    "qlc",
+    "deduplication",
+    "metadata acceleration"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-rewrites-the-rules-of-storage-modernization-and-performance-with-dell-powerstore-elite.htm"
+   ]
+  },
+  {
+   "id": "powerstore-500t",
+   "name": "Dell PowerStore 500T",
+   "family": "PowerStore",
+   "kind": "all-flash unified storage appliance (Gen 2)",
+   "announced": null,
+   "status": "previous",
+   "summary": "PowerStore 500T is a Gen 2 PowerStore appliance with two active-active nodes running block, file and VM workloads. It is the entry model of the Gen 2 line, with up to 97 drives. In 2026 the PowerStore Elite models took over as the newest generation.",
+   "specs": {
+    "capacity": "up to 6.16 PBe effective per appliance, 24.64 PBe per 4-appliance cluster (5:1 assumed)",
+    "processors": "2 Intel Xeon, 24 cores per appliance, 192GB memory",
+    "protocols": "FC, iSCSI, NVMe over FC and TCP, NFS, SMB",
+    "data reduction": "5:1 guarantee (average, under Dell's program terms)",
+    "form factor": "2U base, 25 NVMe slots, up to 3 x 2U expansion shelves"
+   },
+   "use_cases": [
+    "mixed block and file workloads",
+    "VMware and database consolidation"
+   ],
+   "keywords": [
+    "powerstore",
+    "500t",
+    "midrange storage",
+    "unified storage",
+    "all flash",
+    "entry level",
+    "small business"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/storage/technical-support/dell-powerstore-gen2-spec-sheet.pdf",
+    "https://www.dell.com/en-us/blog/powerstore-prime-smart-choice-for-unstoppable-storage-advantage/"
+   ]
+  },
+  {
+   "id": "powerstore-1200t",
+   "name": "Dell PowerStore 1200T",
+   "family": "PowerStore",
+   "kind": "all-flash unified storage appliance (Gen 2)",
+   "announced": null,
+   "status": "previous",
+   "summary": "PowerStore 1200T is a Gen 2 PowerStore appliance with two active-active nodes running block, file and VM workloads. It sits just above the entry 500T. In 2026 the PowerStore Elite models took over as the newest generation.",
+   "specs": {
+    "capacity": "up to 5.90 PBe effective per appliance, 23.60 PBe per 4-appliance cluster (5:1 assumed)",
+    "processors": "4 Intel Xeon, 40 cores per appliance, 384GB memory",
+    "protocols": "FC, iSCSI, NVMe over FC and TCP, NFS, SMB",
+    "data reduction": "5:1 guarantee (average, under Dell's program terms)",
+    "form factor": "2U base, 25 NVMe slots, up to 3 x 2U expansion shelves"
+   },
+   "use_cases": [
+    "mixed block and file workloads",
+    "VMware and database consolidation"
+   ],
+   "keywords": [
+    "powerstore",
+    "1200t",
+    "midrange storage",
+    "unified storage",
+    "all flash"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/storage/technical-support/dell-powerstore-gen2-spec-sheet.pdf",
+    "https://www.dell.com/en-us/blog/powerstore-prime-smart-choice-for-unstoppable-storage-advantage/"
+   ]
+  },
+  {
+   "id": "powerstore-3200t",
+   "name": "Dell PowerStore 3200T",
+   "family": "PowerStore",
+   "kind": "all-flash unified storage appliance (Gen 2)",
+   "announced": null,
+   "status": "previous",
+   "summary": "PowerStore 3200T is a Gen 2 PowerStore appliance with two active-active nodes running block, file and VM workloads. It is the mid-range model of the Gen 2 line. In 2026 the PowerStore Elite models took over as the newest generation.",
+   "specs": {
+    "capacity": "up to 5.90 PBe effective per appliance, 23.60 PBe per 4-appliance cluster (5:1 assumed)",
+    "processors": "4 Intel Xeon, 64 cores per appliance, 768GB memory",
+    "protocols": "FC, iSCSI, NVMe over FC and TCP, NFS, SMB",
+    "data reduction": "5:1 guarantee (average, under Dell's program terms)",
+    "form factor": "2U base, 25 NVMe slots, up to 3 x 2U expansion shelves"
+   },
+   "use_cases": [
+    "mixed block and file workloads",
+    "VMware and database consolidation"
+   ],
+   "keywords": [
+    "powerstore",
+    "3200t",
+    "midrange storage",
+    "unified storage",
+    "all flash"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/storage/technical-support/dell-powerstore-gen2-spec-sheet.pdf",
+    "https://www.dell.com/en-us/blog/powerstore-prime-smart-choice-for-unstoppable-storage-advantage/"
+   ]
+  },
+  {
+   "id": "powerstore-3200q",
+   "name": "Dell PowerStore 3200Q",
+   "family": "PowerStore",
+   "kind": "all-flash unified storage appliance (Gen 2)",
+   "announced": null,
+   "status": "previous",
+   "summary": "PowerStore 3200Q is a Gen 2 PowerStore appliance with two active-active nodes running block, file and VM workloads. It is the QLC flash version of the 3200T, offering the same features at lower capacity cost. In 2026 the PowerStore Elite models took over as the newest generation.",
+   "specs": {
+    "capacity": "up to 5.90 PBe effective per appliance, 23.60 PBe per 4-appliance cluster (5:1 assumed)",
+    "processors": "4 Intel Xeon, 64 cores per appliance, 768GB memory",
+    "protocols": "FC, iSCSI, NVMe over FC and TCP, NFS, SMB",
+    "data reduction": "5:1 guarantee (average, under Dell's program terms)",
+    "form factor": "2U base, 25 NVMe slots, up to 3 x 2U expansion shelves",
+    "media": "QLC NVMe flash only"
+   },
+   "use_cases": [
+    "mixed block and file workloads",
+    "VMware and database consolidation"
+   ],
+   "keywords": [
+    "powerstore",
+    "3200q",
+    "midrange storage",
+    "unified storage",
+    "all flash",
+    "qlc"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/storage/technical-support/dell-powerstore-gen2-spec-sheet.pdf",
+    "https://www.dell.com/en-us/blog/powerstore-prime-smart-choice-for-unstoppable-storage-advantage/"
+   ]
+  },
+  {
+   "id": "powerstore-5200t",
+   "name": "Dell PowerStore 5200T",
+   "family": "PowerStore",
+   "kind": "all-flash unified storage appliance (Gen 2)",
+   "announced": null,
+   "status": "previous",
+   "summary": "PowerStore 5200T is a Gen 2 PowerStore appliance with two active-active nodes running block, file and VM workloads. It is the upper mid-range model of the Gen 2 line. In 2026 the PowerStore Elite models took over as the newest generation.",
+   "specs": {
+    "capacity": "up to 5.90 PBe effective per appliance, 23.60 PBe per 4-appliance cluster (5:1 assumed)",
+    "processors": "4 Intel Xeon, 96 cores per appliance, 1152GB memory",
+    "protocols": "FC, iSCSI, NVMe over FC and TCP, NFS, SMB",
+    "data reduction": "5:1 guarantee (average, under Dell's program terms)",
+    "form factor": "2U base, 25 NVMe slots, up to 3 x 2U expansion shelves"
+   },
+   "use_cases": [
+    "mixed block and file workloads",
+    "VMware and database consolidation"
+   ],
+   "keywords": [
+    "powerstore",
+    "5200t",
+    "midrange storage",
+    "unified storage",
+    "all flash"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/storage/technical-support/dell-powerstore-gen2-spec-sheet.pdf",
+    "https://www.dell.com/en-us/blog/powerstore-prime-smart-choice-for-unstoppable-storage-advantage/"
+   ]
+  },
+  {
+   "id": "powerstore-5200q",
+   "name": "Dell PowerStore 5200Q",
+   "family": "PowerStore",
+   "kind": "all-flash unified storage appliance (Gen 2)",
+   "announced": "2025-09",
+   "status": "previous",
+   "summary": "PowerStore 5200Q is a Gen 2 PowerStore appliance with two active-active nodes running block, file and VM workloads. It is the QLC flash version of the 5200T, launched October 2025, scaling past 23 PBe per cluster. In 2026 the PowerStore Elite models took over as the newest generation.",
+   "specs": {
+    "capacity": "up to 5.90 PBe effective per appliance, 23.60 PBe per 4-appliance cluster (5:1 assumed)",
+    "processors": "4 Intel Xeon, 96 cores per appliance, 1152GB memory",
+    "protocols": "FC, iSCSI, NVMe over FC and TCP, NFS, SMB",
+    "data reduction": "5:1 guarantee (average, under Dell's program terms)",
+    "form factor": "2U base, 25 NVMe slots, up to 3 x 2U expansion shelves",
+    "media": "QLC NVMe flash only"
+   },
+   "use_cases": [
+    "mixed block and file workloads",
+    "VMware and database consolidation"
+   ],
+   "keywords": [
+    "powerstore",
+    "5200q",
+    "midrange storage",
+    "unified storage",
+    "all flash",
+    "qlc"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/storage/technical-support/dell-powerstore-gen2-spec-sheet.pdf",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~09~dell-technologies-data-center-breakthroughs-power-smarter-faster-and-more-secure-private-clouds.htm"
+   ]
+  },
+  {
+   "id": "powerstore-9200t",
+   "name": "Dell PowerStore 9200T",
+   "family": "PowerStore",
+   "kind": "all-flash unified storage appliance (Gen 2)",
+   "announced": null,
+   "status": "previous",
+   "summary": "PowerStore 9200T is a Gen 2 PowerStore appliance with two active-active nodes running block, file and VM workloads. It is the top model of the Gen 2 line. In 2026 the PowerStore Elite models took over as the newest generation.",
+   "specs": {
+    "capacity": "up to 5.90 PBe effective per appliance, 23.60 PBe per 4-appliance cluster (5:1 assumed)",
+    "processors": "4 Intel Xeon, 112 cores per appliance, 2560GB memory",
+    "protocols": "FC, iSCSI, NVMe over FC and TCP, NFS, SMB",
+    "data reduction": "5:1 guarantee (average, under Dell's program terms)",
+    "form factor": "2U base, 25 NVMe slots, up to 3 x 2U expansion shelves"
+   },
+   "use_cases": [
+    "mixed block and file workloads",
+    "VMware and database consolidation"
+   ],
+   "keywords": [
+    "powerstore",
+    "9200t",
+    "midrange storage",
+    "unified storage",
+    "all flash",
+    "high end"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/storage/technical-support/dell-powerstore-gen2-spec-sheet.pdf",
+    "https://www.dell.com/en-us/blog/powerstore-prime-smart-choice-for-unstoppable-storage-advantage/"
+   ]
+  },
+  {
+   "id": "powerstore-prime",
+   "name": "Dell PowerStore Prime",
+   "family": "PowerStore",
+   "kind": "storage offer and software bundle",
+   "announced": "2024-05",
+   "status": "previous",
+   "summary": "PowerStore Prime was Dell's 2024 bundle of PowerStore 4.0 software gains with business programs: a 5 to 1 data reduction guarantee, APEX subscriptions, and Lifecycle Extension upgrades. In 2026 the guarantee rose to 6 to 1 with PowerStore Elite.",
+   "specs": {
+    "performance": "up to 30% more IOPS and 20% lower latency from PowerStore 4.0 software upgrade",
+    "data reduction": "5:1 average guarantee, up to 5-year term, no pre-assessment"
+   },
+   "use_cases": [
+    "storage refresh with guaranteed efficiency"
+   ],
+   "keywords": [
+    "powerstore prime",
+    "data reduction guarantee",
+    "5 to 1",
+    "lifecycle extension",
+    "future proof"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/blog/powerstore-prime-smart-choice-for-unstoppable-storage-advantage/"
+   ]
+  },
+  {
+   "id": "dell-cyber-detect",
+   "name": "Dell Cyber Detect",
+   "family": "Cyber resilience",
+   "kind": "AI ransomware detection software",
+   "announced": "2026-05",
+   "status": "announced",
+   "summary": "Dell Cyber Detect is AI-based ransomware detection that scans data content to find corruption and the last known clean copy. It powers Cyber Recovery vault analytics and is being extended into PowerStore and PowerMax. It is separately licensed.",
+   "specs": {
+    "accuracy": "99.99% detection confidence, per an ESG report commissioned by Index Engines",
+    "availability": "PowerStore Q3 2026; PowerMax 2H 2026"
+   },
+   "use_cases": [
+    "ransomware detection",
+    "finding a clean recovery point"
+   ],
+   "keywords": [
+    "cyber detect",
+    "cybersense",
+    "ransomware",
+    "ransomware detection",
+    "clean copy",
+    "cyber resilience"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-rewrites-the-rules-of-storage-modernization-and-performance-with-dell-powerstore-elite.htm",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm",
+    "https://www.dell.com/en-us/shop/data-protection-solutions/sf/powerprotect-cyber-recovery"
+   ]
+  },
+  {
+   "id": "powermax-2500",
+   "name": "Dell PowerMax 2500",
+   "family": "PowerMax",
+   "kind": "mission-critical NVMe storage array",
+   "announced": "2022-05",
+   "status": "current",
+   "summary": "PowerMax 2500 is Dell's compact mission-critical array for open systems, mainframe, file and IBM i. It holds up to 8 PBe in half the rack space of earlier models and supports cost-effective QLC drives with single-drive upgrades.",
+   "specs": {
+    "capacity": "up to 8 PBe; QLC scaling from 122TB to 8.8 PBe per array (PowerMaxOS 10.3)",
+    "performance": "up to 480 GB/s (2500 and 8500)",
+    "protocols": "open systems, file, 32Gb FICON mainframe, NVMe/RDMA internal fabric",
+    "data reduction": "5:1 guarantee open systems, 3:1 for mainframe",
+    "cyber": "65 million secure snapshots per array, anomaly detection"
+   },
+   "use_cases": [
+    "mission-critical databases",
+    "mainframe storage",
+    "consolidation"
+   ],
+   "keywords": [
+    "powermax",
+    "2500",
+    "mission critical",
+    "tier 0",
+    "mainframe",
+    "srdf",
+    "enterprise storage"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/assetlink/doc/en-ng/powermax-2500-8500-data-sheet-en-dl1lmgm-original.pdf",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~09~dell-technologies-data-center-breakthroughs-power-smarter-faster-and-more-secure-private-clouds.htm"
+   ]
+  },
+  {
+   "id": "powermax-8500",
+   "name": "Dell PowerMax 8500",
+   "family": "PowerMax",
+   "kind": "mission-critical NVMe storage array",
+   "announced": "2022-05",
+   "status": "current",
+   "summary": "PowerMax 8500 is Dell's highest-end array for the most demanding mixed workloads needing always-on availability. It scales to about 18 PBe and also supports IBM zHyperLink reads for mainframes.",
+   "specs": {
+    "capacity": "up to 18 PBe",
+    "performance": "up to 2x faster and 50% lower response times than prior models; up to 480 GB/s",
+    "protocols": "open systems, file, 32Gb FICON, zHyperLink reads",
+    "data reduction": "5:1 guarantee open systems, 3:1 for mainframe"
+   },
+   "use_cases": [
+    "tier 0 banking and trading systems",
+    "mainframe",
+    "large-scale consolidation"
+   ],
+   "keywords": [
+    "powermax",
+    "8500",
+    "mission critical",
+    "tier 0",
+    "mainframe",
+    "zhyperlink",
+    "srdf",
+    "high end storage"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/assetlink/doc/en-ng/powermax-2500-8500-data-sheet-en-dl1lmgm-original.pdf"
+   ]
+  },
+  {
+   "id": "powermaxos-10-4",
+   "name": "Dell PowerMaxOS 10.4",
+   "family": "PowerMax",
+   "kind": "storage operating system",
+   "announced": "2026-04",
+   "status": "current",
+   "summary": "PowerMaxOS 10.4 is the latest PowerMax software, shipping since April 2026. It speeds up replicated reads, adds Advanced Ransomware Detection and single sign-on, and helps move VMware VMs to OpenShift faster.",
+   "specs": {
+    "performance": "up to 25% faster read response for SRDF-protected workloads vs 10.3",
+    "security": "Advanced Ransomware Detection; SSO with Okta, PingFederate, Entra ID; FIPS 140-3 L2 TLC drives",
+    "migration": "VMware to OpenShift up to 10x faster with array XCOPY and Red Hat MTV"
+   },
+   "use_cases": [
+    "ransomware detection on primary storage",
+    "VMware migration"
+   ],
+   "keywords": [
+    "powermaxos",
+    "10.4",
+    "powermax software",
+    "srdf",
+    "ransomware",
+    "openshift"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/blog/dell-powermax-accelerating-the-future-of-mission-critical-storage/"
+   ]
+  },
+  {
+   "id": "powerflex-ultra",
+   "name": "Dell PowerFlex Ultra (PowerFlex 5.0)",
+   "family": "PowerFlex",
+   "kind": "software-defined block storage",
+   "announced": "2025-09",
+   "status": "current",
+   "summary": "PowerFlex is Dell's software-defined, scale-out block storage, sold as racks, appliances or custom nodes. The Ultra release, PowerFlex 5.0, adds an erasure-coded Scalable Availability Engine for much better capacity efficiency and survives two node failures at once.",
+   "specs": {
+    "availability": "up to ten nines (99.99999999%), tolerates two simultaneous node failures",
+    "data efficiency": "up to 80% storage efficiency, over 50% smaller footprint vs mirroring",
+    "capacity": "example: 11 nodes of 154TB give 2.54 PB effective (8+2 erasure coding)",
+    "deployment": "PowerFlex rack, appliance (4-node base), custom nodes, with Nutanix"
+   },
+   "use_cases": [
+    "large databases",
+    "analytics and AI",
+    "containers and Kubernetes",
+    "hybrid cloud consolidation"
+   ],
+   "keywords": [
+    "powerflex",
+    "powerflex ultra",
+    "software defined storage",
+    "sds",
+    "block storage",
+    "scale out",
+    "erasure coding"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~09~dell-technologies-data-center-breakthroughs-power-smarter-faster-and-more-secure-private-clouds.htm",
+    "https://www.dell.com/en-us/shop/storage-servers-and-networking-for-business/sf/powerflex"
+   ]
+  },
+  {
+   "id": "powerscale-f910",
+   "name": "Dell PowerScale F910",
+   "family": "PowerScale",
+   "kind": "all-flash scale-out NAS node",
+   "announced": null,
+   "status": "current",
+   "summary": "PowerScale F910 is the densest all-flash PowerScale node, a 2U server with 24 NVMe drives, aimed at AI and generative AI, media, life sciences and healthcare. It runs OneFS and scales out to 252 nodes.",
+   "specs": {
+    "capacity": "92 TB to 2.9 PB raw per node; up to 737 PB raw per cluster",
+    "protocols": "NFS, NFS over RDMA, SMB, S3, pNFS; GPUDirect",
+    "data reduction": "inline data reduction",
+    "form factor": "2U, 24 NVMe SSDs (TLC or QLC), 512 GB RAM, 3 to 252 nodes"
+   },
+   "use_cases": [
+    "AI training data",
+    "media and entertainment",
+    "life sciences",
+    "healthcare imaging"
+   ],
+   "keywords": [
+    "powerscale",
+    "f910",
+    "isilon",
+    "nas",
+    "file storage",
+    "all flash",
+    "ai storage",
+    "onefs"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/shop/storage-servers-and-networking-for-business/sf/powerscale",
+    "https://infohub.delltechnologies.com/en-us/l/powerscale-all-flash-f210-f710-f910/overview-5806"
+   ]
+  },
+  {
+   "id": "powerscale-f710",
+   "name": "Dell PowerScale F710",
+   "family": "PowerScale",
+   "kind": "all-flash scale-out NAS node",
+   "announced": null,
+   "status": "current",
+   "summary": "PowerScale F710 is a 1U all-flash node with up to 10 NVMe drives, built for AI, high-concurrency file workloads and chip design. Dell quotes up to 8 times the cluster throughput of flash-only competitors.",
+   "specs": {
+    "capacity": "38 TB to 1.2 PB raw per node; up to 307 PB raw per cluster",
+    "performance": "up to 8x cluster throughput vs flash-only competitors (Dell, NFS 4.2)",
+    "protocols": "NFS, NFS over RDMA, SMB, S3, pNFS",
+    "form factor": "1U, up to 10 NVMe SSDs, 512 GB RAM"
+   },
+   "use_cases": [
+    "AI and generative AI",
+    "high concurrency file",
+    "EDA"
+   ],
+   "keywords": [
+    "powerscale",
+    "f710",
+    "isilon",
+    "nas",
+    "file storage",
+    "all flash",
+    "onefs"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/shop/storage-servers-and-networking-for-business/sf/powerscale",
+    "https://infohub.delltechnologies.com/en-us/l/powerscale-all-flash-f210-f710-f910/overview-5806"
+   ]
+  },
+  {
+   "id": "powerscale-f210",
+   "name": "Dell PowerScale F210",
+   "family": "PowerScale",
+   "kind": "all-flash scale-out NAS node",
+   "announced": null,
+   "status": "current",
+   "summary": "PowerScale F210 is the entry all-flash node, a 1U server with up to 4 NVMe drives, for smaller AI and high-concurrency file workloads that still need scale-out.",
+   "specs": {
+    "capacity": "7.7 TB to 61 TB raw per node; up to 15 PB raw per cluster",
+    "protocols": "NFS, SMB, S3",
+    "form factor": "1U, up to 4 NVMe SSDs, 128 GB RAM, 3 to 252 nodes"
+   },
+   "use_cases": [
+    "entry all-flash file",
+    "AI and EDA"
+   ],
+   "keywords": [
+    "powerscale",
+    "f210",
+    "isilon",
+    "nas",
+    "file storage",
+    "entry all flash",
+    "onefs"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/shop/storage-servers-and-networking-for-business/sf/powerscale",
+    "https://infohub.delltechnologies.com/en-us/l/powerscale-all-flash-f210-f710-f910/overview-5806"
+   ]
+  },
+  {
+   "id": "powerscale-hybrid-h710-h7100",
+   "name": "Dell PowerScale H710 and H7100",
+   "family": "PowerScale",
+   "kind": "hybrid scale-out NAS nodes",
+   "announced": "2025-04",
+   "status": "current",
+   "summary": "The H710 and H7100 are PowerScale's hybrid flash and disk nodes, balancing cost and performance for demanding enterprise file workloads. The 2025 refresh brought newer Intel CPUs, DDR5 and faster cache destage.",
+   "specs": {
+    "capacity": "H710 30-360 TB per node; H7100 240-480 TB per node; clusters to 75 PB and 100 PB",
+    "memory": "H710 192 GB; H7100 384 GB per node",
+    "drives": "60 per chassis (H710 datasheet)"
+   },
+   "use_cases": [
+    "enterprise file shares",
+    "home directories",
+    "media workflows"
+   ],
+   "keywords": [
+    "powerscale",
+    "h710",
+    "h7100",
+    "hybrid",
+    "isilon",
+    "nas",
+    "file storage"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/shop/storage-servers-and-networking-for-business/sf/powerscale",
+    "https://www.blocksandfiles.com/ai-ml/2025/04/08/dell-refreshes-storage-and-server-lines-for-ai-workloads/1602019"
+   ]
+  },
+  {
+   "id": "powerscale-archive-a310-a3100",
+   "name": "Dell PowerScale A310 and A3100",
+   "family": "PowerScale",
+   "kind": "archive scale-out NAS nodes",
+   "announced": "2025-04",
+   "status": "current",
+   "summary": "The A310 and A3100 are PowerScale's archive nodes, tuned for lowest cost per terabyte for nearline storage and active archives. Dell says the A3100 can cut storage footprint by up to 50 percent.",
+   "specs": {
+    "capacity": "A310 30-360 TB per node; A3100 240-480 TB per node; up to 1.9 PB per chassis (A3100)",
+    "memory": "96 GB per node",
+    "media": "SATA HDD"
+   },
+   "use_cases": [
+    "active archive",
+    "nearline",
+    "backup target",
+    "long-term retention"
+   ],
+   "keywords": [
+    "powerscale",
+    "a310",
+    "a3100",
+    "archive",
+    "isilon",
+    "nearline",
+    "cold storage"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/shop/storage-servers-and-networking-for-business/sf/powerscale",
+    "https://www.blocksandfiles.com/ai-ml/2025/04/08/dell-refreshes-storage-and-server-lines-for-ai-workloads/1602019"
+   ]
+  },
+  {
+   "id": "powerscale-pa110",
+   "name": "Dell PowerScale PA110 accelerator",
+   "family": "PowerScale",
+   "kind": "performance accelerator node",
+   "announced": null,
+   "status": "current",
+   "summary": "The PA110 is a 1U PowerScale accelerator node that adds CPU and front-end ports to clusters that are CPU bound. It replaces the earlier P100 and B100 accelerators.",
+   "specs": {
+    "form factor": "1U accelerator node, no data drives"
+   },
+   "use_cases": [
+    "boosting cluster performance",
+    "adding front-end bandwidth"
+   ],
+   "keywords": [
+    "powerscale",
+    "pa110",
+    "accelerator",
+    "performance node"
+   ],
+   "sources": [
+    "https://www.dell.com/support/product-details/en-au/product/powerscale-pa110/resources/articles",
+    "https://infohub.delltechnologies.com/en-us/l/dell-powerscale-accelerator-nodes-overview-and-general-best-practices-1/specifications-101/"
+   ]
+  },
+  {
+   "id": "powerscale-onefs",
+   "name": "Dell PowerScale OneFS 9.14 and 9.15",
+   "family": "PowerScale",
+   "kind": "scale-out file system software",
+   "announced": "2026-04",
+   "status": "current",
+   "summary": "OneFS is the operating system behind every PowerScale cluster, with one namespace across up to 252 nodes. OneFS 9.14 shipped in April 2026 and 9.15 in August 2026, adding parallel NFS and support for a newer R7725xd-based node rated at up to 35 gigabytes per second of reads.",
+   "specs": {
+    "protocols": "NFS, NFS over RDMA, pNFS (9.15), SMB, S3, GPUDirect",
+    "performance": "up to 35 GB/s read per node on the R7725xd platform with OneFS 9.15",
+    "features": "MetadataIQ, CloudPools, WORM snapshots, Cybersecurity Suite"
+   },
+   "use_cases": [
+    "AI data pipelines",
+    "unstructured data at scale"
+   ],
+   "keywords": [
+    "onefs",
+    "powerscale software",
+    "pnfs",
+    "parallel nfs",
+    "metadataiq",
+    "isilon"
+   ],
+   "sources": [
+    "https://www.dell.com/support/manuals/en-us/isilon-onefs/ifs_pub_software_hardware_compatibility_guide/recent-changes-to-this-guide?guid=guid-89901493-b067-424e-8bb8-ac1ebe5fc1fb&lang=en-us",
+    "https://www.dell.com/en-us/shop/storage-servers-and-networking-for-business/sf/powerscale"
+   ]
+  },
+  {
+   "id": "powerscale-for-azure",
+   "name": "Dell PowerScale for Microsoft Azure",
+   "family": "PowerScale",
+   "kind": "file storage in the public cloud",
+   "announced": "2025-11",
+   "status": "current",
+   "summary": "PowerScale for Azure brings OneFS file storage into Azure. The Dell-managed version, generally available in September 2026, is bought through Azure Marketplace and run by Dell; a customer-managed version runs on Azure VMs.",
+   "specs": {
+    "capacity": "up to 8.4 PB in one namespace (Dell managed); 5.6 PiB raw (customer managed)",
+    "protocols": "NFS, SMB, S3",
+    "tiers": "Standard, Plus and Premium"
+   },
+   "use_cases": [
+    "file workloads in Azure",
+    "hybrid cloud file",
+    "AI on cloud data"
+   ],
+   "keywords": [
+    "powerscale for azure",
+    "azure",
+    "multicloud",
+    "cloud file storage",
+    "apex file storage",
+    "marketplace"
+   ],
+   "sources": [
+    "https://techcommunity.microsoft.com/blog/azurestorageblog/dell-managed-powerscale-for-microsoft-azure-is-now-generally-available/4555367",
+    "https://www.dell.com/en-us/blog/built-for-breakthroughs-dell-powerscale-for-microsoft-azure/"
+   ]
+  },
+  {
+   "id": "lightning-file-system",
+   "name": "Dell Lightning File System",
+   "family": "AI storage",
+   "kind": "software-defined parallel file system",
+   "announced": "2026-03",
+   "status": "current",
+   "summary": "Lightning File System, formerly Project Lightning, is Dell's tier-zero parallel file system for extreme-scale AI training and inference. Dell aims it at GPU cloud providers with more than 16 thousand GPUs; most enterprises are better served by PowerScale or ObjectScale.",
+   "specs": {
+    "performance": "150 GB/s per rack unit; up to 2x throughput per RU vs competing parallel file systems (Dell)",
+    "architecture": "direct NVMe access, redirect-on-write, fabric-bound design",
+    "scale": "designed for tens of thousands of GPUs"
+   },
+   "use_cases": [
+    "large-scale AI training",
+    "GPU as a service",
+    "AI inference at scale"
+   ],
+   "keywords": [
+    "lightning",
+    "project lightning",
+    "parallel file system",
+    "tier 0",
+    "ai storage",
+    "gpu storage",
+    "hpc"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/shop/storage-servers-and-networking-for-business/sf/lightning-file-system",
+    "https://www.dell.com/en-us/shop/artificial-intelligence/sc/ai-data-platform",
+    "https://www.blocksandfiles.com/ai-ml/2025/11/17/dell-powerscale-gets-struck-by-lightning-and-goes-parallel/1711291"
+   ]
+  },
+  {
+   "id": "dell-exascale-storage",
+   "name": "Dell Exascale Storage and PowerRack",
+   "family": "AI storage",
+   "kind": "rack-scale 4-in-1 storage architecture",
+   "announced": "2026-05",
+   "status": "announced",
+   "summary": "Dell Exascale Storage is a rack-scale design that runs file, parallel file, object and later block engines on one hardware platform: PowerScale, Lightning, ObjectScale and PowerFlex. It targets AI and HPC environments of 10 petabytes and up.",
+   "specs": {
+    "performance": "up to 6 TB/s per rack (Lightning, Dell internal analysis)",
+    "availability": "PowerRack for Exascale 2H 2026; PowerFlex block 1H 2027"
+   },
+   "use_cases": [
+    "AI factories",
+    "HPC",
+    "10 PB plus environments"
+   ],
+   "keywords": [
+    "exascale",
+    "powerrack",
+    "rack scale storage",
+    "4 in 1",
+    "ai factory",
+    "hpc"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/blog/dell-powerrack-transforms-ai-infrastructure-with-scalable-compute-networking-storage",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm"
+   ]
+  },
+  {
+   "id": "objectscale-xf960",
+   "name": "Dell ObjectScale XF960",
+   "family": "ObjectScale",
+   "kind": "all-flash object storage appliance",
+   "announced": "2025",
+   "status": "current",
+   "summary": "ObjectScale XF960 is Dell's all-flash S3 object appliance for AI and analytics, such as model checkpointing and data lakes. Dell calls it its highest-performing object platform, and it can join existing ECS sites.",
+   "specs": {
+    "capacity": "about 230 TB to 23.6 PB per rack; 47 PB per rack with 122TB QLC drives",
+    "performance": "up to 2x a competitor (large-object reads per node, Dell); 300% faster reads vs ECS EX900",
+    "data reduction": "compression up to 9:1, workload dependent",
+    "form factor": "6 to 24 NVMe SSDs per node (TLC, SED TLC, QLC), 100GbE",
+    "protocols": "S3"
+   },
+   "use_cases": [
+    "AI training data",
+    "model checkpoints",
+    "data lakes",
+    "analytics"
+   ],
+   "keywords": [
+    "objectscale",
+    "xf960",
+    "object storage",
+    "s3",
+    "all flash object",
+    "ecs"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/blog/power-ai-innovation-all-flash-objectscale-xf960-with-4-1/"
+   ]
+  },
+  {
+   "id": "objectscale-x7700",
+   "name": "Dell ObjectScale X7700",
+   "family": "ObjectScale",
+   "kind": "dense HDD object storage appliance",
+   "announced": "2026-05",
+   "status": "current",
+   "summary": "ObjectScale X7700 is the ultra-dense hard-drive object appliance and the bulk tier of the Dell AI Data Platform. It holds 45 percent more capacity than the ECS 5000 it replaces, in a 1U compute plus 4U storage design.",
+   "specs": {
+    "capacity": "up to 45% more HDD capacity than ECS 5000",
+    "performance": "up to 3x faster reads and writes than ECS EX5000 (Dell testing)",
+    "form factor": "disaggregated 1U compute and 4U storage, 100GbE front end",
+    "protocols": "S3"
+   },
+   "use_cases": [
+    "data lakes",
+    "backup and archive",
+    "AI data bulk tier"
+   ],
+   "keywords": [
+    "objectscale",
+    "x7700",
+    "object storage",
+    "s3",
+    "dense storage",
+    "ecs"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/blog/activate-more-data-spend-less/",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm"
+   ]
+  },
+  {
+   "id": "objectscale-software",
+   "name": "Dell ObjectScale 4.4 software",
+   "family": "ObjectScale",
+   "kind": "object storage software",
+   "announced": "2026",
+   "status": "current",
+   "summary": "ObjectScale is Dell's S3 object storage software, available as turnkey HDD, all-flash, or software-defined. Release 4.4 adds production S3 Tables with Apache Iceberg for in-place queries, faster listing and QoS throttling.",
+   "specs": {
+    "features": "S3 Tables with Iceberg, QoS throttling, ECS intermix, Object Lock, S3 over RDMA",
+    "performance": "S3 listing up to 3x faster than 4.3",
+    "roadmap": "245 TB flash drive support targeted 2H 2026"
+   },
+   "use_cases": [
+    "on-prem S3",
+    "iceberg data lake",
+    "immutable backups"
+   ],
+   "keywords": [
+    "objectscale",
+    "object storage",
+    "s3",
+    "iceberg",
+    "s3 tables",
+    "ecs",
+    "software defined"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/blog/activate-more-data-spend-less/",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm",
+    "https://www.dell.com/en-us/shop/artificial-intelligence/sc/ai-data-platform"
+   ]
+  },
+  {
+   "id": "dell-ai-data-platform",
+   "name": "Dell AI Data Platform",
+   "family": "Data management",
+   "kind": "AI data platform (storage and data engines)",
+   "announced": null,
+   "status": "current",
+   "summary": "The Dell AI Data Platform pairs Dell storage engines, PowerScale, ObjectScale and Lightning, with data engines for SQL analytics, Spark processing, search and orchestration. It is built to feed RAG, agentic AI and analytics with governed enterprise data, and integrates with NVIDIA.",
+   "specs": {
+    "engines": "Data Analytics (Starburst), Data Processing (Spark), Data Search (Elastic), Data Orchestration",
+    "performance": "up to 12x faster vector indexing with NVIDIA cuVS (Dell)",
+    "protocols": "NFS, NFS over RDMA, SMB, S3, S3 over RDMA, GPUDirect"
+   },
+   "use_cases": [
+    "RAG and agentic AI",
+    "AI data preparation",
+    "enterprise search",
+    "analytics"
+   ],
+   "keywords": [
+    "ai data platform",
+    "rag",
+    "vector search",
+    "data pipeline",
+    "nvidia",
+    "elastic",
+    "agentic ai"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/shop/artificial-intelligence/sc/ai-data-platform",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm"
+   ]
+  },
+  {
+   "id": "dell-data-analytics-engine",
+   "name": "Dell Data Analytics Engine (formerly Dell Data Lakehouse)",
+   "family": "Data management",
+   "kind": "federated SQL analytics engine",
+   "announced": "2024",
+   "status": "current",
+   "summary": "The Dell Data Analytics Engine, powered by Starburst and Trino, queries data where it lives without copying it into a warehouse. It began as the Dell Data Lakehouse in 2024 and is now part of the Dell AI Data Platform, adding GPU acceleration in 2026.",
+   "specs": {
+    "performance": "up to 6x faster queries on NVIDIA Blackwell GPUs (Dell); 3x faster time to insight at about half the cost (GigaOm)",
+    "availability": "Blackwell and Vera accelerated version Q1 2027"
+   },
+   "use_cases": [
+    "federated analytics",
+    "data lakehouse",
+    "natural language data queries"
+   ],
+   "keywords": [
+    "data lakehouse",
+    "starburst",
+    "trino",
+    "sql analytics",
+    "federated query",
+    "analytics engine"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/blog/two-years-in-how-dell-and-starburst-are-removing-the-data-bottleneck-for-enterprise-ai/",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm",
+    "https://www.dell.com/en-us/shop/artificial-intelligence/sc/ai-data-platform"
+   ]
+  },
+  {
+   "id": "powerprotect-one",
+   "name": "Dell PowerProtect One",
+   "family": "PowerProtect",
+   "kind": "unified cyber resilience platform",
+   "announced": "2026-05",
+   "status": "current",
+   "summary": "PowerProtect One combines PowerProtect Data Manager software and Data Domain protection storage under one control plane. It adds a unified dashboard, anomaly detection, an AI assistant, and lets Veeam, Commvault and HYCU write to it over DD Boost.",
+   "specs": {
+    "claims": "50% less management overhead; 75% faster deployment (Dell internal analysis)",
+    "security": "retention lock, encryption, FIPS 140-2, SSO and MFA",
+    "workloads": "VMware, Hyper-V, Nutanix AHV, Kubernetes, Oracle, SQL, SAP HANA, NAS, PowerStore and PowerMax"
+   },
+   "use_cases": [
+    "backup and recovery",
+    "ransomware resilience",
+    "consolidating backup tools"
+   ],
+   "keywords": [
+    "powerprotect one",
+    "backup",
+    "cyber resilience",
+    "data domain",
+    "data manager",
+    "ransomware"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm",
+    "https://www.dell.com/en-us/blog/cyber-resilience-simplified",
+    "https://www.storagereview.com/review/dell-powerprotect-one"
+   ]
+  },
+  {
+   "id": "powerprotect-data-manager",
+   "name": "Dell PowerProtect Data Manager",
+   "family": "PowerProtect",
+   "kind": "backup and recovery software",
+   "announced": null,
+   "status": "current",
+   "summary": "PowerProtect Data Manager is Dell's backup software for VMs, databases, NAS, Kubernetes, Microsoft 365 and public cloud, usually writing to Data Domain. A software-defined Data Manager Appliance shipped in late 2025.",
+   "specs": {
+    "performance": "up to 5x faster VM backups and 6x faster restores vs VADP (Dell)",
+    "features": "Transparent Snapshots, Storage Direct for PowerStore and PowerMax, anomaly detection",
+    "deployment": "on-prem with Data Domain, in AWS, Azure or Google Cloud, or software only"
+   },
+   "use_cases": [
+    "VM backup",
+    "database backup",
+    "Kubernetes protection",
+    "NAS backup"
+   ],
+   "keywords": [
+    "powerprotect data manager",
+    "ppdm",
+    "backup software",
+    "vmware backup",
+    "kubernetes backup"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/shop/data-protection-solutions/sf/powerprotect-data-manager",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~09~dell-technologies-data-center-breakthroughs-power-smarter-faster-and-more-secure-private-clouds.htm"
+   ]
+  },
+  {
+   "id": "powerprotect-dd3410",
+   "name": "Dell PowerProtect Data Domain DD3410",
+   "family": "PowerProtect Data Domain",
+   "kind": "deduplicating backup storage appliance",
+   "announced": "2025-09",
+   "status": "current",
+   "summary": "The DD3410 is a PowerProtect Data Domain backup target, compact appliance for remote offices and smaller environments; grows in place. It deduplicates backups and adds immutability and encryption for cyber resilience.",
+   "specs": {
+    "performance": "up to 20.7 TB/hr with DD Boost",
+    "capacity": "8 to 40 TB usable; up to 2 PB logical",
+    "protocols": "DD Boost, NFS, CIFS, VTL over FC, NDMP",
+    "data reduction": "logical capacity assumes typical 50:1",
+    "form factor": "2U"
+   },
+   "use_cases": [
+    "remote office backup",
+    "small environments"
+   ],
+   "keywords": [
+    "data domain",
+    "powerprotect",
+    "dd3410",
+    "backup appliance",
+    "deduplication",
+    "backup target"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/data-protection/technical-support/h12927-dellemc-powerprotect-dd-ss.pdf",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~09~dell-technologies-data-center-breakthroughs-power-smarter-faster-and-more-secure-private-clouds.htm"
+   ]
+  },
+  {
+   "id": "powerprotect-dd6410",
+   "name": "Dell PowerProtect Data Domain DD6410",
+   "family": "PowerProtect Data Domain",
+   "kind": "deduplicating backup storage appliance",
+   "announced": null,
+   "status": "current",
+   "summary": "The DD6410 is a PowerProtect Data Domain backup target, the midsize appliance in the current Data Domain family. It deduplicates backups and adds immutability and encryption for cyber resilience.",
+   "specs": {
+    "performance": "up to 67 TB/hr with DD Boost",
+    "capacity": "12 to 256 TB usable; up to 19.2 PB logical (57.6 PB with Cloud Tier)",
+    "protocols": "DD Boost, NFS, CIFS, VTL over FC, NDMP",
+    "data reduction": "logical capacity assumes typical 75:1",
+    "form factor": "2U"
+   },
+   "use_cases": [
+    "midsize backup target"
+   ],
+   "keywords": [
+    "data domain",
+    "powerprotect",
+    "dd6410",
+    "backup appliance",
+    "deduplication",
+    "backup target"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/data-protection/technical-support/h12927-dellemc-powerprotect-dd-ss.pdf"
+   ]
+  },
+  {
+   "id": "powerprotect-dd9410",
+   "name": "Dell PowerProtect Data Domain DD9410",
+   "family": "PowerProtect Data Domain",
+   "kind": "deduplicating backup storage appliance",
+   "announced": null,
+   "status": "current",
+   "summary": "The DD9410 is a PowerProtect Data Domain backup target, a high-end appliance for large data centers. It deduplicates backups and adds immutability and encryption for cyber resilience.",
+   "specs": {
+    "performance": "up to 83.1 TB/hr with DD Boost",
+    "capacity": "192 to 768 TB usable; up to 57.6 PB logical (172.5 PB with Cloud Tier)",
+    "protocols": "DD Boost, NFS, CIFS, VTL over FC, NDMP",
+    "data reduction": "logical capacity assumes typical 75:1",
+    "form factor": "2U"
+   },
+   "use_cases": [
+    "enterprise backup target"
+   ],
+   "keywords": [
+    "data domain",
+    "powerprotect",
+    "dd9410",
+    "backup appliance",
+    "deduplication",
+    "backup target"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/data-protection/technical-support/h12927-dellemc-powerprotect-dd-ss.pdf"
+   ]
+  },
+  {
+   "id": "powerprotect-dd9910",
+   "name": "Dell PowerProtect Data Domain DD9910",
+   "family": "PowerProtect Data Domain",
+   "kind": "deduplicating backup storage appliance",
+   "announced": null,
+   "status": "current",
+   "summary": "The DD9910 is a PowerProtect Data Domain backup target, the flagship disk-based appliance with the most capacity in the family. It deduplicates backups and adds immutability and encryption for cyber resilience.",
+   "specs": {
+    "performance": "up to 130 TB/hr with DD Boost",
+    "capacity": "576 TB to 2.1 PB usable; up to 158.4 PB logical (375 PB with Cloud Tier)",
+    "protocols": "DD Boost, NFS, CIFS, VTL over FC, NDMP",
+    "data reduction": "logical capacity assumes typical 75:1",
+    "form factor": "2U"
+   },
+   "use_cases": [
+    "large enterprise backup",
+    "consolidation"
+   ],
+   "keywords": [
+    "data domain",
+    "powerprotect",
+    "dd9910",
+    "backup appliance",
+    "deduplication",
+    "backup target"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/data-protection/technical-support/h12927-dellemc-powerprotect-dd-ss.pdf"
+   ]
+  },
+  {
+   "id": "powerprotect-dd9910f",
+   "name": "Dell PowerProtect Data Domain All-Flash DD9910F",
+   "family": "PowerProtect Data Domain",
+   "kind": "all-flash deduplicating backup appliance",
+   "announced": "2025-05",
+   "status": "current",
+   "summary": "The DD9910F is the all-flash Data Domain, built for fast restores and quick scans of backups for ransomware. Dell says it restores up to 4 times faster than an equal-capacity disk system while using less rack space and power.",
+   "specs": {
+    "performance": "up to 130 TB/hr; restores up to 4x, replication up to 2x, analytics up to 2.8x faster than disk",
+    "capacity": "272 TB to 1.1 PB usable; up to 81.6 PB logical",
+    "media": "15.36 TB SSDs in FS240 shelves",
+    "form factor": "2U controller; up to 40% less rack space, up to 80% less power vs disk"
+   },
+   "use_cases": [
+    "fast ransomware recovery",
+    "cyber vault analytics",
+    "instant restores"
+   ],
+   "keywords": [
+    "data domain",
+    "dd9910f",
+    "all flash backup",
+    "powerprotect",
+    "fast restore"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/data-protection/technical-support/h12927-dellemc-powerprotect-dd-ss.pdf",
+    "https://blocksandfiles.com/2025/05/20/dell-all-flash-powerprotect-backup/",
+    "https://www.dell.com/en-us/shop/data-protection-solutions/sf/powerprotect-cyber-recovery"
+   ]
+  },
+  {
+   "id": "powerprotect-all-flash-ready-node",
+   "name": "Dell PowerProtect Data Domain All-Flash Ready Node",
+   "family": "PowerProtect Data Domain",
+   "kind": "software-defined all-flash backup node",
+   "announced": "2025-05",
+   "status": "current",
+   "summary": "The All-Flash Ready Node runs Data Domain software on a PowerEdge server with SSDs, a lower-cost way to get flash-speed backup and restore.",
+   "specs": {
+    "performance": "up to 56.4 TB/hr with DD Boost",
+    "capacity": "220 TB usable; up to 11 PB logical (50:1)",
+    "form factor": "2U, 24 SSDs"
+   },
+   "use_cases": [
+    "flash backup on a budget",
+    "fast restores"
+   ],
+   "keywords": [
+    "data domain",
+    "ready node",
+    "all flash",
+    "powerprotect",
+    "software defined backup"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/data-protection/technical-support/h12927-dellemc-powerprotect-dd-ss.pdf",
+    "https://blocksandfiles.com/2025/05/20/dell-all-flash-powerprotect-backup/"
+   ]
+  },
+  {
+   "id": "data-domain-virtual-edition",
+   "name": "Dell PowerProtect Data Domain Virtual Edition",
+   "family": "PowerProtect Data Domain",
+   "kind": "software-defined backup storage",
+   "announced": null,
+   "status": "current",
+   "summary": "Data Domain Virtual Edition is the software version of Data Domain that runs on-premises or in AWS, Azure and Google Cloud, giving the same deduplication and DD Boost in the cloud.",
+   "specs": {
+    "deployment": "on-prem or in AWS, Azure, Google Cloud",
+    "data reduction": "logical capacity assumes typical 50:1"
+   },
+   "use_cases": [
+    "cloud backup target",
+    "backup in public cloud"
+   ],
+   "keywords": [
+    "ddve",
+    "data domain virtual edition",
+    "cloud backup",
+    "powerprotect"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-us/products/data-protection/technical-support/h12927-dellemc-powerprotect-dd-ss.pdf",
+    "https://www.dell.com/en-us/shop/data-protection-solutions/sf/powerprotect-data-manager"
+   ]
+  },
+  {
+   "id": "powerprotect-cyber-recovery",
+   "name": "Dell PowerProtect Cyber Recovery",
+   "family": "PowerProtect",
+   "kind": "isolated cyber recovery vault",
+   "announced": null,
+   "status": "current",
+   "summary": "PowerProtect Cyber Recovery keeps copies of critical data in an isolated, air-gapped vault with its own network and credentials, on-premises or in the cloud. CyberSense analytics scan vaulted data for ransomware to find a clean copy to recover.",
+   "specs": {
+    "detection": "up to 99.99% confidence (ESG report commissioned by Index Engines)",
+    "guarantee": "$10 million Cyber Recovery Guarantee",
+    "security": "operational air gap, compliance-mode immutability, NTP tamper protection"
+   },
+   "use_cases": [
+    "ransomware recovery",
+    "air gapped vault",
+    "regulated industries"
+   ],
+   "keywords": [
+    "cyber recovery",
+    "vault",
+    "air gap",
+    "cybersense",
+    "ransomware",
+    "immutable backup"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/shop/data-protection-solutions/sf/powerprotect-cyber-recovery"
+   ]
+  },
+  {
+   "id": "powerprotect-backup-services",
+   "name": "Dell PowerProtect Backup Services",
+   "family": "PowerProtect",
+   "kind": "SaaS backup",
+   "announced": null,
+   "status": "current",
+   "summary": "PowerProtect Backup Services is 100 percent SaaS backup with no infrastructure to manage. It protects Microsoft 365, Google Workspace, Salesforce, laptops and hybrid workloads from one console.",
+   "specs": {
+    "workloads": "Microsoft 365, Google Workspace, Salesforce, endpoints, VMware, Hyper-V, SQL, Oracle, SAP HANA, NAS",
+    "features": "source dedupe, encryption, ransomware recovery, legal hold, optional CloudCache"
+   },
+   "use_cases": [
+    "Microsoft 365 backup",
+    "endpoint backup",
+    "SaaS app protection"
+   ],
+   "keywords": [
+    "backup services",
+    "saas backup",
+    "microsoft 365 backup",
+    "salesforce backup",
+    "endpoint backup",
+    "druva"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/shop/powerprotect/cyber-resilience/sl/powerprotect-backup-services"
+   ]
+  },
+  {
+   "id": "dell-private-cloud",
+   "name": "Dell Private Cloud",
+   "family": "Private cloud",
+   "kind": "private cloud software subscription",
+   "announced": "2025",
+   "status": "current",
+   "summary": "Dell Private Cloud is a software subscription that automates building and running private clouds on Dell PowerEdge and storage. Customers bring their own VMware, Red Hat, Nutanix or Azure Local licenses, and compute and storage scale independently.",
+   "specs": {
+    "claims": "up to 65% cost savings vs HCI; clusters in about 2.5 hours (Dell)",
+    "stacks": "VMware Cloud Foundation, Red Hat OpenShift, Nutanix, Microsoft Azure Local",
+    "storage": "PowerStore fully integrated; PowerFlex and PowerMax supported"
+   },
+   "use_cases": [
+    "VMware alternatives",
+    "disaggregated private cloud",
+    "HCI replacement"
+   ],
+   "keywords": [
+    "private cloud",
+    "dell private cloud",
+    "vmware",
+    "nutanix",
+    "openshift",
+    "azure local",
+    "disaggregated"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/shop/storage-servers-and-networking-for-business/sf/private-cloud",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~09~dell-technologies-data-center-breakthroughs-power-smarter-faster-and-more-secure-private-clouds.htm"
+   ]
+  },
+  {
+   "id": "dell-automation-platform",
+   "name": "Dell Automation Platform",
+   "family": "Private cloud",
+   "kind": "infrastructure automation platform",
+   "announced": "2025",
+   "status": "current",
+   "summary": "Dell Automation Platform is the AI-driven portal and orchestrator that deploys and manages Dell Private Cloud and edge sites using validated blueprints. Automation Studio, available June 2026, lets teams plug in Terraform, Ansible and CI/CD pipelines.",
+   "specs": {
+    "deployment": "on-premises or SaaS",
+    "features": "zero-touch onboarding, ITSM integration, PowerStore OS updates, Dell AIOps",
+    "roadmap": "agentic AI capabilities later in 2026"
+   },
+   "use_cases": [
+    "infrastructure automation",
+    "private cloud lifecycle"
+   ],
+   "keywords": [
+    "automation platform",
+    "automation studio",
+    "blueprints",
+    "terraform",
+    "ansible",
+    "aiops"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/learn/it-infrastructure/lp/private-cloud/automation-platform",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm"
+   ]
+  },
+  {
+   "id": "dell-distributed-private-cloud",
+   "name": "Dell Distributed Private Cloud (formerly NativeEdge)",
+   "family": "Private cloud",
+   "kind": "edge virtualization and orchestration platform",
+   "announced": "2026-05",
+   "status": "current",
+   "summary": "Dell Distributed Private Cloud, formerly NativeEdge, runs and manages virtual workloads at edge sites and distributed data centers with zero-touch onboarding. It now supports two-node high-availability clusters with automatic failover.",
+   "specs": {
+    "features": "two-node HA clusters, VM live migration, zero-trust security, zero-touch endpoints"
+   },
+   "use_cases": [
+    "retail and factory edge",
+    "branch sites",
+    "distributed data centers"
+   ],
+   "keywords": [
+    "nativeedge",
+    "distributed private cloud",
+    "edge",
+    "edge computing",
+    "zero touch"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-reimagines-the-modern-data-center-for-the-ai-era.htm",
+    "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~09~dell-technologies-data-center-breakthroughs-power-smarter-faster-and-more-secure-private-clouds.htm"
+   ]
+  },
+  {
+   "id": "dell-apex-subscriptions",
+   "name": "Dell APEX subscriptions",
+   "family": "APEX",
+   "kind": "as-a-service consumption model",
+   "announced": null,
+   "status": "current",
+   "summary": "Dell APEX subscriptions let customers pay monthly for Dell infrastructure instead of buying it. PowerStore Elite and the Dell AI Data Platform can both be consumed this way, managed through the APEX Console.",
+   "specs": {
+    "billing": "monthly, pay for what you need"
+   },
+   "use_cases": [
+    "opex purchasing",
+    "storage as a service"
+   ],
+   "keywords": [
+    "apex",
+    "subscription",
+    "as a service",
+    "opex",
+    "pay per use"
+   ],
+   "sources": [
+    "https://www.dell.com/en-us/blog/introducing-powerstore-elite-built-to-lead-in-an-unpredictable-world",
+    "https://www.dell.com/en-us/blog/powerstore-prime-smart-choice-for-unstoppable-storage-advantage/",
+    "https://www.dell.com/en-us/shop/artificial-intelligence/sc/ai-data-platform"
+   ]
+  },
+  {
+   "id": "apex-block-storage-public-cloud",
+   "name": "Dell APEX Block Storage for AWS and Azure",
+   "family": "APEX",
+   "kind": "software-defined block storage in public cloud",
+   "announced": "2023",
+   "status": "current",
+   "summary": "APEX Block Storage runs PowerFlex software in AWS and Azure, giving the same block storage on-premises and in public cloud. It is sold through cloud marketplaces or from Dell.",
+   "specs": {
+    "scale": "compute up to 2048 instances or storage up to 512 instances per cluster",
+    "basis": "PowerFlex software"
+   },
+   "use_cases": [
+    "block storage in public cloud",
+    "hybrid cloud mobility"
+   ],
+   "keywords": [
+    "apex block storage",
+    "multicloud",
+    "aws",
+    "azure",
+    "powerflex in cloud"
+   ],
+   "sources": [
+    "https://www.delltechnologies.com/asset/en-ca/solutions/apex/briefs-summaries/apex-block-storage-for-aws-and-microsoft-azure-solution-brief.pdf"
+   ]
+  }
+ ]
+}

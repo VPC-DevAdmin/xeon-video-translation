@@ -8,6 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 import asyncio
 import fractions
 import os
+import threading
+import time
 from importlib.metadata import version
 import av
 import aiortc.codecs as codecs
@@ -22,20 +24,29 @@ def enabled():
     return os.getenv("WEBRTC_GPU_CODECS", "0") == "1"
 
 
+def video_fps():
+    """Frame rate the sources actually produce (the assistant timeline runs at 25)."""
+    return int(os.getenv("WEBRTC_VIDEO_FPS", "25"))
+
+
 def encoder(width, height, bitrate=2000000):
+    fps = video_fps()
     codec = av.CodecContext.create("h264_nvenc", "w")
     codec.width, codec.height = width, height
     codec.bit_rate = bitrate
     codec.pix_fmt = "yuv420p"
-    codec.framerate = fractions.Fraction(30)
-    codec.time_base = fractions.Fraction(1, 30)
+    # Rate control budgets bits per frame from this rate. Declaring 30 for a 25 fps
+    # source under-spent the target by a sixth.
+    codec.framerate = fractions.Fraction(fps)
+    codec.time_base = fractions.Fraction(1, fps)
     codec.max_b_frames = 0
-    # One keyframe per second: a lost packet corrupts at most a second of picture
-    # before the next IDR (the browser's picture-loss request usually arrives sooner).
-    codec.gop_size = int(os.getenv("WEBRTC_GOP_FRAMES", "25"))
+    # Long GOP: a periodic IDR is a large burst that, over TCP relays, stalls the
+    # packets behind it once per GOP and pulses picture quality. Loss recovery
+    # uses the browser's PLI/FIR, which aiortc turns into a forced IDR.
+    codec.gop_size = int(os.getenv("WEBRTC_GOP_FRAMES", str(fps * 10)))
     codec.options = {
-        "preset": "p1",
-        "tune": "ull",
+        "preset": os.getenv("WEBRTC_NVENC_PRESET", "p4"),
+        "tune": "ll",
         "rc": "cbr",
         "zerolatency": "1",
         "rc-lookahead": "0",
@@ -43,23 +54,81 @@ def encoder(width, height, bitrate=2000000):
         "forced-idr": "1",
         "profile": "baseline",
         "level": "3.1",
+        # Bounded VBV keeps frame sizes even (no multi-frame bursts on the wire).
+        "bufsize": str(int(bitrate * float(os.getenv("WEBRTC_VBV_SECONDS", "0.4")))),
     }
     return codec
 
 
+# Opening an NVENC session takes 140-220 ms and holds the GIL even on a worker thread,
+# freezing the event loop that paces every frame. Sessions open one while the call is
+# being negotiated (no media yet) and the first encoded frame takes it.
+_prewarmed: dict = {}
+_prewarm_lock = threading.Lock()
+
+
+def prewarm(width, height):
+    codec = encoder(width, height, h264.DEFAULT_BITRATE)
+    codec.open()
+    with _prewarm_lock:
+        _prewarmed[(width, height)] = codec
+
+
+def take_prewarmed(width, height):
+    with _prewarm_lock:
+        return _prewarmed.pop((width, height), None)
+
+
+def configure_bitrate():
+    """aiortc starts H.264 at 1 Mbps and clamps REMB to 0.5-3 Mbps. A 512 px face at
+    25 fps needs more to keep mouth detail; REMB still lowers it under congestion."""
+    # Start near the rate a tunneled link settles at: every bitrate change forces an IDR,
+    # and over the TCP relay a keyframe burst delays the audio behind it. 3.2 Mbps was cut
+    # to ~1 Mbps within seconds on a real remote link, then climbed back step by step
+    # (14 changes in 100 s); 1.8 took three steps up on the test link.
+    h264.DEFAULT_BITRATE = int(os.getenv("WEBRTC_H264_START_BITRATE", "2200000"))
+    # A 512 px face below ~1.2 Mbps is visibly soft; hold that floor and let REMB act above it.
+    h264.MIN_BITRATE = int(os.getenv("WEBRTC_H264_MIN_BITRATE", "1200000"))
+    h264.MAX_BITRATE = int(os.getenv("WEBRTC_H264_MAX_BITRATE", "4000000"))
+    if not h264.MIN_BITRATE <= h264.DEFAULT_BITRATE <= h264.MAX_BITRATE:
+        raise ValueError("WEBRTC_H264_*_BITRATE must satisfy MIN <= START <= MAX")
+    return h264.DEFAULT_BITRATE, h264.MIN_BITRATE, h264.MAX_BITRATE
+
+
 class NvencEncoder(H264Encoder):
+    def _bitrate_change_due(self, now: float) -> bool:
+        """FFmpeg's NVENC reconfigure forces an IDR (verified on the XE7740), so every
+        REMB step costs a keyframe burst. Cut at once on a severe drop (half or less);
+        a moderate one (30%+) waits WEBRTC_BITRATE_CUT_HOLD_SECONDS since the last change so
+        REMB's own oscillation does not drive it; raise (25%+) at most every
+        WEBRTC_BITRATE_HOLD_SECONDS."""
+        current = max(1, self.codec.bit_rate)
+        change = (self.target_bitrate - current) / current
+        hold = float(os.getenv("WEBRTC_BITRATE_HOLD_SECONDS", "15"))
+        cut_hold = float(os.getenv("WEBRTC_BITRATE_CUT_HOLD_SECONDS", "2"))
+        since = now - getattr(self, "_reconfigured_at", float("-inf"))
+        if change <= -0.5 or (change <= -0.3 and since >= cut_hold) or (change >= 0.25 and since >= hold):
+            self._reconfigured_at = now
+            return True
+        return False
+
     def _encode_frame(self, frame, force_keyframe):
         changed = self.codec and (
             self.codec.width != frame.width
             or self.codec.height != frame.height
         )
         if self.codec is None or changed:
-            self.codec = encoder(frame.width, frame.height, self.target_bitrate)
+            self.codec = take_prewarmed(frame.width, frame.height) or encoder(frame.width, frame.height, self.target_bitrate)
+            if self.codec.bit_rate != self.target_bitrate:
+                self.codec.bit_rate = self.target_bitrate
             force_keyframe = True
-        elif abs(self.target_bitrate - self.codec.bit_rate) / max(1, self.codec.bit_rate) > 0.1:
+        elif self._bitrate_change_due(time.monotonic()):
             # FFmpeg's NVENC wrapper reconfigures bitrate on the existing session.
             # Reopening CUDA/NVENC for each REMB update stalls live video.
             self.codec.bit_rate = self.target_bitrate
+            self.reconfigured = getattr(self, "reconfigured", 0) + 1
+        if force_keyframe:
+            self.forced_keyframes = getattr(self, "forced_keyframes", 0) + 1
         frame.pict_type = (
             av.video.frame.PictureType.I
             if force_keyframe
@@ -88,6 +157,7 @@ def install():
             "GPU transport requires the tested aiortc/PyAV lock; qualify upgrades first"
         )
     configure_packetization()
+    configure_bitrate()
     codecs.H264Encoder = NvencEncoder
     codecs.H264Decoder = NvdecDecoder
 

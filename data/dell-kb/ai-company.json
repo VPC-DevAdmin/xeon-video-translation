@@ -1,0 +1,830 @@
+{
+  "area": "AI, networking, services and company",
+  "researched": "2026-10-21",
+  "items": [
+    {
+      "id": "dell-ai-factory",
+      "name": "Dell AI Factory",
+      "family": "AI solutions",
+      "kind": "end-to-end AI portfolio",
+      "announced": "2024-03",
+      "status": "current",
+      "summary": "The Dell AI Factory is Dell's end-to-end AI offer: infrastructure, data, software, partners and services, from deskside to data center. It was first announced with NVIDIA in March 2024 and formally launched at Dell Technologies World in May 2024.",
+      "specs": {
+        "customers May 2025": "more than 3,000",
+        "customers Mar 2026": "over 4,000 with NVIDIA",
+        "customers May 2026": "more than 5,000",
+        "customers Oct 2026": "over 6,500"
+      },
+      "use_cases": ["agentic AI", "knowledge assistants", "code assistants", "computer vision", "model training and inference"],
+      "keywords": ["ai factory", "dell ai", "on prem ai", "private ai", "enterprise ai", "how many customers"],
+      "sources": [
+        "https://www.computerweekly.com/news/366585740/Dell-Technologies-World-AI-at-core-of-Dells-next-chapter",
+        "https://www.constellationr.com/insights/news/dell-technologies-expands-ai-factory-efforts-nvidia-amd-intel-ecosystem",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm",
+        "https://investors.delltechnologies.com/news-events/press-releases/detail/1659/dell-technologies-advances-enterprise-agentic-ai-from-the-deskside-to-data-center-with-nvidia"
+      ]
+    },
+    {
+      "id": "dell-ai-factory-nvidia",
+      "name": "Dell AI Factory with NVIDIA",
+      "family": "AI solutions",
+      "kind": "joint full-stack AI platform",
+      "announced": "2024-03",
+      "status": "current",
+      "summary": "Dell and NVIDIA's full-stack AI platform, keeping AI on premises and under the customer's control. It spans Dell Pro Precision workstations, PowerEdge servers, PowerScale storage, PowerSwitch networking and PowerRack, with NVIDIA AI Enterprise software.",
+      "specs": {
+        "servers named": "XE7740, XE9780, R770",
+        "NVIDIA hardware": "RTX PRO 6000 and 4500 Blackwell, HGX B300, GB300 NVL72",
+        "software": "NVIDIA AI Enterprise, Run:ai, OpenShell, Nemotron",
+        "operating systems": "Ubuntu, Red Hat or SUSE",
+        "Dell cost claim": "up to 90% lower cost than cloud APIs over two years"
+      },
+      "use_cases": ["agentic AI", "RAG knowledge assistant", "code assistant", "computer vision", "data for AI"],
+      "keywords": ["nvidia", "ai factory with nvidia", "blackwell", "rubin", "nim", "ai enterprise", "gpu server"],
+      "sources": ["https://www.dell.com/NVIDIA-AI"]
+    },
+    {
+      "id": "dell-ai-platform-amd",
+      "name": "Dell AI Platform with AMD",
+      "family": "AI solutions",
+      "kind": "AMD-based AI Factory option",
+      "announced": "2024-10",
+      "status": "current",
+      "summary": "The AMD flavor of the Dell AI Factory, using AMD Instinct GPUs, EPYC CPUs and the ROCm software stack. In May 2026 Dell added a modular entry configuration with Instinct MI350P PCIe GPUs alongside the large-scale XE9785 with MI355X.",
+      "specs": {
+        "large-scale server": "PowerEdge XE9785 / XE9785L, 8x Instinct MI355X",
+        "modular servers": "XE7745 and R7725 with MI350P PCIe GPUs",
+        "entry point": "one node with 2 GPUs",
+        "software": "AMD ROCm, PyTorch, vLLM",
+        "Dell TCO claim": "up to 65% lower TCO than enterprise cloud (Omdia, Dell-commissioned)"
+      },
+      "use_cases": ["model training", "inference", "pilot to production"],
+      "keywords": ["amd", "instinct", "mi355x", "mi350p", "rocm", "epyc", "ai factory with amd"],
+      "sources": [
+        "https://www.dell.com/en-us/blog/announcing-enhancements-to-the-dell-ai-platform-with-amd/",
+        "https://www.techtarget.com/searchDataCenter/news/366613394/Dell-expands-AI-Factory-with-new-AMD-servers",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~11~dell-technologies-accelerates-enterprise-ai-with-powerful-automated-solutions.htm"
+      ]
+    },
+    {
+      "id": "dell-ai-platform-intel",
+      "name": "Dell AI Platform with Intel Gaudi 3",
+      "family": "AI solutions",
+      "kind": "Intel-based AI Factory option",
+      "announced": null,
+      "status": "current",
+      "summary": "The Intel option in the Dell AI Factory pairs the PowerEdge XE9680 with eight Intel Gaudi 3 accelerators and an open software stack. It is positioned as an open, validated alternative for generative AI.",
+      "specs": {
+        "server": "PowerEdge XE9680",
+        "accelerators": "8x Intel Gaudi 3",
+        "accelerator memory": "128 GB HBM each, 3.7 TB/s"
+      },
+      "use_cases": ["generative AI inference", "open software stacks"],
+      "keywords": ["intel", "gaudi", "gaudi 3", "xeon", "ai factory with intel"],
+      "sources": ["https://www.intel.com/content/www/us/en/newsroom/news/artificial-intelligence/intel-gaudi-3-expands-availability-drive-ai-innovation-scale.html"]
+    },
+    {
+      "id": "gtc-2026-announcements",
+      "name": "Dell AI Factory updates, March 2026",
+      "family": "AI solutions",
+      "kind": "launch event (GTC 2026)",
+      "announced": "2026-03",
+      "status": "announced",
+      "summary": "In March 2026 Dell launched Vera Rubin systems for the AI Factory with NVIDIA. The flagship PowerEdge XE9812 uses Vera Rubin NVL72, alongside liquid-cooled HGX Rubin NVL8 servers and Spectrum-6 switches.",
+      "specs": {
+        "XE9812": "Vera Rubin NVL72, liquid cooled, 2H 2026",
+        "XE9880L / XE9885L": "HGX Rubin NVL8, Q3 2026",
+        "R9822 and M9822": "NVIDIA Vera CPU, September 2026",
+        "modular AI Factory architecture": "global in April 2026",
+        "first OEM": "NVQLink with CUDA-Q on PowerEdge"
+      },
+      "use_cases": ["large-scale training", "real-time inference", "quantum-classical computing"],
+      "keywords": ["gtc", "vera rubin", "rubin", "xe9812", "nvl72", "vera cpu", "march 2026"],
+      "sources": ["https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm"]
+    },
+    {
+      "id": "dtw-2026-announcements",
+      "name": "Dell Technologies World 2026 AI announcements",
+      "family": "AI solutions",
+      "kind": "launch event",
+      "announced": "2026-05",
+      "status": "current",
+      "summary": "At Dell Technologies World in May 2026, Dell added agentic AI, PowerRack, Exascale storage and a broader partner ecosystem to the AI Factory. Partners included Google Gemini on-prem, OpenAI Codex, Palantir, ServiceNow and Mistral.",
+      "specs": {
+        "date": "May 18, 2026, Las Vegas",
+        "AI Factory customers": "more than 5,000",
+        "Google": "Gemini 3 Flash on PowerEdge XE9780 via Google Distributed Cloud",
+        "Pro Precision 7 R1": "1U rack workstation, July 2026",
+        "AI solutions": "available throughout 2026"
+      },
+      "use_cases": ["agentic AI", "sovereign AI", "on-prem frontier models"],
+      "keywords": ["dell tech world", "dtw", "dell technologies world 2026", "las vegas", "agentic"],
+      "sources": ["https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm"]
+    },
+    {
+      "id": "oct-2026-ai-factory-update",
+      "name": "Dell AI Factory with NVIDIA, October 2026 update",
+      "family": "AI solutions",
+      "kind": "product announcement",
+      "announced": "2026-10",
+      "status": "announced",
+      "summary": "On October 21, 2026 Dell said over 6,500 enterprises use the AI Factory with NVIDIA. It announced Vera CPU servers, a Groq-based inference rack, a modular data center design, and Managed Services for AI.",
+      "specs": {
+        "PowerEdge R8822": "2-socket Vera CPU, air cooled, up to 4 GPUs, October 2026",
+        "PowerEdge M9882": "256 Vera CPUs per 48U rack, Q1 CY27",
+        "PowerEdge XE9810": "16 liquid-cooled trays with Groq 3 LPUs, Q1 CY27",
+        "Modular Data Center with NVIDIA DSX POD": "early 2027",
+        "SUSE Linux option": "early Q1 CY27"
+      },
+      "use_cases": ["agentic AI", "CPU-based agent execution", "rack-scale inference", "edge RAN"],
+      "keywords": ["october 2026", "vera", "groq", "lpu", "modular data center", "latest news"],
+      "sources": ["https://investors.delltechnologies.com/news-events/press-releases/detail/1659/dell-technologies-advances-enterprise-agentic-ai-from-the-deskside-to-data-center-with-nvidia"]
+    },
+    {
+      "id": "dell-deskside-agentic-ai",
+      "name": "Dell Deskside Agentic AI",
+      "family": "AI solutions",
+      "kind": "workstation agentic AI bundle",
+      "announced": "2026-05",
+      "status": "current",
+      "summary": "Deskside Agentic AI runs AI agents locally on Dell workstations with NVIDIA NemoClaw, keeping data on the device. Dell says it handles models from 30 billion to 1 trillion parameters and can break even against cloud API costs in about three months.",
+      "specs": {
+        "software": "NVIDIA NemoClaw, OpenShell",
+        "model size": "30B to 1T parameters",
+        "Dell break-even claim": "as little as three months vs cloud APIs",
+        "Oct 2026 templates": "reference templates on GitHub, one to 1,000+ systems",
+        "Pro Precision with GB300": "up to 748 GB coherent memory, 20 PF FP4"
+      },
+      "use_cases": ["agentic coding", "private agents", "higher education AI lab"],
+      "keywords": ["deskside", "workstation", "gb10", "gb300", "nemoclaw", "openshell", "pro max", "pro precision"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm",
+        "https://investors.delltechnologies.com/news-events/press-releases/detail/1659/dell-technologies-advances-enterprise-agentic-ai-from-the-deskside-to-data-center-with-nvidia",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm"
+      ]
+    },
+    {
+      "id": "dell-enterprise-hub",
+      "name": "Dell Enterprise Hub on Hugging Face",
+      "family": "AI solutions",
+      "kind": "on-prem open model portal",
+      "announced": "2024-05",
+      "status": "current",
+      "summary": "Dell Enterprise Hub is a Dell and Hugging Face portal for running open models on Dell hardware on premises. It provides ready-to-deploy containers optimized for Dell servers and AI PCs, plus an application catalog.",
+      "specs": {
+        "site": "dell.huggingface.co",
+        "accelerators": "NVIDIA, AMD and Intel",
+        "models added 2026": "DeepSeek V4, Kimi K2.6, GLM 5.1, MiniMax M2.7, Gemma 4, Qwen 3.5",
+        "apps": "Open WebUI, AnythingLLM"
+      },
+      "use_cases": ["deploy open LLMs on prem", "fine-tuning", "data sovereignty"],
+      "keywords": ["hugging face", "enterprise hub", "open models", "llama", "deepseek", "containers"],
+      "sources": [
+        "https://dell.huggingface.co/updates/dell-enterprise-hub-launch",
+        "https://huggingface.co/blog/balaatdell/dell-enterprise-hub-at-dell-tech-world-2026",
+        "https://www.dell.com/en-us/blog/making-ai-easy-dell-enterprise-hub-on-hugging-face/"
+      ]
+    },
+    {
+      "id": "dell-ai-data-platform",
+      "name": "Dell AI Data Platform",
+      "family": "AI solutions",
+      "kind": "AI data and storage platform",
+      "announced": null,
+      "status": "current",
+      "summary": "The AI Data Platform feeds AI with enterprise data using PowerScale file and ObjectScale object storage plus data engines for analytics, Spark, search and orchestration. It is integrated with NVIDIA libraries for RAG and agentic workflows.",
+      "specs": {
+        "storage engines": "PowerScale, ObjectScale",
+        "data engines": "Starburst analytics, Spark, Elastic search, orchestration",
+        "PowerScale GPU customers": "more than 1,500 (Dell)",
+        "ObjectScale X7700": "up to 45% more HDD capacity",
+        "validation": "NVIDIA Cloud Partner, DGX SuperPOD"
+      },
+      "use_cases": ["RAG", "vector search", "KV cache offload", "training data"],
+      "keywords": ["data platform", "powerscale", "objectscale", "storage for ai", "rag", "vector"],
+      "sources": [
+        "https://www.dell.com/en-us/blog/dell-ai-data-platform-a-technical-perspective/",
+        "https://www.dell.com/en-us/blog/dell-storage-engines-accelerating-ai-inferencing-with-powerscale-and-objectscale/",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm"
+      ]
+    },
+    {
+      "id": "dell-pro-ai-studio",
+      "name": "Dell Pro AI Studio",
+      "family": "AI solutions",
+      "kind": "AI PC developer toolkit",
+      "announced": "2025-01",
+      "status": "current",
+      "summary": "Dell Pro AI Studio is a toolkit of validated tools, frameworks and models for building AI apps on Dell AI PCs. It works across CPU, GPU and NPU silicon from different vendors.",
+      "specs": {
+        "announced": "January 6, 2025",
+        "Dell claim": "up to 75% less development time, six months to six weeks"
+      },
+      "use_cases": ["on-device AI apps", "AI PC fleet deployment"],
+      "keywords": ["ai pc", "pro ai studio", "npu", "developer toolkit", "on device"],
+      "sources": ["https://www.nasdaq.com/press-release/dell-technologies-leads-ai-pc-movement-new-redesigned-pc-portfolio-2025-01-06"]
+    },
+    {
+      "id": "dell-ai-ecosystem-solutions",
+      "name": "Dell AI Ecosystem Program and validated solutions",
+      "family": "AI solutions",
+      "kind": "partner validated solutions",
+      "announced": "2026-05",
+      "status": "current",
+      "summary": "Dell validates partner AI software into ready-to-deploy solutions, deployed through the Dell Automation Platform. Examples include agentic AI with Mistral, code assistants with Poolside, and computer vision with Fogsphere.",
+      "specs": {
+        "solutions": "Mistral, Poolside, Fogsphere, Ipsotek, UneeQ, Cohere North, DataRobot",
+        "Dynatrace observability": "Q4 CY26",
+        "security partners": "CrowdStrike, Fortanix, F5"
+      },
+      "use_cases": ["agentic AI", "code assistant", "computer vision", "digital humans"],
+      "keywords": ["partners", "ecosystem", "mistral", "poolside", "cohere", "automation platform", "blueprints"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm",
+        "https://investors.delltechnologies.com/news-events/press-releases/detail/1659/dell-technologies-advances-enterprise-agentic-ai-from-the-deskside-to-data-center-with-nvidia"
+      ]
+    },
+    {
+      "id": "dell-powerrack",
+      "name": "Dell PowerRack",
+      "family": "AI solutions",
+      "kind": "factory-integrated rack system",
+      "announced": "2026-05",
+      "status": "current",
+      "summary": "PowerRack is a factory-built rack of AI compute, networking or storage, tested as one system and shipped ready to run. Dell says it can run live workloads within about six and a half hours of delivery.",
+      "specs": {
+        "compute": "available May 2026",
+        "PowerSwitch networking": "September 2026",
+        "Exascale storage": "2H 2026",
+        "network rack": "8x PowerSwitch SN6600-LD, over 800 Tbps (press)",
+        "management": "Integrated Rack Controller, OpenManage Enterprise"
+      },
+      "use_cases": ["neoclouds", "large AI clusters", "fast deployment"],
+      "keywords": ["powerrack", "rack scale", "turnkey rack", "exascale"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm",
+        "https://www.itpro.com/infrastructure/servers-and-storage/dell-powerrack-launches-at-dell-technologies-world-2026-as-a-turnkey-networking-storage-and-compute-system-for-ai",
+        "https://www.techtarget.com/searchdatacenter/news/366643254/Dell-AI-Factory-gets-rack-scale-infrastructure-refresh"
+      ]
+    },
+    {
+      "id": "dell-irss",
+      "name": "Dell Integrated Rack Scalable Systems (IRSS)",
+      "family": "AI solutions",
+      "kind": "rack-scale integration program",
+      "announced": "2024-10",
+      "status": "current",
+      "summary": "IRSS delivers fully integrated, plug-and-play racks, built and tested in Dell factories and deployed on site by Dell. In 2026 it expanded to include PowerSwitch and NVIDIA liquid-cooled switching with rack-level power and cooling management.",
+      "specs": {
+        "racks": "IR5000 19-inch, IR7000 21-inch",
+        "OpenManage Enterprise": "up to 25,000 devices, leak monitoring",
+        "Integrated Rack Controller": "rack-level leak detection and response"
+      },
+      "use_cases": ["AI clusters at scale", "liquid-cooled racks"],
+      "keywords": ["irss", "rack integration", "rack scale", "openmanage", "leak detection"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~11~dell-technologies-accelerates-enterprise-ai-with-powerful-automated-solutions.htm",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm",
+        "https://www.storagereview.com/news/dell-announces-integrated-rack-scalable-systems-for-dell-ai-factory"
+      ]
+    },
+    {
+      "id": "dell-ir7000",
+      "name": "Dell IR7000 rack",
+      "family": "AI solutions",
+      "kind": "21-inch liquid-cooled rack",
+      "announced": "2024-10",
+      "status": "current",
+      "summary": "The IR7000 is a 21-inch rack built for liquid cooling, following the Open Compute Project spec. Dell says it can cool future deployments up to 480 kW and capture nearly all heat.",
+      "specs": {
+        "width": "21 inch, OCP based",
+        "cooling": "up to 480 kW future deployments",
+        "heat capture": "nearly 100%",
+        "example": "GB200 NVL72 racks shipped to CoreWeave"
+      },
+      "use_cases": ["dense GPU racks", "liquid cooling"],
+      "keywords": ["ir7000", "rack", "liquid cooling", "480 kilowatt", "ocp"],
+      "sources": [
+        "https://investors.delltechnologies.com/node/16866",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2024~12~dell-cw-customer-announce.htm"
+      ]
+    },
+    {
+      "id": "dell-powercool",
+      "name": "Dell PowerCool",
+      "family": "AI solutions",
+      "kind": "liquid cooling units",
+      "announced": "2025-11",
+      "status": "current",
+      "summary": "PowerCool is Dell's liquid cooling line for AI racks. The rack-mounted CDU handles up to 150 kW per rack, and the newer C7000 CDU is built for Vera Rubin NVL72 with warmer facility water.",
+      "specs": {
+        "PowerCool RCDU": "4U, up to 150 kW per rack, 1H 2026",
+        "PowerCool CDU C7000": "4U, 19-inch, for Vera Rubin NVL72, Q3 2026",
+        "C7000 facility water": "up to 40 C",
+        "support": "ProSupport preventive maintenance included with RCDU"
+      },
+      "use_cases": ["direct liquid cooling", "high-density AI racks"],
+      "keywords": ["powercool", "cdu", "coolant distribution", "liquid cooling", "dlc"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~11~dell-technologies-accelerates-enterprise-ai-with-powerful-automated-solutions.htm",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm"
+      ]
+    },
+    {
+      "id": "powerswitch-z9864f-on",
+      "name": "Dell PowerSwitch Z9864F-ON",
+      "family": "Networking",
+      "kind": "800GbE AI fabric switch",
+      "announced": null,
+      "status": "current",
+      "summary": "The Z9864F-ON is a 2U, 64-port 800 gigabit Ethernet switch on Broadcom Tomahawk 5, built for AI back-end fabrics. It runs Enterprise SONiC and supports lossless RoCE networking.",
+      "specs": {
+        "ports": "64x 800GbE OSFP112",
+        "breakout": "up to 320 ports of 100GbE",
+        "chip": "Broadcom Tomahawk 5",
+        "capacity": "51.2 Tbps",
+        "scale": "up to 8K GPU nodes in a two-tier 400G fabric"
+      },
+      "use_cases": ["GPU back-end fabric", "RoCEv2 AI networking"],
+      "keywords": ["z9864f", "800 gig", "tomahawk 5", "ai switch", "spine", "leaf"],
+      "sources": ["https://www.delltechnologies.com/asset/en-us/products/networking/technical-support/dell-powerswitch-z9864f-on-spec-sheet.pdf"]
+    },
+    {
+      "id": "powerswitch-z9964f-on",
+      "name": "Dell PowerSwitch Z9964F-ON and Z9964FL-ON",
+      "family": "Networking",
+      "kind": "1.6TbE AI fabric switch",
+      "announced": "2025-11",
+      "status": "announced",
+      "summary": "The Z9964F switches use Broadcom Tomahawk 6 for 102.4 terabits per second, with 64 ports of 1.6 terabit Ethernet. They come in air-cooled and liquid-cooled versions for clusters over 100,000 accelerators.",
+      "specs": {
+        "chip": "Broadcom Tomahawk 6",
+        "capacity": "102.4 Tbps",
+        "ports": "64x 1.6TbE",
+        "scale": "over 100,000 accelerators",
+        "availability": "2H 2026"
+      },
+      "use_cases": ["very large AI clusters", "HPC fabrics"],
+      "keywords": ["z9964f", "tomahawk 6", "1.6t", "102 terabit", "liquid cooled switch"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~11~dell-technologies-accelerates-enterprise-ai-with-powerful-automated-solutions.htm",
+        "https://www.dell.com/en-us/blog/power-your-ai-future-how-dell-powerswitch-unlocks-next-generation-ai-network-performance-and-scale/"
+      ]
+    },
+    {
+      "id": "powerswitch-sn6000",
+      "name": "Dell PowerSwitch SN6000 series",
+      "family": "Networking",
+      "kind": "NVIDIA Spectrum-6 Ethernet switches",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "The SN6000 series are Dell PowerSwitch models built on NVIDIA Spectrum-6 for Vera Rubin platforms. They offer 1.6 terabit speeds with liquid cooling and co-packaged optics options.",
+      "specs": {
+        "ASIC": "NVIDIA Spectrum-6",
+        "options": "liquid cooling, co-packaged optics",
+        "availability": "starting July 2026",
+        "SN6800-LD": "4 ASICs, 409.6 Tbps, 512x 800G, co-packaged optics",
+        "SN6600": "pluggable optics, 102.4 Tbps"
+      },
+      "use_cases": ["Vera Rubin scale-out", "Spectrum-X AI Ethernet"],
+      "keywords": ["sn6000", "sn6600", "sn6800", "spectrum-6", "spectrum-x", "co-packaged optics", "cpo"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm",
+        "https://cdn.blueally.com/netsolutionworks/datasheets/powerswitch-sn6800-ld-spec-sheet.pdf",
+        "https://networking-docs.nvidia.com/sn6000hw/introduction"
+      ]
+    },
+    {
+      "id": "powerswitch-sn5610-sn2201",
+      "name": "Dell PowerSwitch SN5610 and SN2201",
+      "family": "Networking",
+      "kind": "NVIDIA Spectrum-based switches",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "The SN5610 and SN2201 are Spectrum-based Dell PowerSwitch models. Since March 2026 they can run either NVIDIA Cumulus Linux or Enterprise SONiC by Dell.",
+      "specs": {
+        "network OS": "Cumulus Linux or Enterprise SONiC by Dell",
+        "SONiC availability": "March 2026"
+      },
+      "use_cases": ["Spectrum-X AI fabrics", "management networks"],
+      "keywords": ["sn5610", "sn2201", "spectrum", "cumulus", "spectrum-x"],
+      "sources": ["https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm"]
+    },
+    {
+      "id": "quantum-x800-q3300-ld",
+      "name": "NVIDIA Quantum-X800 InfiniBand Q3300-LD from Dell",
+      "family": "Networking",
+      "kind": "liquid-cooled InfiniBand switch",
+      "announced": "2026-03",
+      "status": "announced",
+      "summary": "Dell resells NVIDIA's liquid-cooled Quantum-X800 InfiniBand switch for customers who want InfiniBand rather than Ethernet. Dell lists availability in Q4 2026.",
+      "specs": {
+        "type": "InfiniBand, liquid cooled",
+        "availability": "Q4 2026"
+      },
+      "use_cases": ["InfiniBand AI clusters", "HPC"],
+      "keywords": ["infiniband", "quantum", "x800", "q3300"],
+      "sources": ["https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm"]
+    },
+    {
+      "id": "enterprise-sonic",
+      "name": "Enterprise SONiC Distribution by Dell Technologies",
+      "family": "Networking",
+      "kind": "open network operating system",
+      "announced": null,
+      "status": "current",
+      "summary": "Dell's commercial, supported version of open-source SONiC for PowerSwitch. It adds AI fabric features like adaptive routing and RoCE congestion control, and supports NVIDIA Spectrum-X Ethernet.",
+      "specs": {
+        "AI features": "dynamic load balancing, adaptive routing, RoCE congestion control",
+        "Spectrum-X support": "yes, per Nov 2025 release",
+        "Z9964F support": "1H 2026",
+        "compliance": "FIPS, USGv6 (release 4.4)"
+      },
+      "use_cases": ["AI fabrics", "data center leaf-spine", "open networking"],
+      "keywords": ["sonic", "enterprise sonic", "network os", "open networking", "nos"],
+      "sources": [
+        "https://www.dell.com/EnterpriseSONiC",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~11~dell-technologies-accelerates-enterprise-ai-with-powerful-automated-solutions.htm"
+      ]
+    },
+    {
+      "id": "smartfabric-manager",
+      "name": "Dell SmartFabric Manager for SONiC",
+      "family": "Networking",
+      "kind": "fabric automation software",
+      "announced": null,
+      "status": "current",
+      "summary": "SmartFabric Manager designs, deploys, monitors and updates SONiC fabrics from one console using blueprints. It now includes AI Factory blueprints and extends to Spectrum-X Ethernet platforms.",
+      "specs": {
+        "functions": "blueprints, discovery, lifecycle, streaming telemetry",
+        "AI Factory blueprints": "1H 2026",
+        "integration": "OpenManage Enterprise, PowerScale deployment"
+      },
+      "use_cases": ["automated AI fabric deployment", "fabric lifecycle"],
+      "keywords": ["smartfabric", "fabric manager", "network automation", "blueprint"],
+      "sources": [
+        "https://delltechnologies.com/asset/en-uk/products/networking/technical-support/dell-smartfabric-manager-for-sonic-spec-sheet.pdf",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~11~dell-technologies-accelerates-enterprise-ai-with-powerful-automated-solutions.htm"
+      ]
+    },
+    {
+      "id": "dell-services-for-ai",
+      "name": "Dell Professional Services for AI",
+      "family": "Services",
+      "kind": "AI consulting and implementation",
+      "announced": null,
+      "status": "current",
+      "summary": "Dell Services for AI cover strategy, data preparation, implementation, deployment and operation of AI. Options include advisory, residency experts, use-case pilots on real data, and Accelerator Services for agentic AI.",
+      "specs": {
+        "lifecycle stages": "Strategize, Prepare Data, Implement, Deploy and Test, Operate and Scale",
+        "AI use case pilots": "globally available since Nov 2025",
+        "Accelerator Services for Agentic AI": "available since March 2026"
+      },
+      "use_cases": ["AI strategy", "pilot to production", "skills gaps"],
+      "keywords": ["ai services", "consulting", "professional services", "residency", "pilot"],
+      "sources": [
+        "https://www.dell.com/NVIDIA-AI",
+        "https://dell.com/en-vn/lp/dt/artificial-intelligence-services",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2025~11~dell-technologies-accelerates-enterprise-ai-with-powerful-automated-solutions.htm",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm"
+      ]
+    },
+    {
+      "id": "prodeploy",
+      "name": "Dell ProDeploy for AI infrastructure",
+      "family": "Services",
+      "kind": "deployment service",
+      "announced": null,
+      "status": "current",
+      "summary": "ProDeploy has Dell build and cable AI racks in the factory, then finish inter-rack cabling and cluster setup on site. A Dell-commissioned study found it cut installation time by more than 47 hours.",
+      "specs": {
+        "study result": "84% less install time, about 6 hours on site (Principled Technologies, May 2026)"
+      },
+      "use_cases": ["AI cluster installation", "rack deployment"],
+      "keywords": ["prodeploy", "deployment", "installation", "rack and stack"],
+      "sources": ["https://www.principledtechnologies.com/Dell/ProDeploy-Services-AI-deployment-0526/index.php"]
+    },
+    {
+      "id": "managed-services-for-ai",
+      "name": "Dell Managed Services for AI",
+      "family": "Services",
+      "kind": "managed AI operations",
+      "announced": "2025-05",
+      "status": "current",
+      "summary": "Dell experts run the full AI Factory with NVIDIA stack, including NVIDIA software, the AI Data Platform and GPU servers. A broader Managed Services for AI offer to govern consumption and costs arrives Q1 CY27.",
+      "specs": {
+        "scope": "NVIDIA AI Enterprise, NIM, Dell AI Data Platform, servers",
+        "new offer": "Managed Services for AI, Q1 CY27"
+      },
+      "use_cases": ["outsourced AI operations", "cost governance"],
+      "keywords": ["managed services", "run it for me", "operations", "managed ai"],
+      "sources": [
+        "https://www.dell.com/en-us/blog/managed-services-the-ultimate-enterprise-ai-easy-button/",
+        "https://investors.delltechnologies.com/news-events/press-releases/detail/1659/dell-technologies-advances-enterprise-agentic-ai-from-the-deskside-to-data-center-with-nvidia"
+      ]
+    },
+    {
+      "id": "prosupport",
+      "name": "Dell ProSupport tiers",
+      "family": "Services",
+      "kind": "support contracts",
+      "announced": null,
+      "status": "current",
+      "summary": "ProSupport gives 24x7 access to Dell engineers with onsite repair. ProSupport Plus adds proactive monitoring and a Technical Customer Success Manager, and the Mission Critical option targets 4-hour onsite response.",
+      "specs": {
+        "Basic": "business-hours hardware break-fix",
+        "ProSupport": "24x7 hardware and software help, onsite dispatch",
+        "ProSupport Plus": "adds proactive monitoring, Technical CSM",
+        "Mission Critical": "4-hour onsite, often fixed within 6 hours, 24x7",
+        "Mission Critical range": "within 50 miles of a Dell support hub",
+        "single point of contact": "across AI Factory hardware and software"
+      },
+      "use_cases": ["server support", "AI cluster support", "PC fleet support"],
+      "keywords": ["prosupport", "support", "warranty", "mission critical", "4 hour", "next business day"],
+      "sources": [
+        "https://i.dell.com/sites/csdocuments/Legal_Docs/en/us/dell-prosupport-plus-for-infrastructure-sd-en.pdf",
+        "https://www.delltechnologies.com/asset/en-us/services/support/briefs-summaries/prosupport-infrastructure-suite-datasheet.pdf.external",
+        "https://www.dell.com/en-us/lp/sb-support-for-pcs"
+      ]
+    },
+    {
+      "id": "apex-aiops",
+      "name": "Dell APEX AIOps (formerly CloudIQ)",
+      "family": "Services",
+      "kind": "AIOps observability SaaS",
+      "announced": null,
+      "status": "current",
+      "summary": "APEX AIOps is Dell's SaaS for infrastructure observability, application observability and AI-driven incident management. Its infrastructure module is the former CloudIQ and is free for assets under ProSupport or higher.",
+      "specs": {
+        "modules": "infrastructure observability, application observability, incident management",
+        "cost": "infrastructure module free with ProSupport or higher",
+        "features": "health scores, forecasting, anomaly detection, carbon forecasting",
+        "app observability": "IBM Instana partnership"
+      },
+      "use_cases": ["proactive monitoring", "root cause analysis", "capacity forecasting"],
+      "keywords": ["aiops", "cloudiq", "apex aiops", "monitoring", "observability"],
+      "sources": [
+        "https://infohub.delltechnologies.com/en-au/p/talking-cloudiq-now-we-re-talking-apex-aiops-infrastructure-observability",
+        "https://www.delltechnologies.com/asset/en-uk/solutions/apex/briefs-summaries/apex-aiops-overview-infographic.pdf"
+      ]
+    },
+    {
+      "id": "apex-consumption",
+      "name": "Dell APEX consumption options",
+      "family": "Services",
+      "kind": "pay-per-use infrastructure",
+      "announced": "2021",
+      "status": "current",
+      "summary": "Dell APEX brings cloud-like, pay-as-you-use pricing to infrastructure in your own data center, at the edge or in colocation. APEX Flex On Demand meters usage across infrastructure.",
+      "specs": {
+        "Flex On Demand": "pay-per-use metering",
+        "Data Center Utility": "custom metering plus managed services"
+      },
+      "use_cases": ["opex budgeting", "variable capacity"],
+      "keywords": ["apex", "as a service", "pay per use", "consumption", "subscription", "flex on demand"],
+      "sources": ["https://futurumgroup.com/insights/dell-unveils-its-apex-portfolio-at-dell-technologies-world/"]
+    },
+    {
+      "id": "dell-financial-services",
+      "name": "Dell Financial Services",
+      "family": "Services",
+      "kind": "customer financing",
+      "announced": null,
+      "status": "current",
+      "summary": "Dell Financial Services finances purchases of Dell products, software and services. It funded 11.9 billion dollars of originations in fiscal 2026.",
+      "specs": {
+        "FY2026 originations": "$11.9B",
+        "portfolio Jan 30 2026": "$14.3B financing receivables"
+      },
+      "use_cases": ["leasing", "financing AI infrastructure"],
+      "keywords": ["financing", "leasing", "dfs", "payment options", "loan"],
+      "sources": ["https://www.sec.gov/Archives/edgar/data/1571996/000157199626000008/dell-20260130.htm"]
+    },
+    {
+      "id": "dell-company-overview",
+      "name": "Dell Technologies company overview",
+      "family": "Company",
+      "kind": "company facts",
+      "announced": "1984",
+      "status": "current",
+      "summary": "Michael Dell founded the company in 1984 as a University of Texas student, and it is headquartered in Round Rock, Texas. Dell Technologies formed when Dell acquired EMC in September 2016.",
+      "specs": {
+        "founded": "1984 by Michael Dell",
+        "headquarters": "One Dell Way, Round Rock, Texas",
+        "employees": "about 97,000 (Jan 30, 2026)",
+        "EMC merger": "September 7, 2016",
+        "segments": "ISG and CSG"
+      },
+      "use_cases": [],
+      "keywords": ["about dell", "founded", "headquarters", "round rock", "employees", "history", "emc"],
+      "sources": [
+        "https://www.britannica.com/topic/Dell-Inc",
+        "https://www.sec.gov/Archives/edgar/data/1571996/000157199626000008/dell-20260130.htm"
+      ]
+    },
+    {
+      "id": "dell-leadership",
+      "name": "Dell Technologies leadership",
+      "family": "Company",
+      "kind": "executive team",
+      "announced": null,
+      "status": "current",
+      "summary": "Michael Dell is Chairman and CEO. Jeff Clarke is Vice Chairman and Chief Operating Officer, and David Kennedy is Chief Financial Officer.",
+      "specs": {
+        "Chairman and CEO": "Michael Dell",
+        "Vice Chairman and COO": "Jeff Clarke",
+        "CFO": "David Kennedy",
+        "President and Chief Customer Officer": "Bill Scannell",
+        "as of": "March 2026 10-K; Clarke and Kennedy still quoted Sept 2026"
+      },
+      "use_cases": [],
+      "keywords": ["ceo", "coo", "cfo", "michael dell", "jeff clarke", "leadership", "executives"],
+      "sources": [
+        "https://www.sec.gov/Archives/edgar/data/1571996/000157199626000008/dell-20260130.htm",
+        "https://www.sec.gov/Archives/edgar/data/0001571996/000157199626000039/exhibit991earnings8kq2fy27.htm"
+      ]
+    },
+    {
+      "id": "dell-segments",
+      "name": "Dell business segments (ISG and CSG)",
+      "family": "Company",
+      "kind": "reporting segments",
+      "announced": null,
+      "status": "current",
+      "summary": "Infrastructure Solutions Group sells AI servers, traditional servers, networking and storage. Client Solutions Group sells PCs, workstations and peripherals to commercial and consumer customers.",
+      "specs": {
+        "ISG categories": "AI-optimized servers, traditional servers and networking, storage",
+        "CSG categories": "commercial, consumer",
+        "FY2026 ISG revenue": "$60.8B, up 40%",
+        "FY2026 CSG revenue": "$51.0B, up 5%"
+      },
+      "use_cases": [],
+      "keywords": ["isg", "csg", "segments", "infrastructure solutions group", "client solutions group"],
+      "sources": [
+        "https://www.sec.gov/Archives/edgar/data/1571996/000157199626000008/dell-20260130.htm",
+        "https://www.businesswire.com/news/home/20260226276981/en/Dell-Technologies-Delivers-Fourth-Quarter-and-Full-Year-Fiscal-2026-Results"
+      ]
+    },
+    {
+      "id": "dell-fy2026-results",
+      "name": "Dell fiscal 2026 results",
+      "family": "Company",
+      "kind": "annual financial results",
+      "announced": "2026-02",
+      "status": "previous",
+      "summary": "For fiscal 2026, ended January 30, 2026, Dell reported record revenue of 113.5 billion dollars, up 19 percent. It closed more than 64 billion dollars of AI server orders and ended the year with a 43 billion dollar AI backlog.",
+      "specs": {
+        "revenue": "$113.5B, up 19%",
+        "Q4 revenue": "$33.4B, up 39%",
+        "AI orders": "more than $64B",
+        "AI backlog at year end": "$43B",
+        "reported": "February 26, 2026"
+      },
+      "use_cases": [],
+      "keywords": ["fiscal 2026", "annual revenue", "results", "earnings"],
+      "sources": [
+        "https://www.businesswire.com/news/home/20260226276981/en/Dell-Technologies-Delivers-Fourth-Quarter-and-Full-Year-Fiscal-2026-Results",
+        "https://www.sec.gov/Archives/edgar/data/1571996/000157199626000003/exhibit991earnings8kq4fy26.htm"
+      ]
+    },
+    {
+      "id": "dell-q1-fy2027-results",
+      "name": "Dell Q1 fiscal 2027 results",
+      "family": "Company",
+      "kind": "quarterly financial results",
+      "announced": "2026-05",
+      "status": "previous",
+      "summary": "In Q1 of fiscal 2027, reported in late May 2026, Dell revenue was 43.8 billion dollars, up 88 percent. AI orders were 24.4 billion and the AI backlog reached 51.3 billion dollars.",
+      "specs": {
+        "revenue": "$43.8B, up 88%",
+        "AI orders": "$24.4B",
+        "AI server revenue": "$16.1B",
+        "AI backlog": "$51.3B"
+      },
+      "use_cases": [],
+      "keywords": ["q1", "first quarter", "fiscal 2027", "earnings"],
+      "sources": ["https://www.nasdaq.com/articles/dell-technologies-q1-earnings-call-highlights"]
+    },
+    {
+      "id": "dell-q2-fy2027-results",
+      "name": "Dell Q2 fiscal 2027 results",
+      "family": "Company",
+      "kind": "latest quarterly results",
+      "announced": "2026-09",
+      "status": "current",
+      "summary": "In Q2 of fiscal 2027, reported September 1, 2026, Dell revenue was a record 47 billion dollars, up 58 percent. It booked a record 60.9 billion dollars of AI orders and ended with a record 95 billion dollar AI backlog.",
+      "specs": {
+        "quarter ended": "July 31, 2026",
+        "revenue": "$47.0B, up 58%",
+        "ISG revenue": "$31.8B, up 89%",
+        "CSG revenue": "$15.0B, up 20%",
+        "AI server revenue": "$16.4B, up 100%",
+        "AI orders": "$60.9B (record)",
+        "AI backlog": "$95B (record)",
+        "non-GAAP EPS": "$7.04"
+      },
+      "use_cases": [],
+      "keywords": ["q2", "latest earnings", "quarterly results", "backlog", "ai orders", "revenue"],
+      "sources": [
+        "https://www.sec.gov/Archives/edgar/data/0001571996/000157199626000039/exhibit991earnings8kq2fy27.htm",
+        "https://investors.delltechnologies.com/static-files/86d4752c-0d07-45e8-b920-d83e8727005b"
+      ]
+    },
+    {
+      "id": "dell-fy2027-guidance",
+      "name": "Dell fiscal 2027 outlook",
+      "family": "Company",
+      "kind": "financial guidance",
+      "announced": "2026-09",
+      "status": "current",
+      "summary": "As of September 2026, Dell expects fiscal 2027 revenue of about 192 billion dollars, up 69 percent. It expects about 74 billion dollars of AI server revenue.",
+      "specs": {
+        "FY27 revenue": "about $192B, up 69%",
+        "FY27 AI server revenue": "about $74B, up 200%",
+        "FY27 non-GAAP EPS": "$25.50",
+        "Q3 FY27 revenue guide": "$49.0B, up 81%"
+      },
+      "use_cases": [],
+      "keywords": ["guidance", "outlook", "forecast", "fiscal 2027"],
+      "sources": ["https://www.sec.gov/Archives/edgar/data/0001571996/000157199626000039/exhibit991earnings8kq2fy27.htm"]
+    },
+    {
+      "id": "customer-coreweave",
+      "name": "CoreWeave and Dell",
+      "family": "Company",
+      "kind": "AI cloud customer",
+      "announced": "2024-12",
+      "status": "current",
+      "summary": "In December 2024 Dell said it was first to ship PowerEdge XE9712 racks with NVIDIA GB200 NVL72 to CoreWeave, in liquid-cooled IR7000 racks. CoreWeave later received the first GB300 NVL72 system built by Dell in July 2025.",
+      "specs": {
+        "systems": "PowerEdge XE9712, GB200 NVL72, IR7000 racks",
+        "support": "ProSupport One for Data Center",
+        "GB300 NVL72": "first delivered July 2025"
+      },
+      "use_cases": ["AI cloud at scale"],
+      "keywords": ["coreweave", "customer", "neocloud", "gb200", "gb300"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2024~12~dell-cw-customer-announce.htm",
+        "https://futurumgroup.com/insights/dell-launches-gb300-nvl72-offering-for-enterprise-demand"
+      ]
+    },
+    {
+      "id": "customer-xai",
+      "name": "xAI and Dell",
+      "family": "Company",
+      "kind": "AI customer (press reports)",
+      "announced": "2025-02",
+      "status": "previous",
+      "summary": "Michael Dell has said Dell is building an AI factory with NVIDIA to power xAI's Grok. In February 2025 Bloomberg reported Dell was nearing a deal of over 5 billion dollars in AI servers for xAI; that figure was not confirmed by Dell.",
+      "specs": {
+        "reported deal": "over $5B (Bloomberg, Feb 2025, unconfirmed)",
+        "2026 tie-in": "Grok deployable on-prem via Dell, announced May 2026"
+      },
+      "use_cases": ["frontier model training"],
+      "keywords": ["xai", "grok", "elon musk", "colossus", "memphis"],
+      "sources": [
+        "https://www.cnbc.com/2025/02/14/dell-shares-pop-on-report-of-5-billion-deal-for-ai-servers-for-elon-musks-xai.html",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-closes-the-gap-between-ai-ambition-and-ai-outcomes.htm"
+      ]
+    },
+    {
+      "id": "dell-market-position",
+      "name": "Dell AI market position",
+      "family": "Company",
+      "kind": "analyst rankings",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "Citing IDC data for Q3 2025, Dell says it ranks number one worldwide in AI infrastructure, servers, external storage and backup appliances.",
+      "specs": {
+        "rankings": "#1 AI infrastructure, servers, external storage, backup appliances (IDC Q3 2025)",
+        "Dell ROI claim": "up to 2.6x first-year ROI (ESG, Aug 2025)"
+      },
+      "use_cases": [],
+      "keywords": ["market share", "number one", "idc", "leader", "why dell"],
+      "sources": ["https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-ai-factory-with-nvidia-delivers-proven-path-to-enterprise-ai-roi.htm"]
+    },
+    {
+      "id": "dell-sustainability",
+      "name": "Dell climate goals",
+      "family": "Company",
+      "kind": "sustainability commitments",
+      "announced": null,
+      "status": "current",
+      "summary": "Dell has committed to net zero greenhouse gas emissions across Scopes 1, 2 and 3 by 2050. By 2030 it aims to halve Scope 1 and 2 emissions.",
+      "specs": {
+        "net zero": "Scopes 1, 2 and 3 by 2050",
+        "Scope 1 and 2": "50% cut by 2030",
+        "Scope 3 use of sold products": "30% cut by 2030",
+        "renewable electricity": "100% by 2040"
+      },
+      "use_cases": [],
+      "keywords": ["sustainability", "net zero", "carbon", "climate", "renewable", "esg"],
+      "sources": [
+        "https://www.dell.com/en-us/lp/dt/climate-action",
+        "https://www.dell.com/en-ca/dt/corporate/social-impact/advancing-sustainability.htm"
+      ]
+    }
+  ]
+}

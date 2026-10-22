@@ -39,3 +39,32 @@ def refined_frames(source_path, original, target):
         if np.any(original['audio48'][max(0,len(frames)-count-1)*48000//25:]):
             return original['frames'], False
         return frames, True
+
+
+def listening_frames(source_path, original):
+    """Use a reviewed long listening take; keep the original cache as rollback.
+
+    Hashes bind this to the exact portrait/render cache. Validate motion bounds
+    again at load time; a corrupt or stale candidate must not replace the idle.
+    """
+    source = Path(source_path)
+    root = source.parent / 'listening'
+    try:
+        manifest = json.loads((root / 'manifest.json').read_text())
+        candidate = root / 'listening.npz'
+        if (manifest.get('policy') != 'bounded-listening-v1' or manifest.get('reviewed') is not True
+                or manifest.get('fps') != 25 or manifest.get('frames') != 300
+                or hashlib.sha256(source.read_bytes()).hexdigest() != manifest.get('source_sha256')
+                or hashlib.sha256(candidate.read_bytes()).hexdigest() != manifest.get('candidate_sha256')):
+            return original, False
+        with np.load(candidate, allow_pickle=False) as data:
+            frames = data['idle']
+        if frames.shape != (300, *original.shape[1:]) or frames.dtype != np.uint8:
+            return original, False
+        sample = frames[:, ::8, ::8].astype(np.int16)
+        anchor = original[0, ::8, ::8].astype(np.int16)
+        if np.abs(sample-anchor).mean((1,2,3)).max() > 6 or np.abs(sample[-1]-sample[0]).mean() > 2:
+            return original, False
+        return frames, True
+    except (OSError, ValueError, KeyError, TypeError):
+        return original, False

@@ -60,3 +60,32 @@ def test_non_silent_tail_is_not_loaded(tmp_path):
     row=manifest['rows'][0];row['source_sha256']=hashlib.sha256(source.read_bytes()).hexdigest();row['candidate_sha256']=hashlib.sha256(candidate.read_bytes()).hexdigest()
     (source.parent.parent/'transitions/manifest.json').write_text(json.dumps(manifest))
     assert not refined_frames(source,data,target)[1]
+
+
+def test_listening_cache_requires_review_hashes_and_motion_bounds(tmp_path):
+    from app.transition_cache import listening_frames
+    original = np.zeros((55, 16, 16, 3), np.uint8)
+    source = tmp_path / 'idle-front.npz'
+    np.savez_compressed(source, idle=original)
+    root = tmp_path / 'listening'
+    root.mkdir()
+    candidate = root / 'listening.npz'
+    frames = np.ones((300, 16, 16, 3), np.uint8)
+    np.savez_compressed(candidate, idle=frames)
+    manifest = {'policy':'bounded-listening-v1', 'reviewed':False, 'fps':25, 'frames':300,
+                'source_sha256':hashlib.sha256(source.read_bytes()).hexdigest(),
+                'candidate_sha256':hashlib.sha256(candidate.read_bytes()).hexdigest()}
+    path = root / 'manifest.json'
+    path.write_text(json.dumps(manifest))
+    assert not listening_frames(source, original)[1]
+    manifest['reviewed'] = True
+    path.write_text(json.dumps(manifest))
+    loaded, valid = listening_frames(source, original)
+    assert valid and np.array_equal(loaded, frames)
+    frames[100] = 50  # A matching hash cannot authorize an excessive pose change.
+    np.savez_compressed(candidate, idle=frames)
+    manifest['candidate_sha256'] = hashlib.sha256(candidate.read_bytes()).hexdigest()
+    path.write_text(json.dumps(manifest))
+    assert not listening_frames(source, original)[1]
+    source.write_bytes(b'stale portrait cache')
+    assert not listening_frames(source, original)[1]

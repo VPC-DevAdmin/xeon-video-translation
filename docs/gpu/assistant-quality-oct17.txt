@@ -143,3 +143,320 @@ Mac-to-XE7740 live validation (local Chromium across VPN/SSH):
   Production frontend build, TypeScript and diff whitespace checks passed.
 - Test session deleted and agent-owned SSH tunnel closed after validation.
 Raw browser stats and summary: outputs/assistant-tcp-oct17 in the Codex workspace.
+
+Stutter / lip-sync follow-up (October 18, local implementation; not deployed)
+-----------------------------------------------------------------------------
+Implemented (defaults in docker-compose.assistant.yml):
+- NVENC: rate control at the real 25 fps (was declared 30, so bits were
+  under-spent by a sixth), 10 s GOP instead of a 1 s IDR cadence (PLI still forces
+  an IDR), preset p4 instead of p1, bounded VBV (0.4 s). aiortc bitrate range
+  0.6-4 Mbps starting at 1.8 (was 0.5-3, starting at 1). Verified on the box's
+  NVENC: opens with these options, 3.7 ms/frame at 512 px, an IDR is 7.5x a P-frame.
+- Reply audio: one resampler state per reply for the renderer (16 kHz) and playback
+  (48 kHz) streams. Per-piece resampling had a transient at every 1.12 s piece edge
+  (about 1.4% of peak, -37 dB, on a test tone).
+- Ingest event loop: idle-entry search vectorized over a cached downsampled loop (it
+  ran inside the video tick at every reply ending); frame concatenation and ending
+  searches moved to worker threads; loop-lag telemetry (p50/p99/max, >40 ms count),
+  per-turn skipped video ticks and renderer HTTP overhead in the status endpoint.
+- Reply start may search 0.4 s (was 0.16) for an idle frame matching the reply's
+  first frame (ASSISTANT_JOIN_SEARCH_SECONDS).
+- Early reply start when the renderer measures >= 1.15x real time and TTS keeps
+  ahead (ASSISTANT_EARLY_START_RATIO). Inactive with today's single-GPU Pro (0.875x).
+- ASSISTANT_AV_OFFSET_MS (default 0) for a calibrated renderer lip lag.
+- Browser jitter-buffer floor from the server (ASSISTANT_JITTER_BUFFER_MS, default
+  180, the value another agent hard-coded earlier the same day).
+- FlashHead: optional audio lookahead (FLASHHEAD_LOOKAHEAD_FRAMES, default 0) and a
+  multi-GPU entry point (torchrun -m app.serve; docker-compose.flashhead-multigpu.yml).
+
+Measured in isolated containers on free GPUs (live services untouched):
+- Single GPU, compiled Pro: 1.280 s per 1.12 s chunk (r = 0.875); HTTP overhead
+  12 ms per chunk, so request pipelining is not worth building.
+- Lookahead: no throughput cost, but no measurable lip-sync gain either (mouth/audio
+  correlation 0.156 baseline vs 0.135; chunk-edge mouth jumps already below interior
+  jumps in all variants). Left off; clips in artifacts/review/lookahead-oct18.
+- Multi-GPU is BLOCKED by the host: NCCL communicator init hangs for any GPU pair
+  (same and cross NUMA), NCCL 2.26.2 and 2.27.3, with P2P/SHM/cuMem disabled and with
+  loopback bootstrap. Needs host-level investigation (PCIe ACS/IOMMU, driver/kernel).
+  Without r > 1 the reply still waits for complete TTS plus a render buffer.
+- The original renderer image was missing (container running from a deleted image;
+  docker commit fails). Exported as polyglot-demo/flashhead:lab-export-oct18.
+
+Benchmark: docs/testing/assistant-benchmark.md (scripts/bench-assistant.sh). Adds an
+A/V sync probe (server corner flash + tone, browser rVFC + AudioWorklet), cadence,
+QP, bitrate, concealment, jitter-buffer gap, loop lag; scorecard.py compares runs.
+Not yet run against a deployment: needs ASSISTANT_SYNC_PROBE=1 on the build under test.
+
+Browser A/B on the XE7740 (October 18; scripts/bench-assistant.sh, artifacts/review/bench-oct18)
+-------------------------------------------------------------------------------------------
+Same persona, renderer (single-GPU compiled Pro), backend, TURN-over-SSH route and
+Mac Chromium. Baseline = deployed 82147a8 + sync-probe endpoint only (run twice:
+A/B/A drift). Candidate = this branch. voice x3 + sync-probe x3 per arm; 30/30 runs passed.
+Medians, baseline (n=6) -> candidate with 180 ms floor (n=3):
+- QP 26.3 -> 15.4 (voice), 25.2 -> 15.1 (probe): much more picture detail.
+- Received video 0.50 -> 2.58 Mbps. The baseline sat near aiortc's 0.5 Mbps floor.
+- Keyframes per run 29-33 -> 8-10. First candidate still had 11-18: FFmpeg's NVENC
+  reconfigure forces an IDR on every bitrate change (verified); now rate-limited.
+- Longest presented-frame hold 58/87 -> 50/51 ms; probe-case stutter 2.9 -> 0 per min.
+- Cost: video jitter buffer 85-93 -> 179-181 ms (the floor); ack/reply latency within
+  drift (replies ~7.2-7.3 s both).
+- Same floor turned off (n=3): QP/bitrate/keyframe gains kept, but stutter 2.4-5.8 per
+  min (worse than baseline), more audio concealment/time-stretch. The floor stays at 180.
+- A/V marker offset: baseline-to-baseline drift 23 ms (median) and 35 ms (spread),
+  so n=3 cannot resolve changes in transport sync. No production audio offset applied.
+- Loop lag p99 ~1.1-1.3 ms; one 130-240 ms block per session ~2.6 s after creation
+  (connection setup, before any speech). Renderer HTTP overhead in ingest 33-36 ms/chunk.
+Not changed: browser PLIs rose from 1 to 6-7 per run with the long GOP (each answered
+with an IDR); cause not yet identified.
+
+User review follow-up (October 18): eye flutter, ghosting/stutter, accent
+------------------------------------------------------------------------
+Eye flutter + stutter while listening: the cached FlashHead listening take (278 frames)
+was trimmed at load to 51 frames (2.04 s, stable_idle_end) containing two blinks:
+59 blinks/min and a 4.5 frame jump at every 2.04 s wrap (the largest frame changes in a
+received recording landed exactly every 2.04 s). Generated the bounded 12 s LivePortrait
+listening take (experiments/assistant_quality/listening_idle.py; wrap 0.05, anchor delta
+4.35) and enabled it for persona 2e53e791 (assistant-cache/listening, reviewed=true).
+Received recordings: 11-12 blinks/min while listening, no periodic jumps (median frame
+change 0.14-0.17). Texture is slightly softer than FlashHead frames; the thinking glance
+(4 s, two blinks) still blinks fast.
+Ghosting during speech: FlashHead Pro lurches (head jerk + smear, frame change 5-9 vs ~2)
+in every cached speech clip, around frames 20-35. Not caused by the reset or chunk edge:
+lookahead 55, silent lead-in 57, 8 sampling steps 60 lurch frames vs 51 current over six
+clips. Best of 6 takes: 56 -> 47 (not installed; ASSISTANT_CLIP_TAKES defaults to 1).
+This is a renderer limitation; the remaining visible ghosting is mostly here.
+Accent drift: XTTS words were verified, voice was not. First-take temperature 0.7 -> 0.55
+(ASSISTANT_TTS_TEMPERATURE) and a style gate (ASSISTANT_TTS_STYLE_MIN 0.80: cosine of the
+take's XTTS style latent to the persona's) re-synthesizes outliers; ~26 ms per take.
+Short greeting, 5 takes each: 0.7 had 2 below 0.80 (0.789, 0.792); 0.55 had none
+(0.825-0.861). Takes in artifacts/review/voice-drift-oct18 for listening. The style score is
+a proxy; it has not been calibrated against heard accents.
+Browser benchmark candidate-3 (all three changes live): 6/6 pass, replies 7.1-7.2 s, QP 10.2
+(voice) vs 26.3 baseline, stutter 0, keyframes 8-9.
+Live on the XE7740: ingest = bench-candidate-oct18 (this branch), frontend =
+polyglot-demo/frontend:bench-candidate-oct18, backend assistant.py = assistant-voice-oct18
+override; renderer unchanged. Compose argument files in ~/xeon-video-translation-releases/
+bench-compose-args-*.txt.
+
+Multi-GPU correction (October 19): the "NCCL init hang" is not a hang. gdb on the stuck
+rank shows NCCL's init thread inside libnvidia-ptxjitcompiler: the NCCL builds in our images
+carry no Blackwell (sm_120) kernels, so the driver JIT-compiles them on first use (~7 min),
+and the default 256 MB JIT cache in a fresh container loses the result. With a persistent
+cache (CUDA_CACHE_PATH=/data/cuda-compute-cache mounted, CUDA_CACHE_MAXSIZE=4294967296) a
+2-GPU all-reduce took 409 s once and 6 s afterwards. Multi-GPU options are unblocked.
+Ditto trial: experiments/ditto/README.md (rejected on mouth quality after review).
+
+FlashHead Pro on two GPUs — deployed October 19
+-----------------------------------------------
+Root cause of the multi-GPU failures: the images' NCCL 2.26.2 (+cuda12.2) has no Blackwell
+(sm_120) kernels. The driver JIT-compiles them (~7 min first use; looked like a hang) and the
+JIT-compiled all-to-all faults with an illegal memory access (all-reduce works). NCCL 2.32.3
+(+cuda12.9, pip nvidia-nccl-cu12) preloaded with LD_PRELOAD fixes every collective.
+FlashHead's sequence-parallel attention also required flash_attn; the service now falls back
+to PyTorch attention (FLASHHEAD_USP_ATTN, TORCH_FLASH by default). VAE compiles fine with the
+new NCCL. Renderer fingerprint no longer includes GPU count (same footage, caches kept).
+Speed: 0.871 s per 1.12 s chunk = 1.29x real time on GPUs 4+5 (one GPU: 1.28 s, 0.875x).
+Same-audio comparison with one GPU: lurch 19 vs 18, mouth-audio 0.42 vs 0.39, identical look.
+Live: container polyglot-flashhead-2gpu (GPUs 4,5, 127.0.0.1:8096, restart unless-stopped),
+started by ~/xeon-video-translation-releases/assistant-flashhead-2gpu-oct19/run.sh; ingest
+uses it via ASSISTANT_RENDERER_URL (bench-compose-args-candidate-2gpu.txt). The old
+single-GPU lab renderer still runs on GPU 2 for rollback (drop the ingest override).
+Browser benchmark (artifacts/review/bench-oct18/candidate-2gpu-run2, 6/6 pass), medians vs
+baseline 82147a8 (n=6): reply 7.27 -> 4.09 s (-44%), reply audio onset 7.44 -> 4.34 s,
+QP 26.3 -> 15.8, keyframes 29 -> 7, render ratio 0.93 -> 1.2, zero stalls. Cost: video
+jitter buffer +99 ms (180 ms floor), ack +87 ms, largest join change 5.4 -> 13.3 (watch the
+reply-start join). Run 1 had 3 freezes, all at tunnel RTT spikes of 344-450 ms with the server
+side unchanged; run 2 (max RTT 225 ms) had none. Remaining reply delay is mostly choreography:
+one run started 1 s after the decision (3.3 s total) while others waited ~4 s for the thinking
+glance to finish its natural motion.
+
+== Oct 20: live-test follow-ups ==
+- Idle snapping back every ~2 s: grow_idle saved the substituted listening loop over the idle
+  render it is hash-bound to, so it was rejected (and the fallback trimmed to ~2 s) every other
+  session. Fixed: the front idle is neither saved nor trimmed while the reviewed listening loop
+  is in use (test_reviewed_listening_loop_survives_the_session_that_plays_it). The 2-GPU
+  renderer's compile=true also changed the idle cache key once; the loop was rebound.
+- Eyes visible through eyelids: the listening loop's blinks peaked at 90% closure over 0.2 s.
+  v2 closes fully in 2 frames, holds 1, reopens over 4 (experiments/.../listening_idle.py).
+  v1 backed up in the persona cache's backup-oct20/.
+- Teeth too white: app/teeth.py darkens bright, colourless pixels framed by lip pink toward
+  ivory on speech frames (ASSISTANT_TEETH_GAIN, default 0.88; 1 disables). ~2 ms per frame.
+- Voice cadence: per-sentence metrics (voice_cadence.py) did not separate settings; a listening
+  test of the same reply chose temperature 0.7 + repetition penalty 5 + plain punctuation (dash
+  -> comma, plain quotes) over 0.55/10 (live), 0.7/10 and 0.65/2. Now the default
+  (ASSISTANT_TTS_TEMPERATURE, ASSISTANT_TTS_REPETITION_PENALTY); the style gate (0.80) remains
+  the accent guard. Samples: artifacts/review/voice-cadence-oct20/.
+- Fillers regenerated in the new voice: the clip cache key now carries SPEECH_POLICY
+  (identity-verified-v3-xtts-t0.7-rp5); bump it whenever the backend voice settings change.
+  The reviewed transition tails (bridge_ack_tail.py) were bound to pre-Oct-19 clips and were
+  already inactive; rerun that script to restore them for the new clips.
+- Greeting: said once, 0.8 s after the browser connects (ASSISTANT_GREETING_DELAY), from the
+  persona record's "greeting" field, else ASSISTANT_GREETING_TEXT_<LANG>, else a generic line;
+  ASSISTANT_GREETING=0 disables. Rendered and cached like a filler (first session after a
+  change waits for its render, ~6 s). It joins the LLM history so the model keeps the name.
+  Persona 2e53e791: "Hi, I'm Jeff, your AI home improvement specialist. How can I help?"
+- Transition tails regenerated for the new opener clips (bridge_ack_tail.py, RAFT weights from
+  ~/assistant-expanded-oct17/bench/raft_small.pth); inspected, reviewed=true. Old set in backup-oct20/.
+- Long-answer voice (listening test on a six-sentence reply): live defaults now temperature 0.6,
+  top_p 0.7, sentences grouped up to 200 chars after the first (ASSISTANT_TTS_GROUP_CHARS),
+  "!" read as "." (ASSISTANT_TTS_CALM), 0.3 s between units (ASSISTANT_SENTENCE_PAUSE).
+  Still choppy at commas and mispronounces some words (e.g. "mildew"): XTTS v2 limits.
+- Startup hitch: every session froze the event loop 130-210 ms ~1 s after connecting. Cause:
+  opening the NVENC session (140-220 ms) holds the GIL even on a worker thread. The encoder is
+  now opened while the call is negotiated (gpu_media.prewarm) and the first frame takes it:
+  max loop lag 9-14 ms in the next two sessions.
+- Switchable speech engines (Oct 20): the page's call dock has a "Voice model" picker (XTTS v2,
+  CosyVoice 3, MOSS-TTS 1.5; list from ingest /config, ASSISTANT_VOICE_ENGINES). It is sent at
+  session start (voice_engine form field) and mid-call over the data channel ("voice:<id>");
+  the change applies from the next reply. Backend /assistant/respond and /assistant/speak take
+  "engine"; CosyVoice (in_context cloning) and MOSS (decoding_profile=steady) clone a reference
+  of the persona's XTTS voice rendered once (engine-reference-*.wav beside the persona), so all
+  engines sound like the same person. Every take is checked by Whisper like XTTS takes (the
+  XTTS style gate applies to XTTS only). Fillers are cached per engine (clips/, clips-cosyvoice/,
+  clips-moss/) and render in the background on first use; the reviewed transition tails exist
+  for XTTS clips only. Warm first-audio for one two-sentence unit: CosyVoice 1.8 s, XTTS 2.5 s,
+  MOSS 2.7 s; CosyVoice's first call after a restart ~20 s. Services: polyglot-tts-cosyvoice
+  (GPU 7, :8098) and polyglot-tts-moss (GPU 6, :8099, current services/tts-moss/app mounted;
+  the Oct 8 image predates its controls), on the compose network with their compose aliases.
+  E2E: ASSISTANT_TEST_VOICE_ENGINE=cosyvoice|moss selects the engine in the UI.
+- Clip loading moved off the event loop (_read_clip): lazy npz reads and the transition-hash
+  check would otherwise stall video when an engine is switched mid-call.
+- Voice/video drifting apart in long answers (reported with MOSS). Not server-side: audio and
+  video share one timeline, and lip-vs-audio lag measured on the browser recording stayed
+  0-160 ms with no trend (sync_drift.py). Cause, from getStats (playout_skew.py): one late burst
+  of audio over the TCP relay (Chrome conceals ~90 ms) makes NetEq raise the audio delay
+  ~60-110 ms for the rest of the call; Chrome's own A/V sync then moves the video only a few ms
+  per second, leaving the voice behind the lips for 20-40 s. Same with XTTS; long answers show
+  it most. Fix in the page: a 1 s loop sets the video receiver's jitterBufferTarget to follow
+  the measured audio-minus-video playout offset (median of 3, 25 ms deadband, floor = the
+  configured buffer). Long MOSS answers: max offset 104-106 ms and 19-22 s over 45 ms before;
+  14-164 ms and 0-3 s over 45 ms after.
+- The renderer "stalls" logged in MOSS sessions were false: an early start reserves the
+  reply's word-count estimate (2.5 words/s); MOSS speaks faster, and the unused reservation
+  counted as stalls while the idle loop correctly played. Released at reply end now.
+- External engines now synthesize the first two sentences alone, then <=200 chars per call
+  (was 300) so speech reaches the renderer steadily.
+- Test-harness notes: Chrome's MediaRecorder (ASSISTANT_TEST_RECORD=true) requests a keyframe
+  every ~4 s (PLI), which real viewers do not; use RECORD=false when measuring keyframes or
+  sync. New harness options: ASSISTANT_TEST_SPEECH / _SPEECH_TEXT (another question),
+  ASSISTANT_TEST_TURN_TIMEOUT, ASSISTANT_TEST_BUFFER_MS, ASSISTANT_TEST_VOICE_ENGINE.
+- H.264 start bitrate 1.8 -> 3.2 Mbps (fewer forced-IDR ramp steps). MOSS is the default engine.
+
+== Oct 20 (evening): store persona and UX tightening ==
+- Simulated store "Hearthstone Home Center" (data/demo-store/make_store.py -> catalog.json,
+  layout.json; deployed to /jobs/stores/hearthstone-demo/): 204 products in 22 aisles, a
+  5-section garden center and a 3-section lumber yard. Real manufacturers on the product types
+  they make, generic product names (no model numbers/specs attributed), house label
+  "Hearthstone" for staples; store, SKUs, prices, stock and locations are illustrative and the
+  page says so. A persona opts in with "store" and "role" fields in persona.json.
+- Backend (app/api/store.py): TF-IDF keyword search with a small synonym table; matching
+  inventory and the department/aisle list go into the system prompt; the model names at most
+  two products with aisle and bay and ends with a PRODUCTS: SKU line, stripped before speech
+  and sent as a "products" event. GET /assistant/store?persona_id= serves the floor plan.
+- Page: ProductCard shows the named products (price, stock, aisle/bay) and a floor plan with
+  their aisle lit, when the persona starts speaking; beside the video on wide screens, a
+  compact overlay on the lower right otherwise.
+- Speech recognition: Whisper hotwords from the store vocabulary and the last reply as
+  initial prompt ("primer" no longer heard as "primary"). The verifier joins compounds
+  ("lawn mower" vs "lawnmower"), which otherwise failed every take.
+- Replies: persona role prompt; two to four spoken sentences, no stock openers ("Absolutely"),
+  no markdown/line breaks (cleaned server-side as well).
+- Turn taking: endpoint 0.4 -> 0.6 s; speech that resumes before the answer is audible (within
+  ASSISTANT_MERGE_SECONDS, 8) is joined to the unanswered utterance and answered together.
+  Known cost: the cancelled first half's in-flight TTS holds the backend speech lock (~3 s).
+- Video bitrate: start 2.2 Mbps, floor 1.2 Mbps; cuts of 50%+ immediate, 30%+ after 2 s since
+  the last change; raises of 25%+ at most every 15 s. A remote session went from 14 changes
+  (forced IDRs) in 100 s to 1-2 per session.
+- Deployment: backend now mounts a complete app copy (releases/assistant-store-oct20/app,
+  compose args in backend-compose-args.txt); ingest recreated with ingest-compose-args.txt
+  (adds AVATAR_ENDPOINT_SECONDS=0.6); frontend polyglot-demo/frontend:store-oct20b.
+- Store grounding, revised: the demo store (204 products, ~4k tokens) is listed in full in
+  the system prompt, which stays identical across turns so vLLM's prefix cache serves it
+  (+0.04 s to first token once cached). The keyword lookup now only (a) restates the five
+  likely products right before the rules ("most relevant", which fixed a mower given a
+  nearby department's aisle) and (b) feeds stores over 400 products. Rules forbid naming
+  anything outside the inventory. Product cards: SKU line, or full name, or brand+kind at
+  the aisle, or kind at the exact aisle and bay; aisle-only answers get a department card.
+- Thinking-glance handoff (item 5): glance_profile measures the glance's rest frames and
+  exact shortcuts (way out == way back, mirrored); glance_handoff starts the reply on the
+  first rest frame (70, before the nod) or jumps back along the way out. The join
+  refinement only considers rest frames (it had slid into the nod). Reply start for the
+  greeting turn: 6.7-7.1 s -> 5.6-5.9 s; max join delta 7-15.6 -> 5.8-6.6 (MOSS and
+  CosyVoice opener tails added; one CosyVoice tail rejected: it started mid-blink).
+- Dropped replies ("okay, one second" and then nothing): the per-sentence speech check
+  transcribes each synthesized take and compares it with the text. With store answers it
+  rejected correct audio: brand sound-alikes ("Tri-Raid", "Radant"), "17.5 oz" vs "ounces",
+  "seven ninety seven" vs "797", "$6.48" split as "$6" ".48". After two failed takes the
+  whole reply was abandoned. Fixes: the check's recognizer gets the expected sentence as
+  hotwords (all units then pass first take, match 1.0); catalog shorthand is spoken and
+  compared in words (spoken_units: oz, gal, ft, in, V, W, &, NxN, $x.yy); number runs and
+  currency words compare as one token; a sound-alike first/last word of a long sentence is
+  tolerated; and when no take reaches 0.9 the closest take >= 0.6 is spoken rather than
+  dropping the reply. Real babble (extra words) still fails a take.
+- No new progress beat once the answer's audio is arriving (it delayed the reply ~2 s), and a
+  long first sentence is split at its first clause (first audio 5.1 s -> 3.1 s). Ant question,
+  question end to reply start: 11.4 s -> 7.7-7.9 s.
+- Correction to the hotwords fix above: passing the expected sentence as Whisper hotwords (or
+  initial prompt) made it hallucinate "Thank you for watching." over clear speech, so correct
+  MOSS takes were rejected; with the voice models also stopping early on multi-sentence calls,
+  replies lost sentences. Now: the check listens plainly first and only re-listens with the
+  sentence as hotwords when that misses (keeping the better reading); MOSS/CosyVoice get one
+  sentence per call (ASSISTANT_TTS_EXTERNAL_GROUP_CHARS=0) and pieces over 150 characters are
+  split at a comma; a piece that fails goes to XTTS (same cloned voice), then sentence by
+  sentence, then as two clauses, and only then is that one piece skipped. The model is told
+  to name products naturally without reading sizes; recited size asides are stripped and a
+  reply cut by the token limit is trimmed to its last full sentence. MOSS decoding profile:
+  steady 23/24 first-take passes vs 18/24 for baseline and controlled. Six end-to-end store
+  answers after the fix: 0 rejected takes, 0 fallbacks, 0 skipped, 0 stalls.
+- 4-GPU FlashHead (Oct 20): polyglot-flashhead-4gpu on GPUs 2-5, port 8097
+  (releases/assistant-flashhead-4gpu-oct20/run.sh; same image, NCCL preload and app as the
+  2-GPU service). renderer_rate.py, persona portrait, 10 chunks, interleaved: 2 GPUs 0.873 s
+  per 1.12 s chunk (1.28x real time), 4 GPUs 0.530 s (2.11x). Ingest points at 8097
+  (assistant-store-oct20/ingest.override.json); the 2-GPU container is stopped with restart=no
+  (rollback: start it and set ASSISTANT_RENDERER_URL back to 8096). Store answers (ant,
+  drywall) went from 10.0-10.6 s to 7.5-9.3 s question end to answer start.
+- Wait-sized acknowledgements: ack_quick (~1.2 s), opener_think (~2.4 s), ack_long (~3.5 s),
+  three phrases each, chosen as the longest that ends before the predicted answer start.
+  The acknowledgement now waits for the user's words (~0.4 s; at most 0.6 s): the prediction
+  uses the answer text if it is in (predict_wait: engine's first-audio delay, a rendered
+  chunk, per-word cost, this session's median error), else this session's recent waits, else
+  question (7 s) vs remark (3.5 s). The thinking glance is skipped when the answer is
+  predicted within 1.5 s of the acknowledgement ending (ASSISTANT_GLANCE_SKIP_SECONDS).
+  Cost: the acknowledgement starts ~0.4 s later than the immediate opener did.
+
+Personas, Dell knowledge and voice path (October 21-22)
+-------------------------------------------------------
+- Persona uploads: the wizard takes an uploaded voice recording (audio or video file, first
+  5 minutes analysed, any words) besides recording the script. POST /personas/grade grades a
+  portrait or voice before building (persona_grade.py): voice on amount of speech, noise
+  (speech vs floor), fidelity (bandwidth), level, clipping, clear speech; portrait on face
+  pixels, sharpness, exposure, backlight, even light, framing. Weighted mean capped by the
+  weakest factor. Real recordings: originals 99-100, 32 kbps MP3 Fair 65, phone-band Poor 45.
+- Cloning engines copy the person: MOSS/CosyVoice clone a recorded persona from its own
+  speech (personas.engine_reference: the cleanest continuous 8-18 s span), not an XTTS
+  render of it. Similarity to held-out real speech 0.552 -> 0.667. Stock voices unchanged.
+- AI Seamus (persona 10b8cb51): greeting, pronunciations {"Seamus": "Shaymus"} (said as
+  written for the voice, real spelling on the page; the speech check accepts either), role
+  stating he is an AI. Knowledge base: data/dell-kb (176 sourced items, build_kb.py) deployed
+  to /jobs/knowledge/dell; knowledge.py puts a cached one-line index of every item (key specs)
+  plus company facts in front of the model and the full facts of the most relevant items;
+  current over previous, recent dates for "newest"/"last quarter"; a spec card ("facts"
+  event) for products named. Model codes are said as people say them (XE9680 "X E
+  ninety-six eighty", EPYC 9005 "Epic ninety oh five", RTX PRO "Pro", 6:1 "6 to 1").
+- Seamus at rest: his photo smiles broadly, so speech (which relaxes it) snapped back to a
+  grin at every reply end (one-frame mouth jump ~10 vs ~5 talking). Render base is the photo
+  with LivePortrait smile -0.6 / lips -30 (original kept); idle, clips and the reviewed
+  listening loop rebuilt from it. Teeth toning now applies to idle frames too (it flashed
+  brighter whenever he stopped talking).
+- Speech check fixes from live sessions: the take time limit counts acronyms letter by
+  letter and digits as words (a correct 10.2 s MOSS take had a 9.5 s limit; two rejections
+  plus the XTTS fallback left a 12 s gap); a leading connective heard as another short word
+  and a dropped "Hmm" count as said; a recognizer loop on the hint list ("PowerEdge XE6720,
+  PowerEdge XE6720, ...") is re-heard without hints. Breaths after the last word are trimmed
+  (rendered as a wide-open mouth); mid-phrase silences over 0.25 s (0.6 s after punctuation)
+  are shortened in place, natural shorter pauses kept.
+- GPU 7: second MOSS replica (polyglot-tts-moss-2) instead of always-on CosyVoice (hidden
+  from the menu; ASSISTANT_VOICE_ENGINES). FlashHead's 12 heads allow 1/2/3/4/6-way split, so
+  a fifth renderer GPU is not possible. Reply pieces are made on both replicas at once and
+  played in order (ASSISTANT_MOSS_URLS; an unreachable replica is skipped): all audio of an
+  answer ready 8.2 -> 4.9 s, 7.6 -> 4.6 s, 12.7 -> 6.5 s; first piece unchanged.

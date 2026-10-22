@@ -1,0 +1,275 @@
+{
+ "store": "Hearthstone Home Center",
+ "width": 100,
+ "height": 64,
+ "aisles": [
+  {
+   "id": "1",
+   "label": "Paint",
+   "x": 14.0,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "2",
+   "label": "Paint Supplies",
+   "x": 17.2,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "3",
+   "label": "Drywall & Patching",
+   "x": 20.4,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "4",
+   "label": "Caulk, Adhesives & Sealants",
+   "x": 23.6,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "5",
+   "label": "Fasteners",
+   "x": 26.8,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "6",
+   "label": "Hardware",
+   "x": 30.0,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "7",
+   "label": "Hand Tools",
+   "x": 33.2,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "8",
+   "label": "Power Tools",
+   "x": 36.4,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "9",
+   "label": "Electrical",
+   "x": 39.6,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "10",
+   "label": "Lighting",
+   "x": 42.8,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "11",
+   "label": "Plumbing",
+   "x": 46.0,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "12",
+   "label": "Bath",
+   "x": 49.2,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "13",
+   "label": "Kitchen",
+   "x": 52.4,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "14",
+   "label": "Flooring",
+   "x": 55.6,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "15",
+   "label": "Tile",
+   "x": 58.8,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "16",
+   "label": "Storage & Organization",
+   "x": 62.0,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "17",
+   "label": "Cleaning",
+   "x": 65.2,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "18",
+   "label": "Safety & Workwear",
+   "x": 68.4,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "19",
+   "label": "Heating & Cooling",
+   "x": 71.6,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "20",
+   "label": "Doors & Windows",
+   "x": 74.8,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "21",
+   "label": "Building Materials",
+   "x": 78.0,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "22",
+   "label": "Outdoor Living",
+   "x": 81.2,
+   "y": 12,
+   "w": 2.2,
+   "h": 34
+  },
+  {
+   "id": "G1",
+   "label": "Garden Soil & Mulch",
+   "x": 1.5,
+   "y": 4.0,
+   "w": 9,
+   "h": 8
+  },
+  {
+   "id": "G2",
+   "label": "Garden Tools",
+   "x": 1.5,
+   "y": 13.4,
+   "w": 9,
+   "h": 8
+  },
+  {
+   "id": "G3",
+   "label": "Watering",
+   "x": 1.5,
+   "y": 22.8,
+   "w": 9,
+   "h": 8
+  },
+  {
+   "id": "G4",
+   "label": "Lawn & Pest",
+   "x": 1.5,
+   "y": 32.2,
+   "w": 9,
+   "h": 8
+  },
+  {
+   "id": "G5",
+   "label": "Outdoor Power Equipment",
+   "x": 1.5,
+   "y": 41.6,
+   "w": 9,
+   "h": 8
+  },
+  {
+   "id": "L1",
+   "label": "Dimensional Lumber",
+   "x": 88.5,
+   "y": 6,
+   "w": 10,
+   "h": 12
+  },
+  {
+   "id": "L2",
+   "label": "Plywood & Sheet Goods",
+   "x": 88.5,
+   "y": 20,
+   "w": 10,
+   "h": 12
+  },
+  {
+   "id": "L3",
+   "label": "Trim & Moulding",
+   "x": 88.5,
+   "y": 34,
+   "w": 10,
+   "h": 12
+  }
+ ],
+ "areas": [
+  {
+   "label": "Garden",
+   "x": 0.5,
+   "y": 2,
+   "w": 11,
+   "h": 50
+  },
+  {
+   "label": "Lumber",
+   "x": 87.5,
+   "y": 2,
+   "w": 12,
+   "h": 50
+  },
+  {
+   "label": "Checkout",
+   "x": 30,
+   "y": 52,
+   "w": 40,
+   "h": 4
+  }
+ ],
+ "entrance": {
+  "label": "Entrance",
+  "x": 50,
+  "y": 62
+ }
+}

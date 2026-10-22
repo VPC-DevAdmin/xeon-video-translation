@@ -54,3 +54,35 @@ test('Constructed noise prefix is checked separately from observed speech latenc
  assert(summarize(run).failures.includes('Admitted non-speech interruption prefix'));
  delete run.injectionAt;assert(summarize(run).failures.includes('Invalid annotated interruption onset'));
 });
+
+ test('Cadence exposes stalls hidden by average decoded FPS',()=>{
+ const {cadence}=require('./metrics.cjs');
+ const frames=Array.from({length:100},(_,i)=>({at:i*40,expectedDisplayTime:i*40}));
+ frames[80].expectedDisplayTime+=200;
+ const m=cadence(frames);assert.equal(m.presentationGapMaxMs,240);assert.equal(m.presentationGapsOver160Ms,1);
+ assert.equal(cadence([]).presentationGapMaxMs,null);
+ });
+
+test('Benchmark pairs sync markers and reports offset, cadence and encoder quality',()=>{
+ const {benchmark}=require('./metrics.cjs');
+ const stat=(at,kind,v)=>({type:'inbound-rtp',kind,...v});
+ const sample=(at,i)=>({at,stats:[stat(at,'video',{packetsReceived:i*30,framesDecoded:1+i*25,qpSum:i*25*30,bytesReceived:i*250000,jitterBufferDelay:i*25*.2,jitterBufferEmittedCount:i*25,estimatedPlayoutTimestamp:1e6+at}),stat(at,'audio',{packetsReceived:i*50,jitterBufferDelay:i*50*.08,jitterBufferEmittedCount:i*50,concealedSamples:i*48,totalSamplesReceived:i*48000,estimatedPlayoutTimestamp:1e6+at+30})]});
+ const frames=Array.from({length:200},(_,i)=>({at:i*40,expectedDisplayTime:i*40,presentedFrames:i}));
+ frames.splice(150,1);  // one frame never presented: an 80 ms gap and a skipped count
+ for(let i=150;i<frames.length;i++)frames[i]={...frames[i]};
+ const run={samples:[0,1,2,3,4].map(i=>sample(i*1000+1,i)),frames,fixture:{syncProbe:{count:3}},syncProbe:{markers:[1,2,3]},
+  flashes:[{at:1000},{at:2000},{at:3000}],toneOnsets:[{at:1045},{at:2040},{at:3055},{at:9000}],
+  server:{timeline:{frames_skipped:2,loop_lag:{p99_ms:3.5,max_ms:41,over_40ms:1}},renderer:{ratio:1.4,overhead_ms:35,lookahead_samples:5120,world_size:2}}};
+ const b=benchmark(run);
+ assert.equal(b.syncMarkersSeen,3);assert.equal(b.avOffsetMs,45);assert.equal(b.avOffsetSpreadMs,15);
+ assert.equal(Math.round(b.videoJitterBufferMs),200);assert.equal(Math.round(b.audioJitterBufferMs),80);assert.equal(Math.round(b.jitterBufferGapMs),120);
+ assert.equal(b.qpMean,30);assert.equal(b.playoutSkewMs,30);assert.equal(b.presentedFrameSkips,1);
+ assert(b.stutterPerMin>0&&b.frameIntervalStdMs>0);assert.equal(Math.round(b.receivedKbps),2000);
+ assert.equal(b.audioConcealedPct,.1);assert.equal(b.rendererWorldSize,2);assert.equal(b.loopLagMaxMs,41);
+});
+
+test('Sync probe case fails when markers are missing or the endpoint is disabled',()=>{
+ const run={samples:[],events:[],micActivity:[],audioActivity:[],fixture:{text:'',syncProbe:{count:4}},syncProbe:{error:'HTTP 404'},flashes:[],toneOnsets:[]};
+ const r=summarize(run);
+ assert(r.failures.some(f=>f.startsWith('Sync probe unavailable')));assert(r.failures.includes('Sync markers not observed in both tracks'));
+});

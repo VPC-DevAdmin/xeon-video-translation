@@ -17,7 +17,13 @@ between services.
 
 Environment: FLASHHEAD_MODEL (pro|lite), FLASHHEAD_COMPILE (1), FLASHHEAD_MODEL_ROOT,
 FLASHHEAD_SOURCE (directory containing the flash_head package), FLASHHEAD_WARM_CHUNKS,
-JOB_ARTIFACTS_DIR (portraits must live under it).
+FLASHHEAD_LOOKAHEAD_FRAMES (0; 8 = 320 ms of future audio per chunk), JOB_ARTIFACTS_DIR
+(portraits must live under it).
+
+Multi-GPU: started under `torchrun --nproc_per_node=N -m app.serve`, the model runs
+Ulysses sequence parallel across N GPUs (FlashHead's own xfuser path). Rank 0 serves
+HTTP; every other rank follows its model calls over a CPU (gloo) control group, so the
+collective calls happen in the same order on every GPU.
 """
 
 from __future__ import annotations
@@ -34,7 +40,7 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from .chunking import AudioContext, ChunkSpec, decode_pcm, fit_chunk
+from .chunking import AudioContext, ChunkSpec, decode_pcm, fit_chunk, fit_lookahead
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s :: %(message)s")
 log = logging.getLogger("flashhead")
@@ -48,6 +54,10 @@ COMPILE = os.environ.get("FLASHHEAD_COMPILE", "1") == "1"
 WARM_CHUNKS = int(os.environ.get("FLASHHEAD_WARM_CHUNKS", "2"))
 JOBS = Path(os.environ.get("JOB_ARTIFACTS_DIR", "/jobs")).resolve()
 MAX_SESSIONS = int(os.environ.get("FLASHHEAD_MAX_SESSIONS", "4"))
+LOOKAHEAD_FRAMES = int(os.environ.get("FLASHHEAD_LOOKAHEAD_FRAMES", "0"))
+WORLD = int(os.environ.get("WORLD_SIZE", "1"))
+RANK = int(os.environ.get("RANK", "0"))
+_control = None                      # gloo group carrying rank 0's model calls to the other ranks
 
 app = FastAPI(title="polyglot-flashhead", version="0.1.0")
 _LOCK = threading.Lock()
@@ -87,42 +97,129 @@ class RenderRequest(BaseModel):
     pcm_b64: str = Field(..., description="PCM16 mono at the chunk sample rate; up to samples_per_chunk")
     reset: bool = Field(False, description="start this reply from the portrait pose")
     generation: int = 0
+    lookahead_b64: str | None = Field(None, description="PCM16 audio that follows this chunk (up to lookahead_samples); not consumed")
 
 
 def _load() -> None:
-    global _pipeline, _spec
+    global _pipeline, _spec, _control
+    if _STATE["ready"]:
+        return
     import torch
     import flash_head.src.pipeline.flash_head_pipeline as implementation
     from flash_head.inference import get_pipeline, get_infer_params
 
     implementation.COMPILE_MODEL = COMPILE
-    implementation.COMPILE_VAE = COMPILE
+    # The compiled VAE hits an illegal memory access during Triton autotuning when the VAE
+    # runs sequence-parallel (2 GPUs, Blackwell); FLASHHEAD_COMPILE_VAE=0 keeps it eager.
+    implementation.COMPILE_VAE = COMPILE and os.environ.get("FLASHHEAD_COMPILE_VAE", "1") == "1"
     started = time.perf_counter()
-    _pipeline = get_pipeline(1, str(MODEL_ROOT / "SoulX-FlashHead-1_3B"), MODEL, str(MODEL_ROOT / "wav2vec2-base-960h"))
+    if WORLD > 1:
+        _use_torch_attention_when_flash_attn_is_missing()
+    _pipeline = get_pipeline(WORLD, str(MODEL_ROOT / "SoulX-FlashHead-1_3B"), MODEL, str(MODEL_ROOT / "wav2vec2-base-960h"))
+    steps = os.environ.get("FLASHHEAD_SAMPLE_STEPS")
+    if steps:
+        # Experimental: Pro is distilled for 4 steps; prepare_params reads this per portrait.
+        import flash_head.inference as inference
+        inference.infer_params["sample_steps"] = int(steps)
+    if WORLD > 1:
+        import datetime
+        import torch.distributed as dist
+        _control = dist.new_group(backend="gloo", timeout=datetime.timedelta(days=7))
     params = get_infer_params()
     _spec = ChunkSpec(params["frame_num"], params["motion_frames_num"], params["tgt_fps"],
-                      params["sample_rate"], params["cached_audio_duration"])
+                      params["sample_rate"], params["cached_audio_duration"], LOOKAHEAD_FRAMES, WORLD)
     torch.cuda.synchronize()
     _STATE["load_seconds"] = round(time.perf_counter() - started, 2)
     _STATE["ready"] = True
-    log.info("pipeline loaded in %.1fs: model=%s compile=%s chunk=%s", _STATE["load_seconds"], MODEL, COMPILE, _spec.as_dict())
+    log.info("pipeline loaded in %.1fs: model=%s compile=%s world=%d chunk=%s", _STATE["load_seconds"], MODEL, COMPILE,
+             WORLD, _spec.as_dict())
+
+
+def _use_torch_attention_when_flash_attn_is_missing() -> None:
+    """FlashHead's sequence-parallel attention asks yunchang for FlashAttention (or
+    SageAttention) and asserts when neither is installed. The single-GPU path already
+    falls back to PyTorch attention; give the multi-GPU path the same fallback
+    (FLASHHEAD_USP_ATTN: TORCH_FLASH by default, or TORCH_CUDNN / TORCH_EFFICIENT)."""
+    import flash_head.src.modules.flash_head_model as model
+    if getattr(model, "FLASH_ATTN_2_AVAILABLE", False) or getattr(model, "FLASH_ATTN_3_AVAILABLE", False) \
+            or getattr(model, "SAGE_ATTN_AVAILABLE", False):
+        return
+    from yunchang.kernels import AttnType
+    chosen = getattr(AttnType, os.environ.get("FLASHHEAD_USP_ATTN", "TORCH_FLASH"))
+    original = model.xFuserLongContextAttention
+
+    def with_torch_attention(*args, attn_type=None, **kwargs):
+        return original(*args, attn_type=chosen, **kwargs)
+
+    model.xFuserLongContextAttention = with_torch_attention
+    log.info("sequence-parallel attention: %s (flash_attn not installed)", chosen.name)
+
+
+def _embedding(window: np.ndarray, start: int, end: int):
+    """FlashHead's get_audio_embedding, but its +-2 frame neighbourhood may reach into
+    the lookahead instead of being clamped at the chunk's last frame."""
+    import torch
+    from flash_head.inference import get_audio_embedding
+
+    if not _spec.lookahead_frames:
+        return get_audio_embedding(_pipeline, window, start, end)
+    features = _pipeline.preprocess_audio(window, sr=_spec.sample_rate, fps=_spec.fps)
+    offsets = torch.arange(5) - 2
+    index = torch.arange(start, end).unsqueeze(1) + offsets.unsqueeze(0)
+    index = torch.clamp(index, min=0, max=features.shape[0] - 1)
+    return features[index][None, ...].contiguous()
+
+
+def _execute(op: str, args: tuple):
+    """One model operation; under multi-GPU every rank runs it in the same order."""
+    import torch
+    if op == "prepare":
+        from flash_head.inference import get_base_data
+        get_base_data(_pipeline, args[0], args[1], False)
+    elif op == "reset":
+        _pipeline.reset_person_name()
+    elif op == "generate":
+        from flash_head.inference import run_pipeline
+        window, start, end = args
+        frames = run_pipeline(_pipeline, _embedding(window, start, end))[_spec.frame_num - _spec.frames:].to(torch.uint8)
+        torch.cuda.synchronize()
+        return frames.cpu().numpy() if RANK == 0 else None
+    else:
+        raise ValueError(f"unknown model operation {op}")
+
+
+def _collective(op: str, *args):
+    """Run a model operation on every rank (rank 0 broadcasts it first). Callers hold _LOCK."""
+    if WORLD > 1:
+        import torch.distributed as dist
+        dist.broadcast_object_list([(op, args)], src=0, group=_control)
+    return _execute(op, args)
+
+
+def follow() -> None:
+    """Ranks > 0: repeat rank 0's model operations until it stops."""
+    import torch.distributed as dist
+    while True:
+        message = [None]
+        dist.broadcast_object_list(message, src=0, group=_control)
+        op, args = message[0]
+        if op == "stop":
+            return
+        _execute(op, args)
 
 
 def _prepare(image_path: str, seed: int) -> None:
-    from flash_head.inference import get_base_data
-    get_base_data(_pipeline, image_path, seed, False)
+    _collective("prepare", image_path, seed)
 
 
-def _generate(context: AudioContext, audio: np.ndarray) -> np.ndarray:
-    import torch
-    from flash_head.inference import get_audio_embedding, run_pipeline
+def _reset_motion() -> None:
+    _collective("reset")
 
-    window = context.push(audio)
+
+def _generate(context: AudioContext, audio: np.ndarray, ahead: np.ndarray | None = None) -> np.ndarray:
+    window = context.with_lookahead(context.push(audio), fit_lookahead(ahead, _spec))
     start, end = context.window
-    embedding = get_audio_embedding(_pipeline, window, start, end)
-    frames = run_pipeline(_pipeline, embedding)[_spec.frame_num - _spec.frames:].to(torch.uint8)
-    torch.cuda.synchronize()
-    return frames.cpu().numpy()
+    return _collective("generate", window, start, end)
 
 
 def _warm() -> None:
@@ -160,7 +257,8 @@ def health() -> dict:
     from . import pose as pose_module
     return {"status": "ok" if _STATE["ready"] and not _STATE["error"] else "starting" if not _STATE["error"] else "error",
             "model": MODEL, "compile": COMPILE, **_STATE, "pose_edit": pose_module.available(),
-            "chunk": _spec.as_dict() if _spec else None, "sessions": len(_sessions), "active_session": _active_session}
+            "chunk": _spec.as_dict() if _spec else None, "sessions": len(_sessions), "active_session": _active_session,
+            "world_size": WORLD}
 
 
 def _require_ready() -> None:
@@ -206,7 +304,7 @@ def reset(session_id: str) -> dict:
     _require_ready()
     with _LOCK:
         session = _activate(session_id)
-        _pipeline.reset_person_name()
+        _reset_motion()
         session["context"].reset()
     return {"status": "reset"}
 
@@ -218,13 +316,14 @@ def render(session_id: str, body: RenderRequest) -> Response:
     if len(samples) > _spec.samples:
         raise HTTPException(400, f"at most {_spec.samples} samples per render call")
     audio, covered = fit_chunk(samples, _spec)
+    ahead = decode_pcm(body.lookahead_b64) if body.lookahead_b64 else None
     started = time.perf_counter()
     with _LOCK:
         session = _activate(session_id)
         if body.reset:
-            _pipeline.reset_person_name()
+            _reset_motion()
             session["context"].reset()
-        frames = _generate(session["context"], audio)
+        frames = _generate(session["context"], audio, ahead)
         session["chunks"] += 1
     seconds = time.perf_counter() - started
     _STATE["chunks_rendered"] += 1

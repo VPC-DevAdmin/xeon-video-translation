@@ -137,6 +137,9 @@ async def config():
     return {
         "assistantIceServers": ice_servers([browser_turn], include_static=False) if browser_turn else ice_servers(),
         "assistantIceTransportPolicy": "relay" if browser_turn else "all",
+        # Receiver playout floor for both assistant tracks (ms); 0 leaves browser defaults.
+        "assistantJitterBufferTargetMs": max(0, min(4000, int(os.getenv("ASSISTANT_JITTER_BUFFER_MS", "180")))),
+        "assistantVoiceEngines": [{"id": e, "label": VOICE_ENGINE_LABELS.get(e, e)} for e in VOICE_ENGINES],
         "iceServers": ice_servers(),
         "maxSeconds": MAX_SECONDS,
         "modes": ["fast", "quality", "dub", "avatar"],
@@ -398,7 +401,7 @@ async def shutdown():
 
 
 from .avatar import router as avatar_router
-from .assistant import router as assistant_router
+from .assistant import router as assistant_router, VOICE_ENGINES, VOICE_ENGINE_LABELS
 
 app.include_router(avatar_router)
 app.include_router(assistant_router)

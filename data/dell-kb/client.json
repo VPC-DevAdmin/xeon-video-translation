@@ -1,0 +1,837 @@
+{
+  "area": "Client devices",
+  "researched": "2026-10-21",
+  "items": [
+    {
+      "id": "dell-brand-simplification-2025",
+      "name": "2025 Dell brand simplification",
+      "family": "Branding",
+      "kind": "naming scheme",
+      "announced": "2025-01",
+      "status": "previous",
+      "summary": "At CES 2025 Dell retired XPS, Inspiron, Latitude and Precision and moved to three brands: Dell for play, school and work, Dell Pro for professional productivity, and Dell Pro Max for maximum performance. Each came in Base, Plus and Premium tiers. Alienware kept its name. Dell revised this scheme again in January 2026.",
+      "specs": {},
+      "use_cases": ["explaining old model names", "mapping Latitude to Dell Pro", "mapping Precision to Dell Pro Max"],
+      "keywords": ["naming", "rebrand", "base", "plus", "premium", "latitude", "precision", "inspiron", "xps", "dell pro max", "what happened to latitude"],
+      "sources": [
+        "https://gigazine.net/gsc_news/en/20250107-dell-pc-brand-update",
+        "https://t3.com/tech/laptops/dell-kills-its-biggest-brand-in-shock-move"
+      ]
+    },
+    {
+      "id": "dell-brand-update-2026",
+      "name": "2026 Dell naming update",
+      "family": "Branding",
+      "kind": "naming scheme",
+      "announced": "2026-01",
+      "status": "current",
+      "summary": "In January 2026 Dell brought back XPS for its most premium consumer laptops and retired the Dell Premium name. On the work side, Dell Pro Precision returns for extreme workloads and the Dell Pro Max name is being retired as new products launch. Dell Pro now uses series numbers 3, 5, 7 and 9, where higher numbers mean thinner, lighter and longer battery life.",
+      "specs": {},
+      "use_cases": ["explaining current model names", "choosing between Dell Pro 3, 5 and 7"],
+      "keywords": ["naming", "xps is back", "pro precision", "pro max retired", "dell pro 3", "dell pro 5", "dell pro 7", "series numbers", "dell pro essential", "dell pro rugged"],
+      "sources": [
+        "https://www.dell.com/en-us/blog/we-re-making-it-easier-to-find-your-perfect-dell-pc/"
+      ]
+    },
+    {
+      "id": "xps-14-2026",
+      "name": "Dell XPS 14 (2026)",
+      "family": "XPS",
+      "kind": "premium consumer laptop",
+      "announced": "2026-01",
+      "status": "current",
+      "summary": "The XPS 14 is the redesigned flagship 14-inch laptop that marked the XPS return at CES 2026. It has a CNC aluminum body, physical function keys and Intel Core Ultra Series 3 chips with integrated graphics. It suits professionals and creators who want a thin, long-lasting premium laptop.",
+      "specs": {
+        "processor": "Intel Core Ultra Series 3, up to Core Ultra X7 358H",
+        "graphics": "Integrated Intel Arc",
+        "weight": "About 1.38 kg",
+        "battery": "70 Wh"
+      },
+      "use_cases": ["travel", "office productivity", "light creative work"],
+      "keywords": ["xps 14", "xps", "premium laptop", "thin and light", "panther lake", "macbook alternative"],
+      "sources": [
+        "https://investors.delltechnologies.com/news-releases/news-release-details/dell-technologies-ces-2026-xps-returns-alienware-expands-and",
+        "https://www.notebookcheck.net/Dell-XPS-14-2026-DA14260.1241000.0.html",
+        "https://www.techradar.com/computing/dell-un-retires-its-iconic-xps-brand-at-ces-2026-were-getting-back-to-our-roots"
+      ]
+    },
+    {
+      "id": "xps-16-2026",
+      "name": "Dell XPS 16 (2026)",
+      "family": "XPS",
+      "kind": "premium consumer laptop",
+      "announced": "2026-01",
+      "status": "current",
+      "summary": "The XPS 16 is the larger sibling of the redesigned 2026 XPS 14, with a 16-inch OLED option and Intel Core Ultra Series 3 chips. It has no discrete GPU, so it targets battery life and portability rather than heavy graphics.",
+      "specs": {
+        "processor": "Intel Core Ultra Series 3, up to Core Ultra X7 358H",
+        "display": "16-inch 3200 x 2000 OLED, 120 Hz option",
+        "graphics": "Integrated Intel Arc",
+        "weight": "About 1.65 kg",
+        "battery": "70 Wh"
+      },
+      "use_cases": ["big-screen productivity", "media", "travel"],
+      "keywords": ["xps 16", "xps", "16 inch", "oled laptop", "premium laptop"],
+      "sources": [
+        "https://www.notebookcheck.net/Dell-XPS-16-2026-DA16260.1240945.0.html",
+        "https://hothardware.com/reviews/new-dell-xps-16-da16260-review?page=1"
+      ]
+    },
+    {
+      "id": "xps-13-2026",
+      "name": "Dell XPS 13 (2026)",
+      "family": "XPS",
+      "kind": "ultraportable consumer laptop",
+      "announced": "2026-06",
+      "status": "current",
+      "summary": "The 2026 XPS 13 is Dell's most affordable XPS, launched at Computex 2026 at 699 dollars, or 599 for students. It is the thinnest and lightest XPS yet, aimed squarely at Apple's MacBook Neo.",
+      "specs": {
+        "processor": "Intel Core 5 320, or Core Ultra 7 355",
+        "memory": "8 GB to 32 GB LPDDR5x",
+        "display": "13.4-inch 2560 x 1600 touch, 500 nits",
+        "weight": "0.9 kg, 12.7 mm thin",
+        "battery": "Up to 17 hours 4K Netflix streaming, Dell claim"
+      },
+      "use_cases": ["students", "everyday portability", "budget premium laptop"],
+      "keywords": ["xps 13", "student laptop", "cheap xps", "macbook neo", "ultraportable", "599", "699"],
+      "sources": [
+        "https://windowscentral.com/hardware/dell/dell-xps-13-2026-returns-599-computex",
+        "https://www.digitalcitizen.life/dell-xps-13-2026-combines-intel-wildcat-lake-with-a-premium-2-2-pound-chassis/"
+      ]
+    },
+    {
+      "id": "xps-16-creator-edition",
+      "name": "Dell XPS 16 Creator Edition",
+      "family": "XPS",
+      "kind": "creator AI laptop",
+      "announced": "2026-10",
+      "status": "current",
+      "summary": "The XPS 16 Creator Edition runs on the NVIDIA RTX Spark superchip, an Arm Grace CPU with a Blackwell RTX GPU and up to 128 GB of unified memory. It targets creators and AI developers who want desktop-class GPU and AI power in a thin laptop. Pre-orders opened at Best Buy on October 7, 2026, from 3,799.99 dollars.",
+      "specs": {
+        "processor": "NVIDIA RTX Spark, up to 20-core Grace CPU",
+        "graphics": "Up to 6,144-core Blackwell RTX GPU, up to 1 petaflop FP4",
+        "memory": "32, 64 or 128 GB unified LPDDR5X",
+        "display": "16-inch 3.2K tandem OLED, 20 to 120 Hz, DisplayHDR True Black 600",
+        "weight": "From 2.02 kg, 17.8 mm thin",
+        "battery": "99 Wh"
+      },
+      "use_cases": ["video editing", "3D and Blender", "local AI models", "creative pros"],
+      "keywords": ["creator edition", "rtx spark", "nvidia laptop", "arm laptop", "xps 16 creator", "unified memory", "ai laptop"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~10~dell-technologies-drives-the-agentic-ai-era-with-new-windows-pcs-and-workstations.htm",
+        "https://www.tweaktown.com/news/113975/dell-unveils-its-new-xps-16-creator-edition-laptop-powered-by-rtx-spark/index.html",
+        "https://notebookcheck.net/Dell-launches-Nvidia-RTX-Spark-laptop-with-18-core-CPU-3-2K-120Hz-OLED-display-and-99-Wh-battery.1418563.0.html"
+      ]
+    },
+    {
+      "id": "dell-creator-edition-desktop",
+      "name": "Dell Creator Edition Desktop",
+      "family": "Dell",
+      "kind": "compact creator AI desktop",
+      "announced": "2026-10",
+      "status": "announced",
+      "summary": "A desktop built on the same NVIDIA RTX Spark superchip as the XPS 16 Creator Edition, with up to 128 GB of unified memory. Dell says it delivers up to 1 petaflop of FP4 and runs AI models up to 200 billion parameters. Dell lists it as coming soon.",
+      "specs": {
+        "processor": "NVIDIA RTX Spark superchip",
+        "memory": "Up to 128 GB unified"
+      },
+      "use_cases": ["creative workstation", "local AI models", "developers"],
+      "keywords": ["creator edition desktop", "rtx spark desktop", "ai desktop", "200 billion parameters"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~10~dell-technologies-drives-the-agentic-ai-era-with-new-windows-pcs-and-workstations.htm"
+      ]
+    },
+    {
+      "id": "xps-googlebook",
+      "name": "Dell XPS Googlebook",
+      "family": "XPS",
+      "kind": "Googlebook laptop",
+      "announced": "2026-09",
+      "status": "current",
+      "summary": "The XPS Googlebook is the first XPS built for Google's Gemini Intelligence, running Googlebook OS, which blends Android and ChromeOS. It uses a Snapdragon X Elite chip and starts at 999 dollars. It suits Android phone users who want tight phone continuity.",
+      "specs": {
+        "processor": "Qualcomm Snapdragon X Elite",
+        "memory": "16 or 32 GB LPDDR5X",
+        "display": "13-inch 2.5K touch",
+        "weight": "About 1 kg, 12.7 mm thin"
+      },
+      "use_cases": ["android users", "gemini ai", "everyday laptop"],
+      "keywords": ["googlebook", "gemini", "android laptop", "chromebook", "snapdragon", "xps googlebook"],
+      "sources": [
+        "https://finviz.com/news/393887/dell-technologies-introduces-xps-googlebook-the-first-xps-laptop-built-for-gemini-intelligence",
+        "https://chromeunboxed.com/the-dell-xps-googlebook-is-official-snapdragon-x-elite-machined-aluminum-and-iconic-xps-design/"
+      ]
+    },
+    {
+      "id": "dell-14s",
+      "name": "Dell 14S",
+      "family": "Dell",
+      "kind": "student and everyday laptop",
+      "announced": "2026-09",
+      "status": "announced",
+      "summary": "The Dell 14S is an aluminum 14-inch laptop for students and everyday use, announced at IFA 2026. It sits just below the XPS 13 and launches in the US first this fall. Dell had not announced pricing at launch.",
+      "specs": {
+        "processor": "Intel Core 5 or Core 7 Series 3",
+        "memory": "8 or 16 GB LPDDR5x",
+        "display": "14-inch 16:10, 2K 60 Hz or 2.8K 120 Hz",
+        "battery": "Up to 21 hours video streaming, Dell claim"
+      },
+      "use_cases": ["students", "college", "home use"],
+      "keywords": ["dell 14s", "student laptop", "colorful laptop", "affordable laptop", "back to school"],
+      "sources": [
+        "https://finviz.com/news/387821/meet-the-dell-14s-an-affordable-laptop-built-for-students-college-and-everyday-life",
+        "https://www.digitaltrends.com/computing/dells-new-student-laptop-weighs-just-2-5-pounds-and-claims-21-hours-of-battery-life/"
+      ]
+    },
+    {
+      "id": "dell-14-16-plus",
+      "name": "Dell 14 Plus and Dell 16 Plus",
+      "family": "Dell",
+      "kind": "consumer laptop",
+      "announced": "2025-01",
+      "status": "current",
+      "summary": "The Dell 14 Plus and 16 Plus are mainstream consumer laptops, also offered as 2-in-1s, launched in 2025 as Copilot+ capable machines. They come with Intel Core Ultra Series 2 or AMD Ryzen AI 300 chips. They suit home and student users who want AI features at a mid-range price.",
+      "specs": {
+        "processor": "Intel Core Ultra Series 2, or AMD Ryzen AI 5 340 or AI 7 350",
+        "graphics": "Integrated Intel Arc or AMD Radeon"
+      },
+      "use_cases": ["home", "students", "everyday productivity"],
+      "keywords": ["dell 14 plus", "dell 16 plus", "inspiron replacement", "2 in 1", "copilot plus", "mid range laptop"],
+      "sources": [
+        "https://www.notebookcheck.net/Dell-Plus-laptop-lineup-debuts-with-Lunar-Lake-and-up-to-a-mini-LED-display.941437.0.html",
+        "https://www.business-standard.com/technology/gadgets/dell-plus-series-of-copilot-plus-ai-pcs-with-intel-chips-launched-details-125051500604_1.html"
+      ]
+    },
+    {
+      "id": "dell-pro-14-premium",
+      "name": "Dell Pro 14 Premium (2026)",
+      "family": "Dell Pro",
+      "kind": "executive business laptop",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "The Dell Pro 14 Premium is the top commercial laptop, with an all-magnesium chassis about 7 percent thinner than before. It runs Intel Core Ultra Series 3 and offers a tandem OLED option and an 8 megapixel camera. It is aimed at executives and mobile professionals.",
+      "specs": {
+        "processor": "Intel Core Ultra Series 3",
+        "memory": "Up to 64 GB LPDDR5X",
+        "display": "14-inch, tandem OLED option",
+        "weight": "From 1.15 kg, 16.8 mm thin"
+      },
+      "use_cases": ["executives", "frequent travelers", "hybrid work"],
+      "keywords": ["dell pro 14 premium", "pro premium", "latitude 9000", "executive laptop", "business laptop", "magnesium"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-reimagines-commercial-pcs-with-new-sleek-and-powerful-designs.htm",
+        "https://www.theregister.com/2026/03/25/dell_business_laptops/"
+      ]
+    },
+    {
+      "id": "dell-pro-7",
+      "name": "Dell Pro 7 13 and 14",
+      "family": "Dell Pro",
+      "kind": "business laptop and 2-in-1",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "Dell Pro 7 is the premium mainstream business series in 13 and 14 inch sizes, as clamshells or 2-in-1s. It has an aluminum chassis up to 18 percent thinner than the Dell Pro Plus it replaces. Options include OLED, an 8 megapixel camera and Intel or AMD AI processors.",
+      "specs": {
+        "processor": "Intel Core Ultra Series 3 or AMD Ryzen AI 400",
+        "display": "13 or 14 inch, OLED option, up to 500 nits on 2-in-1",
+        "weight": "From 1.19 kg"
+      },
+      "use_cases": ["knowledge workers", "sales teams", "hybrid work"],
+      "keywords": ["dell pro 7", "pro 7 14", "pro 7 13", "2 in 1", "business laptop", "latitude 7000"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-reimagines-commercial-pcs-with-new-sleek-and-powerful-designs.htm",
+        "https://www.techfinitive.com/dell-pro-7-14-laptop-shines-brightest-among-comprehensive-dell-pro-laptop-2026-line-up/"
+      ]
+    },
+    {
+      "id": "dell-pro-5",
+      "name": "Dell Pro 5 14 and 16",
+      "family": "Dell Pro",
+      "kind": "business laptop",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "Dell Pro 5 is the workhorse business laptop in 14 and 16 inch sizes, now with an aluminum chassis up to 12 percent thinner. It has a 70 Wh battery, better airflow and quieter fans. It fits most corporate fleets.",
+      "specs": {
+        "processor": "Intel Core Ultra Series 3 or AMD Ryzen AI 400",
+        "display": "14 or 16 inch, 400 or 500 nits, OLED option",
+        "weight": "From 1.34 kg for the 14-inch",
+        "battery": "70 Wh"
+      },
+      "use_cases": ["corporate fleets", "office workers"],
+      "keywords": ["dell pro 5", "pro 5 14", "pro 5 16", "fleet laptop", "latitude 5000", "workhorse"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-reimagines-commercial-pcs-with-new-sleek-and-powerful-designs.htm",
+        "https://www.theregister.com/2026/03/25/dell_business_laptops/"
+      ]
+    },
+    {
+      "id": "dell-pro-3",
+      "name": "Dell Pro 3 14 and 16",
+      "family": "Dell Pro",
+      "kind": "value business laptop",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "Dell Pro 3 is the value business series in 14 and 16 inch sizes. It offers Wi-Fi 7, optional WWAN and a touchpad 17 percent larger than before. It suits budget-conscious fleets and growing businesses.",
+      "specs": {
+        "processor": "Intel Core Series 3 or AMD Ryzen AI 400",
+        "display": "14 or 16 inch, 400 or 500 nits",
+        "weight": "From 1.31 kg for the 14-inch"
+      },
+      "use_cases": ["budget fleets", "small business", "education"],
+      "keywords": ["dell pro 3", "value laptop", "budget business laptop", "latitude 3000", "wwan", "5g laptop"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-reimagines-commercial-pcs-with-new-sleek-and-powerful-designs.htm",
+        "https://www.theregister.com/2026/03/25/dell_business_laptops/"
+      ]
+    },
+    {
+      "id": "dell-pro-14-16-plus-2025",
+      "name": "Dell Pro 14 Plus and Dell Pro 16 Plus (2025)",
+      "family": "Dell Pro",
+      "kind": "business laptop",
+      "announced": "2025",
+      "status": "previous",
+      "summary": "The 2025 Dell Pro Plus laptops were the mainstream business models under the first rebrand, the successors to Latitude 5000 and 7000. In 2026 they are succeeded by the Dell Pro 5 and Dell Pro 7 series.",
+      "specs": {
+        "processor": "Intel Core Ultra 200V on the Pro 14 Plus",
+        "weight": "About 1.40 kg (14 Plus), 1.84 kg (16 Plus)",
+        "battery": "55 Wh on the Pro 14 Plus"
+      },
+      "use_cases": ["existing fleets", "business productivity"],
+      "keywords": ["dell pro 14 plus", "dell pro 16 plus", "pb14250", "2025 business laptop"],
+      "sources": [
+        "https://laptopmedia.com/laptop-specs/dell-pro-14-plus-55/review/",
+        "https://nanoreview.net/en/laptop-compare/dell-pro-16-plus-vs-dell-pro-14-plus",
+        "https://www.theregister.com/2026/03/25/dell_business_laptops/"
+      ]
+    },
+    {
+      "id": "dell-pro-precision-5s",
+      "name": "Dell Pro Precision 5S 14 and 16",
+      "family": "Dell Pro Precision",
+      "kind": "entry mobile workstation",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "The Pro Precision 5S is Dell's thinnest entry mobile workstation, using integrated pro graphics instead of a discrete GPU. Dell says the Intel version delivers about 70 percent of an RTX PRO 500 for CAD. It suits engineers and designers who need ISV-class work on a light laptop.",
+      "specs": {
+        "processor": "Intel Core Ultra Series 3 H-class or AMD Ryzen AI 400",
+        "graphics": "Intel Arc Pro or AMD Radeon PRO integrated",
+        "memory": "Up to 64 GB LPCAMM2 at 8533 MT/s",
+        "weight": "From 1.4 kg"
+      },
+      "use_cases": ["CAD", "light engineering", "students in engineering"],
+      "keywords": ["pro precision 5s", "entry workstation", "thin workstation", "cad laptop", "integrated graphics workstation"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-reimagines-commercial-pcs-with-new-sleek-and-powerful-designs.htm",
+        "https://www.theregister.com/2026/03/25/dell_business_laptops/"
+      ]
+    },
+    {
+      "id": "dell-pro-precision-5-7-mobile",
+      "name": "Dell Pro Precision 5 and 7 mobile workstations",
+      "family": "Dell Pro Precision",
+      "kind": "mobile workstation",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "The Pro Precision 5 and 7 series are 14 and 16 inch mobile workstations with NVIDIA RTX PRO Blackwell laptop GPUs. Series 5 starts at RTX PRO 500, and the Precision 7 16 goes up to RTX PRO 3000. Intel integrated graphics models of the 7 series shipped March 31, with RTX models in May 2026.",
+      "specs": {
+        "processor": "Intel Core Ultra Series 3, up to Core Ultra X7 368H vPro on series 7",
+        "graphics": "NVIDIA RTX PRO Blackwell, up to RTX PRO 3000 on Precision 7 16"
+      },
+      "use_cases": ["CAD and BIM", "engineering simulation", "AI development on the go"],
+      "keywords": ["pro precision 5", "pro precision 7", "mobile workstation", "rtx pro", "precision laptop", "isv certified"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-reimagines-commercial-pcs-with-new-sleek-and-powerful-designs.htm",
+        "https://www.theregister.com/2026/03/25/dell_business_laptops/"
+      ]
+    },
+    {
+      "id": "dell-pro-precision-9-towers",
+      "name": "Dell Pro Precision 9 T2, T4 and T6",
+      "family": "Dell Pro Precision",
+      "kind": "tower workstation",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "The Pro Precision 9 towers are enterprise workstations with Intel Xeon 600 processors. The T6 is the most scalable, with up to 15 PCIe slots, up to five 300 watt RTX PRO Blackwell GPUs and up to 4 TB of ECC memory. The T2 is the entry tower with a single 600 watt GPU.",
+      "specs": {
+        "processor": "Intel Xeon 600, up to 86 cores",
+        "memory": "Up to 4 TB DDR5 ECC (T4, T6), up to 1 TB (T2)",
+        "graphics": "Up to RTX PRO 6000 Blackwell; T6 takes two 600 W or five 300 W GPUs"
+      },
+      "use_cases": ["simulation", "VFX and rendering", "local AI on models up to 500B parameters"],
+      "keywords": ["pro precision 9", "t2", "t4", "t6", "tower workstation", "xeon workstation", "multi gpu", "precision tower"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-reimagines-commercial-pcs-with-new-sleek-and-powerful-designs.htm",
+        "https://aecmag.com/workstations/dell-launches-new-pro-precision-workstations/",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-delivers-production-ready-agentic-ai-from-deskside-to-data-center.htm"
+      ]
+    },
+    {
+      "id": "dell-pro-max-14-16-premium",
+      "name": "Dell Pro Max 14 and 16 Premium",
+      "family": "Dell Pro Max",
+      "kind": "thin mobile workstation",
+      "announced": "2025-03",
+      "status": "current",
+      "summary": "The Pro Max Premium laptops are thin mobile workstations from the 2025 lineup, replacing the Precision 5000 series. They pair Intel Core Ultra chips with up to RTX PRO 3500 Blackwell graphics on the 16-inch. The Pro Max name is being phased out in favor of Pro Precision, but these are still sold.",
+      "specs": {
+        "processor": "Intel Core Ultra 45 W; AMD Ryzen AI PRO option added later",
+        "memory": "Up to 64 GB LPDDR5x",
+        "graphics": "Up to RTX PRO 2000 (14), RTX PRO 3500 (16) Blackwell",
+        "display": "Tandem OLED options",
+        "weight": "1.61 kg (14), 2.25 kg (16)"
+      },
+      "use_cases": ["mobile CAD", "content creation", "data science"],
+      "keywords": ["pro max 14 premium", "pro max 16 premium", "precision 5690 replacement", "thin workstation"],
+      "sources": [
+        "https://aecmag.com/workstations/dell-pro-max-intel-pcs/",
+        "https://www.itmedia.co.jp/pcuser/articles/2507/28/news107_2.html"
+      ]
+    },
+    {
+      "id": "dell-pro-max-16-18-plus",
+      "name": "Dell Pro Max 16 Plus and 18 Plus",
+      "family": "Dell Pro Max",
+      "kind": "high-performance mobile workstation",
+      "announced": "2025",
+      "status": "current",
+      "summary": "The Pro Max Plus laptops are Dell's most powerful mobile workstations, with Intel Core Ultra 200HX and up to RTX PRO 5000 Blackwell graphics with 24 GB. They support up to 256 GB of memory and several SSDs. Reports say the Pro Precision 9 laptop line will eventually succeed them.",
+      "specs": {
+        "processor": "Intel Core Ultra 200HX, up to Core Ultra 9 285HX",
+        "memory": "Up to 256 GB",
+        "graphics": "Up to NVIDIA RTX PRO 5000 Blackwell 24 GB",
+        "weight": "2.25 kg (16), 3.13 kg (18)"
+      },
+      "use_cases": ["heavy simulation", "large AI models on a laptop", "VFX"],
+      "keywords": ["pro max 16 plus", "pro max 18 plus", "18 inch workstation", "rtx pro 5000", "most powerful laptop"],
+      "sources": [
+        "https://aecmag.com/workstations/dell-pro-max-intel-pcs/",
+        "https://www.neowin.net/amp/dell-pro-max-plus-is-its-most-powerful-laptop-to-help-you-get-cloud-ai-performance-at-home/"
+      ]
+    },
+    {
+      "id": "dell-pro-max-16-amd-2026",
+      "name": "Dell Pro Max 16 (AMD, 2026)",
+      "family": "Dell Pro Max",
+      "kind": "value mobile workstation",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "A 16-inch Copilot+ mobile workstation with AMD Ryzen AI PRO 400 series processors and entry RTX PRO Blackwell graphics, launched March 24, 2026. It is a value option for CAD and AI users who want an NPU plus a pro GPU.",
+      "specs": {
+        "processor": "Up to AMD Ryzen AI 9 HX PRO 475",
+        "memory": "Up to 64 GB",
+        "graphics": "NVIDIA RTX PRO 500 or 1000 Blackwell",
+        "display": "16-inch 16:10"
+      },
+      "use_cases": ["entry CAD", "students", "AI PC with pro graphics"],
+      "keywords": ["pro max 16", "amd workstation", "ryzen ai pro", "copilot plus workstation", "rtx pro 500"],
+      "sources": [
+        "https://www.cgmagonline.com/news/dell-announces-pro-precision-max-lineups/",
+        "https://www.notebookcheck.com/Dell-Pro-Max-16-Workstation-im-Detail-AMD-Ryzen-AI-400-Series-RTX-PRO-Blackwell-und-vier-Display-Optionen.1249843.0.html"
+      ]
+    },
+    {
+      "id": "dell-pro-max-plus-qualcomm-ai100",
+      "name": "Dell Pro Max Plus with Qualcomm AI 100 NPU",
+      "family": "Dell Pro Max",
+      "kind": "AI mobile workstation with discrete NPU",
+      "announced": "2025-05",
+      "status": "announced",
+      "summary": "Shown at Dell Technologies World 2025, this Pro Max Plus laptop swaps the GPU for a Qualcomm AI 100 inference card with a discrete NPU. Dell demoed models of 30 to 109 billion parameters running offline. It targets AI engineers and data scientists; general availability was not confirmed in sources.",
+      "specs": {
+        "graphics": "Dual Qualcomm Cloud AI 100, 32 AI cores, about 450 TOPS",
+        "memory": "64 GB LPDDR4x on the AI card"
+      },
+      "use_cases": ["offline LLM inference", "AI development", "data science"],
+      "keywords": ["discrete npu", "qualcomm ai 100", "npu laptop", "edge inference", "pro max plus npu"],
+      "sources": [
+        "https://www.notebookcheck.net/Dell-s-new-Pro-Max-Plus-workstations-get-serious-AI-muscle-with-Qualcomm-NPU.1019429.0.html",
+        "https://www.laptopmag.com/laptops/dells-new-laptop-ditches-gpu-for-npu",
+        "https://www.servethehome.com/qualcomm-discrete-qualcomm-npu-spotted-at-in-dell-pro-max-plus-laptop-at-dtw/"
+      ]
+    },
+    {
+      "id": "dell-pro-max-gb10",
+      "name": "Dell Pro Precision with GB10 (formerly Dell Pro Max with GB10)",
+      "family": "Dell Pro Precision",
+      "kind": "desktop AI developer workstation",
+      "announced": "2025",
+      "status": "current",
+      "summary": "A palm-sized AI developer box built on the NVIDIA GB10 Grace Blackwell superchip with 128 GB of unified memory. It delivers up to one petaflop of FP4 and runs models up to 200 billion parameters, and two units can be linked for larger models. In October 2026 Dell renamed it Dell Pro Precision with GB10.",
+      "specs": {
+        "processor": "NVIDIA GB10 Grace Blackwell, 20-core Arm CPU",
+        "memory": "128 GB LPDDR5x unified",
+        "graphics": "Blackwell GPU, up to 1 petaflop FP4",
+        "weight": "1.31 kg, 150 x 150 mm"
+      },
+      "use_cases": ["prototyping AI agents", "fine-tuning", "local LLM inference", "data scientists"],
+      "keywords": ["gb10", "grace blackwell", "dgx spark", "pro max gb10", "pro precision gb10", "ai mini pc", "dgx os", "200 billion parameters"],
+      "sources": [
+        "https://www.dell.com/en-uk/shop/cty/pdp/spd/dell-pro-max-fcm1253-micro",
+        "https://itbrief.com.au/story/dell-unveils-pro-max-with-gb10-for-on-site-large-scale-ai-work",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~10~dell-technologies-drives-the-agentic-ai-era-with-new-windows-pcs-and-workstations.htm"
+      ]
+    },
+    {
+      "id": "dell-pro-max-gb300",
+      "name": "Dell Pro Precision with GB300 (formerly Dell Pro Max with GB300)",
+      "family": "Dell Pro Precision",
+      "kind": "deskside AI supercomputer",
+      "announced": "2025",
+      "status": "current",
+      "summary": "A deskside AI system on the NVIDIA GB300 Grace Blackwell Ultra Desktop Superchip, with up to 20 petaflops of FP4 and 748 GB of coherent memory for models up to a trillion parameters. Dell says it was the first OEM to ship a GB300 desktop. It was renamed Pro Precision with GB300 in October 2026, with a Windows option coming soon.",
+      "specs": {
+        "processor": "72-core NVIDIA Grace",
+        "memory": "748 GB coherent: 496 GB LPDDR5X plus 252 GB HBM3e",
+        "graphics": "NVIDIA Blackwell Ultra, up to 20 petaflops FP4"
+      },
+      "use_cases": ["trillion-parameter inference", "agentic AI teams", "on-prem AI with private data"],
+      "keywords": ["gb300", "dgx station", "blackwell ultra", "deskside ai", "pro max gb300", "pro precision gb300", "trillion parameters"],
+      "sources": [
+        "https://www.dell.com/en-ca/shop/cty/pdp/spd/dell-pro-max-fct6263-desktop",
+        "https://www.nasdaq.com/press-release/dell-technologies-first-ship-nvidia-gb300-desktop-autonomous-ai-agents-nvidia",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~10~dell-technologies-drives-the-agentic-ai-era-with-new-windows-pcs-and-workstations.htm"
+      ]
+    },
+    {
+      "id": "dell-deskside-agentic-ai",
+      "name": "Dell Deskside Agentic AI",
+      "family": "Dell AI Factory",
+      "kind": "deskside AI solution bundle",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "A bundle that runs AI agents locally on deskside hardware: Pro Precision towers and the GB10 or GB300 systems, the NVIDIA NemoClaw open-source agent stack, CrowdStrike security and Dell Services. It is for workgroups that want private, predictable-cost agentic AI.",
+      "specs": {},
+      "use_cases": ["local AI agents", "data privacy", "always-on assistants"],
+      "keywords": ["deskside agentic ai", "nemoclaw", "openshell", "ai agents", "local ai", "on prem agents"],
+      "sources": [
+        "https://www.nasdaq.com/press-release/dell-technologies-first-ship-nvidia-gb300-desktop-autonomous-ai-agents-nvidia",
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~05~dell-technologies-delivers-production-ready-agentic-ai-from-deskside-to-data-center.htm"
+      ]
+    },
+    {
+      "id": "copilot-plus-pcs",
+      "name": "Dell Copilot+ PCs",
+      "family": "Cross-portfolio",
+      "kind": "AI PC category",
+      "announced": null,
+      "status": "current",
+      "summary": "Copilot+ PCs are Windows AI PCs with an NPU of at least 40 TOPS. Dell examples include the Dell 14 and 16 Plus, the Dell Pro 5 Micro desktop with up to 50 TOPS, and the AMD Dell Pro Max 16. They run on-device AI features and work with Dell Pro AI Studio.",
+      "specs": {},
+      "use_cases": ["on-device AI", "battery-efficient AI features", "privacy"],
+      "keywords": ["copilot plus", "copilot+", "ai pc", "npu", "tops", "windows ai"],
+      "sources": [
+        "https://www.techradar.com/pro/forget-the-tower-dells-palm-sized-desktop-draws-100w-through-usb-c-and-still-manages-50-tops-of-ai-computing-power",
+        "https://www.business-standard.com/technology/gadgets/dell-plus-series-of-copilot-plus-ai-pcs-with-intel-chips-launched-details-125051500604_1.html",
+        "https://www.cgmagonline.com/news/dell-announces-pro-precision-max-lineups/"
+      ]
+    },
+    {
+      "id": "dell-pro-5-micro",
+      "name": "Dell Pro 5 Micro",
+      "family": "Dell Pro",
+      "kind": "micro business desktop",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "A 1.2 liter Copilot+ business desktop with Intel Core Ultra Series 3 and an NPU of up to 50 TOPS. It can be powered over a single USB-C cable at up to 100 watts from a compatible monitor. It mounts under a desk or behind a display.",
+      "specs": {
+        "processor": "Intel Core Ultra 5 335 or Core Ultra 7 366H vPro",
+        "memory": "Up to 64 GB DDR5, up to 7200 MT/s"
+      },
+      "use_cases": ["desk workers", "hot desks", "clean desk setups"],
+      "keywords": ["dell pro 5 micro", "mini pc", "micro desktop", "optiplex micro", "usb-c powered desktop", "copilot plus desktop"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-reimagines-commercial-pcs-with-new-sleek-and-powerful-designs.htm",
+        "https://www.dell.com/en-in/shop/cty/pdp/spd/dell-pro-p5m1260-micro",
+        "https://liliputing.com/dell-pro-5-micro-is-an-intel-panther-lake-mini-pc-for-business/"
+      ]
+    },
+    {
+      "id": "dell-pro-plus-desktops-2025",
+      "name": "Dell Pro Micro, Slim and Tower Plus",
+      "family": "Dell Pro",
+      "kind": "business desktop",
+      "announced": "2025",
+      "status": "current",
+      "summary": "The 2025 Dell Pro Plus desktops, the OptiPlex successors, come in Micro, Slim and Tower form factors with Intel Core Ultra Series 2 desktop chips. They support up to 64 GB of DDR5 and two M.2 SSDs. Dell says the rest of the Dell Pro desktop family continues to ship in 2026.",
+      "specs": {
+        "processor": "Intel Core Ultra Series 2 desktop",
+        "memory": "Up to 64 GB DDR5-6400"
+      },
+      "use_cases": ["office desktops", "fleet standardization"],
+      "keywords": ["dell pro micro plus", "dell pro slim plus", "dell pro tower plus", "optiplex replacement", "business desktop", "qbm1250", "qbt1250"],
+      "sources": [
+        "https://www.dell.com/en-us/shop/desktop-computers/spd/dellproslimplusqbs1250",
+        "https://www.dell.com/en-us/shop/p/-/SPD/DELL-PRO-QBM1250-PLUS-MICRO/"
+      ]
+    },
+    {
+      "id": "alienware-area-51-laptops-2026",
+      "name": "Alienware 16 and 18 Area-51 (2026)",
+      "family": "Alienware",
+      "kind": "flagship gaming laptop",
+      "announced": "2026-01",
+      "status": "current",
+      "summary": "The Area-51 16 and 18 are Alienware's top gaming laptops, refreshed at CES 2026 with anti-glare OLED panels and Intel Core Ultra 200HX refresh chips. Graphics go up to the GeForce RTX 5090.",
+      "specs": {
+        "processor": "Intel Core Ultra 200HX refresh",
+        "graphics": "Up to NVIDIA GeForce RTX 5090 24 GB",
+        "display": "240 Hz OLED option, up to 620 nits HDR"
+      },
+      "use_cases": ["high-end gaming", "streaming", "creators who game"],
+      "keywords": ["alienware", "area 51", "area-51 laptop", "gaming laptop", "rtx 5090", "oled gaming"],
+      "sources": [
+        "https://www.tweaktown.com/news/109564/alienware-intros-new-16x-aurora-and-area-51-18-16-gaming-laptops-oled-displays-up-to-rtx-5090/index.html",
+        "https://wccftech.com/alienware-2026-laptop-16x-aurora-18-16-area-51-16-oled-brand-new-entry-level-ultra-slim-models/"
+      ]
+    },
+    {
+      "id": "alienware-16x-aurora",
+      "name": "Alienware 16X Aurora",
+      "family": "Alienware",
+      "kind": "mid-range gaming laptop",
+      "announced": "2026-01",
+      "status": "current",
+      "summary": "The 16X Aurora is Alienware's mid-range 16-inch gaming laptop, updated for 2026. It pairs Intel Core Ultra HX processors with GeForce RTX 50 series graphics and a 240 Hz QHD+ display.",
+      "specs": {
+        "processor": "Intel Core Ultra 9 275HX as reviewed",
+        "graphics": "GeForce RTX 50 series, RTX 5070 as reviewed",
+        "display": "16-inch QHD+ 240 Hz",
+        "weight": "2.66 kg",
+        "battery": "96 Wh"
+      },
+      "use_cases": ["gaming", "students who game"],
+      "keywords": ["alienware 16x aurora", "aurora", "gaming laptop", "rtx 5070"],
+      "sources": [
+        "https://hothardware.com/reviews/alienware-16x-aurora-review",
+        "https://laptopmedia.com/series/alienware-16x-aurora-ac16251/"
+      ]
+    },
+    {
+      "id": "alienware-15-2026",
+      "name": "Alienware 15 (2026)",
+      "family": "Alienware",
+      "kind": "entry gaming laptop",
+      "announced": "2026-05",
+      "status": "current",
+      "summary": "The Alienware 15 is the brand's most affordable gaming laptop, launched in May 2026 from about 1,299 dollars. It has a 15.3-inch 165 Hz display and up to RTX 5060 graphics. It suits first-time PC gamers.",
+      "specs": {
+        "processor": "AMD Ryzen 5 or 7, Intel option reported",
+        "graphics": "RTX 4050 up to RTX 5060",
+        "display": "15.3-inch 1920 x 1200, 165 Hz"
+      },
+      "use_cases": ["entry gaming", "students"],
+      "keywords": ["alienware 15", "cheap alienware", "budget gaming laptop", "entry level gaming"],
+      "sources": [
+        "https://www.engadget.com/2171251/alienwares-first-affordable-gaming-laptop-is-arriving-at-the-perfect-time/",
+        "https://www.tomsguide.com/computing/gaming-laptops/alienware-15-2026-hands-on-preview"
+      ]
+    },
+    {
+      "id": "alienware-ultra-slim",
+      "name": "Alienware ultra-slim gaming laptop",
+      "family": "Alienware",
+      "kind": "thin gaming laptop",
+      "announced": "2026-01",
+      "status": "announced",
+      "summary": "Teased at CES 2026, an ultra-slim Alienware about 17 mm thick in 14 and 16 inch sizes, with NVIDIA discrete graphics on the 16-inch. No name, price or ship date was confirmed in sources.",
+      "specs": {
+        "weight": "About 17 mm thick"
+      },
+      "use_cases": ["portable gaming", "work and play"],
+      "keywords": ["alienware slim", "thin gaming laptop", "covert", "ultra slim alienware"],
+      "sources": [
+        "https://www.engadget.com/computing/laptops/alienware-teases-new-super-slim-and-entry-level-gaming-laptops-at-ces-2026-033000700.html",
+        "https://www.pcworld.com/article/3020122/alienware-goes-sleek-with-ultra-slim-laptops-and-stunning-oled-panels.html"
+      ]
+    },
+    {
+      "id": "alienware-area-51-desktop",
+      "name": "Alienware Area-51 desktop (2026)",
+      "family": "Alienware",
+      "kind": "gaming desktop",
+      "announced": "2026-01",
+      "status": "current",
+      "summary": "Alienware's flagship gaming tower, updated at CES 2026 with AMD Ryzen 7 9850X3D or Ryzen 9 9950X3D options and up to a GeForce RTX 5090. It has an 80.5 liter chassis with positive-pressure airflow.",
+      "specs": {
+        "processor": "Up to AMD Ryzen 9 9950X3D, or Ryzen 7 9850X3D",
+        "memory": "Up to 64 GB DDR5",
+        "graphics": "Up to GeForce RTX 5090"
+      },
+      "use_cases": ["enthusiast gaming", "streaming"],
+      "keywords": ["alienware area 51 desktop", "gaming pc", "gaming tower", "9850x3d", "rtx 5090"],
+      "sources": [
+        "https://www.tweaktown.com/news/109563/alienware-new-area-51-desktop-gaming-pc-now-has-world-fastest-cpu-amd-9850x3d/index.html",
+        "https://www.notebookcheck.net/DIY-friendly-Alienware-Area-51-desktop-gaming-PC-now-packs-latest-Ryzen-7-9850X3D-CPU.1197006.0.html"
+      ]
+    },
+    {
+      "id": "ultrasharp-52-6k-u5226kw",
+      "name": "Dell UltraSharp 52 Thunderbolt Hub Monitor (U5226KW)",
+      "family": "UltraSharp",
+      "kind": "curved 6K ultrawide monitor",
+      "announced": "2026-01",
+      "status": "current",
+      "summary": "Announced at CES 2026 as the world's first 52-inch 6K monitor, a gently curved ultrawide for traders, engineers and data professionals. It has a Thunderbolt 4 hub with 140 watt charging and a KVM that controls up to four PCs.",
+      "specs": {
+        "display": "51.5-inch IPS Black, 6144 x 2560, 120 Hz, 4200R curve",
+        "graphics": "99% DCI-P3"
+      },
+      "use_cases": ["financial trading", "data analysis", "replacing dual monitors"],
+      "keywords": ["ultrasharp 52", "u5226kw", "6k monitor", "ultrawide", "curved monitor", "kvm", "thunderbolt monitor"],
+      "sources": [
+        "https://tftcentral.co.uk/news/dell-announce-the-ultrasharp-u5226kw-a-massive-52-ultrawide-monitor-with-6k-resolution",
+        "https://www.dell.com/en-us/learn/events/lp/ces-2026-press-kit"
+      ]
+    },
+    {
+      "id": "ultrasharp-32-qd-oled-u3226q",
+      "name": "Dell UltraSharp 32 4K QD-OLED Monitor (U3226Q)",
+      "family": "UltraSharp",
+      "kind": "color-critical OLED monitor",
+      "announced": "2026-01",
+      "status": "current",
+      "summary": "A 32-inch 4K QD-OLED UltraSharp for creative professionals who need accurate color. It has an anti-glare coating, Dolby Vision, DisplayHDR True Black 500 and a built-in colorimeter. Launch price on Dell.com was 2,599.99 dollars.",
+      "specs": {
+        "display": "31.5-inch 3840 x 2160 QD-OLED, 120 Hz",
+        "graphics": "99% DCI-P3, 94% Adobe RGB, built-in colorimeter"
+      },
+      "use_cases": ["photo and video grading", "design", "HDR content"],
+      "keywords": ["ultrasharp oled", "u3226q", "qd-oled", "color accurate monitor", "creative monitor", "colorimeter"],
+      "sources": [
+        "https://tftcentral.co.uk/news/dell-announce-the-ultrasharp-u3226q-a-32-4k-qd-oled-monitor-aimed-at-creative-professionals",
+        "https://www.dell.com/en-us/learn/events/lp/ces-2026-press-kit"
+      ]
+    },
+    {
+      "id": "ultrasharp-32-4k-tb-u3225qe",
+      "name": "Dell UltraSharp 32 4K Thunderbolt Hub Monitor (U3225QE)",
+      "family": "UltraSharp",
+      "kind": "productivity monitor with Thunderbolt hub",
+      "announced": "2025",
+      "status": "current",
+      "summary": "A 32-inch 4K IPS Black monitor at 120 Hz with a Thunderbolt 4 hub that charges a laptop at up to 140 watts, plus a KVM and Ethernet. It is a single-cable desk setup for professionals. Dell US listed it at 969.99 dollars.",
+      "specs": {
+        "display": "31.5-inch 4K IPS Black, 120 Hz, 3000:1, DisplayHDR 600"
+      },
+      "use_cases": ["single-cable docking", "office productivity", "photo work"],
+      "keywords": ["u3225qe", "ultrasharp 32", "4k monitor", "thunderbolt hub monitor", "ips black", "kvm"],
+      "sources": [
+        "https://www.dell.com/en-us/shop/high-performance/sac/monitors/performance-monitors",
+        "https://m.cdw.com/product/dell-ultrasharp-32-4k-thunderbolt-hub-monitor-u3225qe-led-monitor-4k/8298286"
+      ]
+    },
+    {
+      "id": "dell-pro-p-monitors-2026",
+      "name": "Dell Pro P monitors (2026)",
+      "family": "Dell Pro",
+      "kind": "commercial monitors",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "Dell Pro P is the commercial monitor line. The 2026 range includes 24, 27 and 34 inch USB-C hub models, plus webcam and conferencing versions with a 5 megapixel Sony camera, AI auto-framing and Windows Hello. Silent firmware updates finish up to 90 percent faster with no reboots.",
+      "specs": {
+        "display": "24 to 34 inch; P2726HE is FHD IPS up to 120 Hz"
+      },
+      "use_cases": ["office desks", "video meetings", "hot desking"],
+      "keywords": ["dell pro p monitor", "p3426web", "p2726deb", "p2726he", "conferencing monitor", "webcam monitor", "usb-c monitor"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-reimagines-commercial-pcs-with-new-sleek-and-powerful-designs.htm"
+      ]
+    },
+    {
+      "id": "dell-pro-webcams",
+      "name": "Dell Pro 7 Webcam 4K and Pro 5 Webcam 2K",
+      "family": "Dell Pro",
+      "kind": "webcam",
+      "announced": "2026-06",
+      "status": "current",
+      "summary": "Two enterprise webcams with Sony sensors, AI image processing and Windows Hello sign-in. The Pro 7 records 4K at 60 frames per second and lists at 199.99 dollars. They join the existing Pro 3 Webcam 2K.",
+      "specs": {},
+      "use_cases": ["video meetings", "secure sign-in", "hybrid work"],
+      "keywords": ["dell webcam", "wb726", "wb526", "4k webcam", "windows hello webcam", "pro 7 webcam"],
+      "sources": [
+        "https://tomshardware.com/peripherals/webcams/dell-pro-7-webcam-4k-review",
+        "https://itdaily.com/news/workplace/dell-launches-ai-powered-pro-webcams-for-hybrid-work/"
+      ]
+    },
+    {
+      "id": "dell-pro-tb5-smart-dock",
+      "name": "Dell Pro Thunderbolt 5 Smart Dock (SD25TB5)",
+      "family": "Dell Pro",
+      "kind": "docking station",
+      "announced": "2025",
+      "status": "current",
+      "summary": "Dell's first Thunderbolt 5 dock, delivering up to 300 watts to Dell laptops such as the Pro Max 16 and 18 Plus, and 240 watts to others. It drives up to four displays and adds 2.5 gigabit Ethernet and remotely scheduled firmware updates.",
+      "specs": {},
+      "use_cases": ["workstation docking", "multi-monitor desks", "IT-managed docks"],
+      "keywords": ["thunderbolt 5 dock", "sd25tb5", "dell dock", "smart dock", "docking station"],
+      "sources": [
+        "https://store.solidsolutions.co.uk/product/dell-pro-thunderbolt-5-smart-dock-sd25tb5/",
+        "https://www.cdw.com/product/dell-pro-tb5-smart-dock-sd25tb5/8467388"
+      ]
+    },
+    {
+      "id": "dell-pro-keyboards-mice-2026",
+      "name": "Dell Pro 5 and Pro 7 keyboards and mice",
+      "family": "Dell Pro",
+      "kind": "peripherals",
+      "announced": "2026-03",
+      "status": "current",
+      "summary": "New 2026 Dell Pro peripherals include the Pro 7 Slim Keyboard and Mouse with up to 48 months keyboard battery life, a Pro 7 Rechargeable Compact set that gets a day of use from a five second charge, and a Pro 5 wired fingerprint mouse.",
+      "specs": {},
+      "use_cases": ["office desks", "secure login"],
+      "keywords": ["dell keyboard", "dell mouse", "km726", "km746", "fingerprint mouse", "ms526c"],
+      "sources": [
+        "https://www.dell.com/en-us/dt/corporate/newsroom/announcements/detailpage.press-releases~usa~2026~03~dell-reimagines-commercial-pcs-with-new-sleek-and-powerful-designs.htm"
+      ]
+    },
+    {
+      "id": "dell-pro-ai-studio",
+      "name": "Dell Pro AI Studio",
+      "family": "Software",
+      "kind": "on-device AI developer toolkit",
+      "announced": "2025",
+      "status": "current",
+      "summary": "Dell Pro AI Studio is a toolkit for building and deploying AI apps that run locally on Dell AI PCs. It provides pre-validated models and runtimes for different chips, an OpenAI-compatible API, and ties into Hugging Face and Microsoft Intune. Dell claims it cuts development time by up to 75 percent.",
+      "specs": {},
+      "use_cases": ["deploying local AI apps", "NPU development", "keeping data on device"],
+      "keywords": ["pro ai studio", "ai studio", "on device ai", "npu", "local models", "openai compatible", "developer toolkit"],
+      "sources": [
+        "https://www.dell.com/en-us/blog/dell-pro-ai-studio-redefining-ai-development-deployment/",
+        "https://www.dell.com/en-uk/lp/dell-pro-ai-studio"
+      ]
+    },
+    {
+      "id": "dell-client-device-manager",
+      "name": "Dell Client Device Manager",
+      "family": "Software",
+      "kind": "PC fleet management",
+      "announced": "2025",
+      "status": "current",
+      "summary": "A single application for managing BIOS, driver and firmware updates on Dell PCs and docks, locally or remotely. It also verifies BIOS and firmware and detects BIOS vulnerabilities. Modules are delivered through the Dell Management Portal and Microsoft Intune.",
+      "specs": {},
+      "use_cases": ["fleet updates", "firmware security", "Intune shops"],
+      "keywords": ["client device manager", "dcdm", "dell management portal", "intune", "bios updates", "fleet management", "dell command"],
+      "sources": [
+        "https://www.delltechnologies.com/asset/en-us/solutions/business-solutions/educational-training/dell-client-device-manager-brochure.pdf",
+        "https://www.dell.com/command"
+      ]
+    },
+    {
+      "id": "prosupport-for-pcs",
+      "name": "ProSupport and ProSupport Plus for PCs",
+      "family": "Services",
+      "kind": "support service",
+      "announced": null,
+      "status": "current",
+      "summary": "ProSupport Plus is Dell's top PC support tier, with automated issue detection, 24/7 priority access to experts, next business day onsite repair and accidental damage coverage. It uses SupportAssist AI for self-healing and predictive hardware alerts.",
+      "specs": {},
+      "use_cases": ["business fleets", "reducing downtime", "accidental damage cover"],
+      "keywords": ["prosupport", "prosupport plus", "warranty", "onsite repair", "supportassist", "accidental damage"],
+      "sources": [
+        "https://www.dell.com/support/contents/en-ap/article/warranty/prosupport-suite-for-pcs",
+        "https://www.dell.com/en-us/shop/laptop-computers/spd/dellproplus14laptoppb14250"
+      ]
+    }
+  ]
+}

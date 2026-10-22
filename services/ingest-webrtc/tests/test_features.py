@@ -89,11 +89,12 @@ async def test_assistant_reply_renders_a_real_silent_tail_across_chunk_boundarie
 
     class Renderer:
         samples = 16000
+        lookahead_samples = 0
 
         def __init__(self):
             self.calls = []
 
-        async def render(self, pcm, reset, generation, motion):
+        async def render(self, pcm, reset, generation, motion, lookahead=None):
             self.calls.append((len(pcm), reset))
             values = [100 if np.any(pcm[i:i + 640]) else 0 for i in range(0, len(pcm), 640)]
             return np.asarray(values, np.uint8)[:, None, None, None].repeat(3, axis=3), 0.0
@@ -102,11 +103,11 @@ async def test_assistant_reply_renders_a_real_silent_tail_across_chunk_boundarie
     session.renderer = Renderer()
     session.timeline.add_idle(np.zeros((25, 1, 1, 3), np.uint8))
     try:
-        frames, audio, chunks = await session.render_reply_piece(np.ones(12000, np.int16), True, 0, True)
+        frames, audio, chunks = await session.render_reply_piece(np.ones(8000, np.int16), np.ones(24000, np.int16), True, 0, True)
         assert chunks == 2 and session.renderer.calls == [(16000, True), (4800, False)]
         assert set(np.unique(frames)) == {0, 100} and np.all(frames[-1] == 0)
         assert len(audio) == len(frames) * 48000 // 25 and np.all(audio[-4800:] == 0)
-        tail, silence, chunks = await session.render_reply_piece(np.zeros(0, np.int16), True, 0, False)
+        tail, silence, chunks = await session.render_reply_piece(np.zeros(0, np.int16), np.zeros(0, np.int16), True, 0, False)
         assert chunks == 1 and session.renderer.calls[-1] == (12800, False)
         assert np.all(tail == 0) and np.all(silence == 0)
     finally:
@@ -348,31 +349,35 @@ async def test_reply_observes_tts_completion_during_first_render(tmp_path, monke
     scheduled = []
     need = 26880  # one 1.12-second piece at 24 kHz
     pcm = base64.b64encode(np.ones(need, np.int16).tobytes()).decode()
+    # A streaming resampler holds back its filter delay until flushed: the first
+    # event carries a little extra so one whole renderer chunk is available.
+    first_pcm = base64.b64encode(np.ones(need + 96, np.int16).tobytes()).decode()
     class Response:
         async def __aenter__(self): return self
         async def __aexit__(self, *args): pass
         def raise_for_status(self): pass
         async def aiter_lines(self):
             yield json.dumps({"type": "reply", "text": "A complete short answer."})
-            yield json.dumps({"type": "audio", "pcm_b64": pcm})
+            yield json.dumps({"type": "audio", "pcm_b64": first_pcm})
             await started.wait()
             yield json.dumps({"type": "audio", "pcm_b64": pcm})
             yield json.dumps({"type": "audio", "pcm_b64": pcm})
     session.client = SimpleNamespace(stream=lambda *a, **k: Response())
-    session.renderer = SimpleNamespace(samples=17920, seconds=1.12, ratio=1.0, first_chunk_seconds=1.12)
-    async def render(piece, last, generation, reset, publish=None):
+    session.renderer = SimpleNamespace(samples=17920, seconds=1.12, ratio=1.0, first_chunk_seconds=1.12,
+                                       lookahead_samples=0, chunk_seconds=[])
+    async def render(piece, audio48, last, generation, reset, lookahead16=None, publish=None):
         calls.append((len(piece), last, reset))
         started.set()
         await asyncio.sleep(0)
         await asyncio.sleep(0)
-        return np.zeros((28, 1, 1, 3), np.uint8), np.ones(len(piece)*2, np.int16), 1
+        return np.zeros((28, 1, 1, 3), np.uint8), audio48, 1
     session.render_reply_piece = render
     session.timeline.last_end = lambda: 0  # no wall-clock playback wait in this scheduler test
     session.notify = lambda kind, **values: scheduled.append((len(calls), values)) if kind == "reply_scheduled" else None
     await session.reply(np.zeros(16000, np.int16), 0)
     assert scheduled[0][0] == 1
-    assert scheduled[0][1]["reply_seconds"] == pytest.approx(3.36)
-    assert sum(n for n, _, _ in calls) == 3 * need
+    assert scheduled[0][1]["reply_seconds"] == pytest.approx(3.36, abs=0.01)
+    assert sum(n for n, _, _ in calls) == pytest.approx((3 * need + 96) * 2 // 3, abs=4)  # renderer-rate samples
     assert session.metrics["renderer_errors"] == 0
 
 
@@ -410,8 +415,9 @@ async def test_reply_continues_silent_motion_until_a_real_pose_can_join(tmp_path
     published=[]
     class Renderer:
         samples=16000
+        lookahead_samples=0
         def __init__(self): self.calls=[]
-        async def render(self,pcm,reset,generation,motion):
+        async def render(self,pcm,reset,generation,motion,lookahead=None):
             self.calls.append((pcm.copy(),reset,motion))
             if len(self.calls)>2:
                 assert len(published)==len(self.calls)-2  # ready media precedes each extra GPU call
@@ -420,7 +426,7 @@ async def test_reply_continues_silent_motion_until_a_real_pose_can_join(tmp_path
     session.renderer=Renderer()
     loop=session.timeline.loop('front');loop.frames=np.zeros((25,1,1,3),np.uint8);loop.finalized=True;loop.wrap_blend=0
     try:
-        frames,audio,chunks=await session.render_reply_piece(np.ones(12000,np.int16),True,0,True,publish=lambda f,a:published.append((f,a)))
+        frames,audio,chunks=await session.render_reply_piece(np.ones(8000,np.int16),np.ones(24000,np.int16),True,0,True,publish=lambda f,a:published.append((f,a)))
         frames=np.concatenate([f for f,a in published]+[frames])
         audio=np.concatenate([a for f,a in published]+[audio])
         assert len(audio)==len(frames)*48000//25
