@@ -54,7 +54,7 @@ from pydantic import BaseModel, Field
 
 from .identity import owner, require
 from .teeth import tone as tone_teeth
-from .timeline import Timeline, glance_handoff, glance_profile, closest_anchor_end, closest_loop_end, head_start_required, motion_spikes, playback_wait, stable_idle_end
+from .timeline import Timeline, glance_handoff, glance_profile, blink_free, closest_anchor_end, closest_loop_end, head_start_required, motion_spikes, playback_wait, stable_idle_end
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 _sessions: dict = {}
@@ -98,9 +98,11 @@ JOIN_SEARCH_SECONDS = float(os.getenv("ASSISTANT_JOIN_SEARCH_SECONDS", "0.4"))
 EARLY_START_RATIO = float(os.getenv("ASSISTANT_EARLY_START_RATIO", "1.15"))
 # Test-only A/V sync markers (POST /assistant/sessions/{id}/sync-probe). Off in production.
 SYNC_PROBE = os.getenv("ASSISTANT_SYNC_PROBE", "0") == "1"
-# Prepared clips may be rendered several times and the calmest take kept (fewest lurch
-# frames). Off by default: best of 6 cut lurch frames only 56 -> 47 on the Oct 18 persona.
-CLIP_TAKES = max(1, int(os.getenv("ASSISTANT_CLIP_TAKES", "1")))
+# Prepared clips are rendered several times and the calmest take kept (fewest lurch
+# frames). Best of 6 cut lurch frames only 56 -> 47 on the Oct 18 persona, but 19 -> 6 on
+# Seamus's acknowledgements (Oct 22), where nearly all of them sit in the first 1.5 s.
+# Clips are cached, so this costs once per persona.
+CLIP_TAKES = max(1, int(os.getenv("ASSISTANT_CLIP_TAKES", "6")))
 # Speech that starts within this long after an utterance whose answer has not started yet
 # is joined to it and answered together (people pause mid-question).
 MERGE_SECONDS = float(os.getenv("ASSISTANT_MERGE_SECONDS", "8"))
@@ -750,6 +752,8 @@ class Assistant:
         engine = {} if self.engine == "xtts" else {"engine": self.engine}       # XTTS keeps its existing cache keys
         if engine and not (self.voice_digest or "").startswith("stock:"):
             engine["reference"] = RECORDED_REFERENCE       # cloning engines copy the person's own recording
+        if CLIP_TAKES > 1:
+            engine["takes"] = CLIP_TAKES                   # calmest of several renders: re-render single takes
         return self._fingerprint(kind="clip", speech_policy=SPEECH_POLICY, **engine, language=self.language, voice=self.voice or "", voice_digest=self.voice_digest,
                                  posed=WORKING_POSE if self.working_pose else None, tail_seconds=CLIP_TAIL_SECONDS)
 
@@ -911,6 +915,11 @@ class Assistant:
                 if refined:
                     loop.finalized, loop.wrap_blend = True, 0
                     self.metrics["bounded_listening_idle"] = True
+                    try:
+                        manifest = json.loads((path.parent / "listening" / "manifest.json").read_text())
+                        loop.joinable = blink_free(len(loop.frames), FPS, manifest.get("blink_times_seconds"))
+                    except (OSError, ValueError):
+                        loop.joinable = None
                 else:
                     self.stabilize_front_idle()
             return True
@@ -2001,9 +2010,17 @@ def _voice_digest(record: dict) -> str:
     return f"file:{path.name}"
 
 
+def _dead(session) -> bool:
+    """A session whose browser connection is gone (closed or failed) but was never ended."""
+    pc = getattr(session, "pc", None)
+    return bool(getattr(session, "closed", False) or (pc is not None and pc.connectionState in ("closed", "failed")))
+
+
 @router.post("/sessions")
 async def create(image: UploadFile | None = File(None), language: str = Form("en"), voice: str | None = Form(None),
                  persona_id: str | None = Form(None), voice_engine: str | None = Form(None)):
+    for stale in [s for s in list(_sessions.values()) if _dead(s)]:
+        await stale.close()                         # left behind by a browser that never said goodbye
     if len(_sessions) >= MAX_SESSIONS:
         raise HTTPException(429, "assistant capacity reached")
     await require_warm()
@@ -2123,7 +2140,9 @@ async def offer(identifier: str, body: Offer):
             print(json.dumps({"event": "assistant_connected", "session": session.id,
                               "video_codec": next((t.sender._rtp_codec.mimeType if getattr(t.sender, "_rtp_codec", None) else None
                                                    for t in pc.getTransceivers() if t.kind == "video"), None)}), flush=True)
-        if pc.connectionState == "failed":
+        if pc.connectionState in ("failed", "closed"):
+            # A tab closed or reloaded without ending the session leaves the connection
+            # "closed": free the slot, or every new session is refused at capacity.
             await session.close()
 
     from . import gpu_media

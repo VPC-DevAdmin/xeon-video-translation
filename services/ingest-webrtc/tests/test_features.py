@@ -438,3 +438,13 @@ async def test_reply_continues_silent_motion_until_a_real_pose_can_join(tmp_path
         assert session.renderer.calls[-1][1:] == (False,'reply:front')
     finally:
         await session.client.aclose()
+
+
+def test_sessions_with_a_gone_connection_are_dead():
+    from types import SimpleNamespace as NS
+    from app.assistant import _dead
+    assert _dead(NS(closed=False, pc=NS(connectionState="closed")))
+    assert _dead(NS(closed=False, pc=NS(connectionState="failed")))
+    assert _dead(NS(closed=True, pc=None))
+    assert not _dead(NS(closed=False, pc=NS(connectionState="connected")))
+    assert not _dead(NS(closed=False, pc=None))                     # still negotiating

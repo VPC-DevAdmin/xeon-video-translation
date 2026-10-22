@@ -513,3 +513,20 @@ def test_join_refinement_can_be_limited_to_allowed_loop_frames():
     assert round(tl.match_idle_start(71 / 25, target, max_wait=0.4) * 25) >= 76
     allowed = np.ones(100, bool); allowed[76:88] = False
     assert round(tl.match_idle_start(71 / 25, target, max_wait=0.4, allowed=allowed) * 25) < 76
+
+
+def test_clips_never_start_mid_blink():
+    from app.timeline import blink_free
+    values = np.arange(40, dtype=np.uint8)[:, None, None, None]
+    tl = Timeline(fps=25, idle_frames=values)
+    loop = tl.loop("front")
+    loop.finalized, loop.wrap_blend = True, 0
+    loop.joinable = blink_free(40, 25, [0.2])                   # blink: frames 3-13 are off limits
+    assert not loop.joinable[3:14].any() and loop.joinable[14]
+    tl.frame_at(0)
+    def loop_frame(at):                                         # the loop frame the join is judged on
+        return (loop.cursor + round(at * 25) - 1 - tl._last_index) % 40
+    start = tl.match_idle_start(.16, values[5])                 # the closest look (frame 5) is mid-blink
+    assert loop.joinable[loop_frame(start)] and start <= .16 + .5 + 1e-9
+    loop.joinable = None
+    assert loop_frame(tl.match_idle_start(.16, values[5])) == 5      # without a mask: the closest frame

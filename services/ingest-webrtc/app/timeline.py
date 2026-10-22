@@ -114,6 +114,16 @@ def closest_loop_end(frames, loop_frames, first: int, step: int = 8):
     return best, distance
 
 
+def blink_free(frame_count: int, fps: int, blink_seconds, before: int = 2, length: int = 11) -> np.ndarray:
+    """Per-frame mask of a listening loop: False from `before` frames ahead of each blink
+    to the end of the blink (closure in 2, held 1, reopened over 4, plus margin)."""
+    mask = np.ones(frame_count, bool)
+    for at in blink_seconds or []:
+        start = int(round(float(at) * fps)) - before
+        mask[max(0, start): max(0, start + length)] = False
+    return mask
+
+
 def motion_spikes(frames, threshold: float = 4.0, step: int = 4) -> tuple[int, float]:
     """(frames whose sampled change from the previous frame exceeds `threshold`, largest
     change). FlashHead's speech takes sometimes lurch: the head jerks and the face smears
@@ -162,6 +172,7 @@ class IdleLoop:
         self.cursor = 0
         self.finalized = False
         self.wrap_blend = 2
+        self.joinable = None            # per frame: may a clip start here (False mid-blink)
 
     @property
     def ready(self) -> bool:
@@ -369,7 +380,8 @@ class Timeline:
         self._last_clip_start = None
         return self.generation
 
-    def match_idle_start(self, earliest: float, target, max_wait: float = 0.2, allowed=None) -> float:
+    def match_idle_start(self, earliest: float, target, max_wait: float = 0.2, allowed=None,
+                         blink_wait: float = 0.5) -> float:
         """Choose a nearby join while the existing loop continues at normal speed.
 
         Never skip/retime speech, seek the active loop, or hold a frame. Search
@@ -388,6 +400,10 @@ class Timeline:
             return earliest                              # the planned start already lands on the jump's rest frame
         if loop.frames.shape[1:] != np.asarray(target).shape:
             return earliest
+        if allowed is None and loop.joinable is not None and len(loop.joinable) == len(loop.frames):
+            # Never cut into a clip mid-blink: half-closed lids snap open with the clip's
+            # first frame. The masked stretch is 0.44 s, so look a little further ahead.
+            allowed, max_wait = loop.joinable, max(max_wait, blink_wait)
         first = max(self._last_index + 1, math.ceil(earliest * self.fps))
         last = math.floor((earliest + max_wait) * self.fps)
         best, score = None, float("inf")
