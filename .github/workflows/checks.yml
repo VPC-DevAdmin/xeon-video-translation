@@ -8,6 +8,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -e ./shared -r backend/requirements-test.txt
       - run: python -m pytest shared/tests backend/tests services/lipsync-latentsync/tests tests/research -q
   webrtc:

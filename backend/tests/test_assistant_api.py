@@ -140,7 +140,8 @@ def test_style_gate_resynthesizes_a_drifted_take_and_keeps_the_closest(monkeypat
     """Right words, wrong delivery: a take whose style latent drifts from the persona is
     re-synthesized; if all drift, the closest is used rather than failing the turn."""
     import sys
-    import torch
+    import pytest
+    torch = pytest.importorskip("torch")          # real tensors: the gate compares style latents
     from contextlib import nullcontext
     sentence = "Paint samples are in aisle twelve."
     reference = torch.ones(1, 32, 4)
@@ -186,6 +187,9 @@ def test_external_engine_takes_are_verified_without_the_xtts_style_gate(monkeypa
     from types import SimpleNamespace
     import numpy as np
     from app.api import assistant
+    import sys
+    from contextlib import nullcontext
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(inference_mode=nullcontext))   # policy only, no model
     calls = []
 
     def synth(attempt):
@@ -291,6 +295,9 @@ def test_closest_take_is_spoken_rather_than_dropping_the_reply(monkeypatch):
     import numpy as np
     from types import SimpleNamespace
     from app.api import assistant
+    import sys
+    from contextlib import nullcontext
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(inference_mode=nullcontext))   # policy only, no model
     texts = iter(["Use the wrong primer here today please.", "Use the zinser primer in aisle one bay nine."])
     last = {}
     def heard(*a, **k):

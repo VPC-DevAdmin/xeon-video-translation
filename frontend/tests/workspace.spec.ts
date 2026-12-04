@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-const output='/Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/aurora-project-ui';
+const output=path.resolve('test-results','screens','aurora-project-ui');
 test.beforeEach(async({request})=>{await request.post('http://127.0.0.1:18088/__reset');});
 for (const viewport of [{name:'desktop',width:1440,height:1000},{name:'mobile',width:390,height:844}]) {
   test(`Aurora navigation and layouts at ${viewport.name}`, async({page})=>{

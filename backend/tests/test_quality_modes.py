@@ -131,7 +131,8 @@ def test_tbdub_forwards_tracking_and_core_without_legacy_controls(tmp_path,monke
     from app.pipeline._lipsync import tbdub_client
     out=tmp_path/'out.mp4';out.write_bytes(b'video')
     contract={'checkpoint_sha256':tbdub_client.CHECKPOINT_SHA256,'source_revision':tbdub_client.SOURCE_REVISION,
-              'steps':2,'variant':'student','cpu_offload':False}
+              'steps':2,'variant':'student','cpu_offload':False,
+              'compositing_policy':tbdub_client.COMPOSITING_POLICY,'face_parser':{'device':'cuda'}}
     calls=[]
     def respond(req,**kw):
         response=MagicMock()

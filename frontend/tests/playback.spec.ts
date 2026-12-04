@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const fixture = 'http://127.0.0.1:18088';
 const media = path.join(os.tmpdir(), 'polyglot-playback-e2e');
-const output = '/Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/playback-ui-oct10';
+const output = path.resolve('test-results','screens','playback-ui-oct10');
 // Real, synthetic HLS media exercises browser playback, never GPU output.
 test.beforeAll(() => {
   fs.mkdirSync(media, {recursive:true}); fs.mkdirSync(output, {recursive:true});
