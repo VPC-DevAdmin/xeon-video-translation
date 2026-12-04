@@ -20,7 +20,7 @@ def apply_patch(req):
     if req.start_frame + req.frames > count or req.patch_start_frame + req.frames > len(patch):
         raise ValueError('Patch frame range exceeds its source')
     x, y, size = req.roi
-    if min(x,y) < 0 or size < 2 or x+size > info['width'] or y+size > info['height']:
+    if size < 2 or x >= info['width'] or y >= info['height'] or x+size <= 0 or y+size <= 0:
         raise ValueError('Patch crop is outside the video')
     # The primary face must remain intact when two presenters speak in turn.
     if req.primary_roi is not None:

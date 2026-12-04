@@ -33,10 +33,15 @@ def select_roi(tracks, identity, offset, count, width, height):
     centers = eyes + np.array([0, .55 * distance])
     center = (centers.min(axis=0) + centers.max(axis=0)) / 2
     size = int(math.ceil(max(128, 6 * distance, np.ptp(centers, axis=0).max() + 5 * distance) / 2) * 2)
-    if size > min(width, height):
-        raise ValueError('Face movement cannot fit a stable crop; split this shot into shorter windows')
-    x = int(np.clip(round(center[0] - size/2), 0, width-size))
-    y = int(np.clip(round(center[1] - size/2), 0, height-size))
+    if size > 2 * min(width, height):
+        raise ValueError('Face is too close or moves too far for a stable crop; move back or split this shot')
+    def place(centre, extent):
+        if size <= extent:
+            return int(np.clip(round(centre - size/2), 0, extent-size))
+        # A close-up needs a crop wider than the frame. Keep the model's framing
+        # (the face centred at its trained scale); the renderer pads past the edge.
+        return int(round(centre - size/2))
+    x, y = place(center[0], width), place(center[1], height)
     # All mouth/eye motion must stay well inside the fixed outer blend border.
     margin = 32  # fixed 24px feather plus an 8px safety margin
     if (points[visible] < np.array([x+margin, y+margin])).any() or (points[visible] > np.array([x+size-margin, y+size-margin])).any():

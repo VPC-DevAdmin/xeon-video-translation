@@ -39,16 +39,37 @@ def composite(source, generated, roi, feather=24):
     x,y,size=roi
     if source.ndim!=4 or generated.ndim!=4 or source.shape[1]!=3 or generated.shape[1]!=3 or source.shape[0]!=generated.shape[0] or source.device!=generated.device:
         raise ValueError('Expected matching NCHW RGB batches on the same device')
-    if min(x,y)<0 or size<2 or x+size>source.shape[-1] or y+size>source.shape[-2] or not 0<feather<size/2:
+    height,width=source.shape[-2:]
+    left,top,right,bottom=max(0,x),max(0,y),min(width,x+size),min(height,y+size)
+    if size<2 or left>=right or top>=bottom or not 0<feather<size/2:
         raise ValueError('Invalid square crop or feather')
     ramp=torch.arange(size,device=source.device,dtype=torch.float32)
     ramp=torch.minimum(ramp,size-1-ramp).div(feather).clamp(0,1)
     mask=torch.minimum(ramp[:,None],ramp[None,:])[None,None]
     resized=F.interpolate(generated.float(),size=(size,size),mode='bilinear',align_corners=False,antialias=True)
     output=source.clone()
-    region=source[:,:,y:y+size,x:x+size].float()
-    output[:,:,y:y+size,x:x+size]=(resized*mask+region*(1-mask)).round().clamp(0,255).to(source.dtype)
+    # A crop may extend past the frame (close-up faces): only its in-frame part is written.
+    resized=resized[:,:,top-y:bottom-y,left-x:right-x]
+    mask=mask[:,:,top-y:bottom-y,left-x:right-x]
+    region=source[:,:,top:bottom,left:right].float()
+    output[:,:,top:bottom,left:right]=(resized*mask+region*(1-mask)).round().clamp(0,255).to(source.dtype)
     return output
+
+
+def crop_square(frames, roi):
+    """Square crop that may extend past the frame; pixels outside mirror the frame edge."""
+    import torch.nn.functional as F
+    x,y,size=roi
+    height,width=frames.shape[-2:]
+    left,top,right,bottom=max(0,x),max(0,y),min(width,x+size),min(height,y+size)
+    if size<2 or left>=right or top>=bottom:
+        raise ValueError('Invalid square crop')
+    inner=frames[:,:,top:bottom,left:right]
+    pad=(left-x,x+size-right,top-y,y+size-bottom)
+    if not any(pad):
+        return inner
+    mirrored=max(pad[0],pad[1])<inner.shape[-1] and max(pad[2],pad[3])<inner.shape[-2]
+    return F.pad(inner.float(),pad,mode='reflect' if mirrored else 'replicate')
 
 
 def preprocess_video(video, torch_dtype, device, min_value=-1, max_value=1, pattern='B C T H W'):
@@ -66,8 +87,10 @@ def copy_face_patch(source, patch, roi):
     if (source.ndim != 4 or source.shape != patch.shape or source.shape[1] != 3
             or source.device != patch.device or source.dtype != patch.dtype):
         raise ValueError('Expected matching full-scene RGB batches')
-    if min(x, y) < 0 or size < 2 or x + size > source.shape[-1] or y + size > source.shape[-2]:
+    height, width = source.shape[-2:]
+    left, top, right, bottom = max(0, x), max(0, y), min(width, x + size), min(height, y + size)
+    if size < 2 or left >= right or top >= bottom:
         raise ValueError('Patch crop is outside the video')
     result = source.clone()
-    result[:, :, y:y+size, x:x+size] = patch[:, :, y:y+size, x:x+size]
+    result[:, :, top:bottom, left:right] = patch[:, :, top:bottom, left:right]
     return result

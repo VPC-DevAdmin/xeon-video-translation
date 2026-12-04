@@ -10,7 +10,7 @@ from functools import lru_cache
 from fractions import Fraction
 
 from .geometry import select_roi
-from .tensors import match_color, composite, preprocess_video
+from .tensors import match_color, composite, preprocess_video, crop_square
 
 SOURCE_REVISION = '19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3'
 POLICY = 'tbdub-student-gpu-v3'
@@ -151,7 +151,7 @@ class Engine:
                 while prepared_count<count:
                     tensor=dec.read(min(4,count-prepared_count))
                     if tensor.device.type!='cuda' or tensor.shape[1]!=3: raise RuntimeError('NVDEC did not return CUDA planar RGB')
-                    crop=F.interpolate(tensor[:,:,y:y+size,x:x+size].float(),size=(512,512),mode='bilinear',align_corners=False,antialias=True)
+                    crop=F.interpolate(crop_square(tensor,roi).float(),size=(512,512),mode='bilinear',align_corners=False,antialias=True)
                     crop_batches.append(crop.round().clamp(0,255).byte())
                     prepared_count+=len(tensor)
                 crops=torch.cat(crop_batches,dim=0)

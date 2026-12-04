@@ -189,7 +189,10 @@ def _cut_frames(video: Path, left: float, right: float, video_seconds: float, ou
     seek = min(left, max(0.0, video_seconds - 0.08))
     encode(["-ss", seek, "-i", video, "-an", "-vf",
             f"fps={FPS},tpad=stop_mode=clone:stop_duration={span},trim=end_frame={round(span * FPS)},setpts=PTS-STARTPTS",
-            "-r", FPS, "-fps_mode", "cfr"], out, lossless=lossless)
+            "-r", FPS, "-fps_mode", "cfr",
+            # Same time base as the renderer's pieces: the final stream-copy join
+            # misreads timestamps when pieces disagree (a 30 s clip became 211 s).
+            "-video_track_timescale", "90000"], out, lossless=lossless)
 
 
 def _cut_audio(audio: Path, left: float, span: float, out: Path, rate: int = 24000) -> None:

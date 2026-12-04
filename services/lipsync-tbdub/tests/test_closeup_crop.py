@@ -1,0 +1,59 @@
+"""Close-up faces: the crop may extend past the frame and is mirror padded."""
+import importlib.util
+from pathlib import Path
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")
+APP = Path(__file__).resolve().parents[1] / "app"
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(f"tbdub_{name}", APP / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+tensors, geometry = load("tensors"), load("geometry")
+
+
+def tracks(eye_distance, cx, cy, frames=50):
+    d = eye_distance
+    face = [[cx - d/2, cy], [cx + d/2, cy], [cx, cy + .6*d], [cx - .35*d, cy + 1.1*d], [cx + .35*d, cy + 1.1*d]]
+    return {"fps": 25, "frames": frames, "people": [{"id": 0, "presence": 1.0}],
+            "landmarks": np.tile(np.array(face, float), (1, frames, 1, 1)), "visible": np.ones((1, frames))}
+
+
+def test_ordinary_framing_keeps_an_in_frame_crop():
+    (x, y, size), identity, presence = geometry.select_roi(tracks(100, 960, 500), None, 0, 50, 1920, 1080)
+    assert size == 600 and 0 <= x and x + size <= 1920 and 0 <= y and y + size <= 1080
+
+
+def test_phone_selfie_gets_a_crop_wider_than_the_frame_centred_on_the_face():
+    (x, y, size), _, _ = geometry.select_roi(tracks(260, 540, 800), None, 0, 50, 1080, 1920)
+    assert size == 1560 and x < 0 and x + size > 1080 and abs(x + size/2 - 540) <= 1
+    assert 0 <= y and y + size <= 1920                     # the tall axis still fits
+
+
+def test_a_face_filling_the_frame_is_still_refused():
+    with pytest.raises(ValueError, match="too close"):
+        geometry.select_roi(tracks(420, 540, 800), None, 0, 50, 1080, 1920)
+
+
+def test_padded_crop_mirrors_the_edge_and_composite_writes_only_inside_the_frame():
+    torch.manual_seed(0)
+    source = torch.randint(0, 256, (2, 3, 300, 200), dtype=torch.uint8)
+    generated = torch.randint(0, 256, (2, 3, 512, 512), dtype=torch.uint8)
+    inside = [20, 60, 160]
+    assert torch.equal(tensors.crop_square(source, inside), source[:, :, 60:220, 20:180])
+    roi = [-40, 60, 280]                                   # wider than the 200 px frame, taller than what is left
+    crop = tensors.crop_square(source, roi)
+    assert crop.shape[-2:] == (280, 280)
+    assert torch.equal(crop[:, :, :240, 40:240].byte(), source[:, :, 60:300, :])
+    assert torch.equal(crop[:, :, :240, 39].byte(), source[:, :, 60:300, 1])       # mirrored, not smeared
+    output = tensors.composite(source, generated, roi)
+    assert output.shape == source.shape and torch.equal(output[:, :, :60], source[:, :, :60])
+    assert not torch.equal(output[:, :, 150, 0], source[:, :, 150, 0])             # the frame edge is rendered
+    patched = tensors.copy_face_patch(source, source.flip(0), roi)
+    assert torch.equal(patched[:, :, 60:], source.flip(0)[:, :, 60:]) and torch.equal(patched[:, :, :60], source[:, :, :60])
