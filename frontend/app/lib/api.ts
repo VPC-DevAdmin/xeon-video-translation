@@ -71,7 +71,7 @@ export async function createJob(
       } catch { throw new Error("The saved pronunciation profile is invalid. Update it in Translation studio."); }
     }
   }
-  fd.append("options_json", JSON.stringify({ pronunciations: pronunciations || {}, speech_style: opts.speech_style || "neutral", voice_conditioning: opts.voice_conditioning || "cross_lingual", translation_profile: opts.mode === "quality" ? "quality" : "fast" }));
+  fd.append("options_json", JSON.stringify({ pronunciations: pronunciations || {}, speech_style: opts.speech_style || "neutral", voice_conditioning: opts.voice_conditioning || "cross_lingual", translation_profile: opts.mode === "fast" || opts.mode === "dub" ? "fast" : "quality" }));
   if (opts.mode) fd.append("mode", opts.mode);
   if (opts.source_language) fd.append("source_language", opts.source_language);
   if (opts.lipsync_backend) fd.append("lipsync_backend", opts.lipsync_backend);

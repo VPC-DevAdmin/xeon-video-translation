@@ -44,15 +44,63 @@ def articulated_text(text):
     return re.sub(r"(?<=\w)\s+(de|con|del|with|from|at)\s+(?=[A-ZÀ-ÖØ-Þ])", r", \1 ", text)
 
 
+def spell_codes(text, language):
+    """Product codes such as XE7740 or R770 as they are said aloud: the letters,
+    then the digits in pairs ("XE seventy-seven forty"), which is how people and
+    the voice model read them. Round numbers (R700, 6000) are left to be read as
+    ordinary numbers. Applied to both the script and the recognizer's text, so a
+    code written as digits and the same code heard as words compare equal."""
+    try:
+        from num2words import num2words
+    except ImportError:
+        return text
+    lang = (language or "en").lower()
+
+    def say(n):
+        try:
+            return num2words(n, lang=lang)
+        except Exception:
+            return num2words(n, lang="en")
+
+    def code(match):
+        letters, digits = match.group(1), match.group(2)
+        if set(digits[1:]) == {"0"}:
+            return match.group(0)
+        head, tail = digits[:-2], digits[-2:]
+        last = say(int(tail)) if int(tail) >= 10 else f"{say(0)} {say(int(tail))}"
+        return f"{letters} {say(int(head))} {last}"
+
+    return re.sub(r"(?<![\w])([A-Za-z]{1,4})[- ]?(\d{3,4})(?!\d)", code, text)
+
+
 def normalized(text, language):
     from .tts import _spell_numbers
-    value = _spell_numbers(unicodedata.normalize("NFKC", text), language)
+    value = _spell_numbers(spell_codes(unicodedata.normalize("NFKC", text), language), language)
     # The same spoken word is commonly written OK, okay or okey. This is
     # spelling equivalence, not a fuzzy match or a semantic word substitution.
     if language in {"en", "es"}:
         value = re.sub(r"\bok(?:ay|ey)?\b", "okay", value, flags=re.IGNORECASE)
     # Ignore punctuation/compound spacing, but retain every letter and number.
     return "".join(c for c in value.casefold() if c.isalnum())
+
+
+def closeness(expected, heard, language):
+    """0..1 similarity of what was heard to the script, after the same
+    normalisation the exact check uses."""
+    from difflib import SequenceMatcher
+    want = normalized(expected, language)
+    return SequenceMatcher(None, want, normalized(heard, language)).ratio() if want else 0.0
+
+
+def accept_near(verification, expected, language):
+    """A failed exact check upgraded to a reviewed pass when the recognizer
+    heard nearly the script (a name spelled by ear, a code read differently)."""
+    if verification.get("passed") is True:
+        return verification
+    ratio = closeness(expected, verification["qwen"]["text"], language)
+    if ratio < settings.tts_near_match_ratio:
+        return verification
+    return {**verification, "passed": True, "review_required": True, "reason": "near_match", "closeness": round(ratio, 4)}
 
 
 def recognize(path, language):
@@ -191,6 +239,22 @@ def select(root, key, output, text, language, reference, generate, score, *, qua
         if index + 1 >= desired and any(eligible(r) and (not evaluate or
             r['automatic_quality'].get('timing_passed') is True) for r in rows):
             break
+    if rows and not any(r["verification"]["passed"] for r in rows):
+        # Every take was heard as something other than the exact script. Names
+        # the recognizer spells by ear ("Xeon" as "Cion") cause this on correct
+        # speech, and a job with no audio is worse than one flagged for a listen:
+        # keep the take the recognizer heard closest to the script, if it is
+        # close, and mark it for review.
+        near = max(rows, key=lambda r: (closeness(text, r["verification"]["qwen"]["text"], language), -r["candidate"]))
+        upgraded = accept_near(near["verification"], text, language)
+        if upgraded["passed"] is True:
+            near["verification"] = upgraded
+            path = root / near["file"]
+            value = float(score(path))
+            near["score"] = value if math.isfinite(value) else None
+            if evaluate:
+                near["automatic_quality"] = evaluate(path)
+            path.with_suffix(".evidence.json").write_text(json.dumps(near, ensure_ascii=False, indent=2))
     ranking = [{**r, "score": r["score"]} for r in rows if eligible(r)]
     ready = [r for r in ranking if r['automatic_quality'].get('timing_passed') is True] if evaluate else []
     if ready:

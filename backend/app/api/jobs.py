@@ -105,8 +105,11 @@ async def create_job(
         raise HTTPException(503, "this service is reserved for avatar speech")
     if mode is not None and mode not in MODES:
         raise HTTPException(400, "unsupported mode")
+    # Quality is the default. Streaming also uses the Quality script and voice
+    # (speech fitted to the length of the original), delivered span by span.
+    mode = mode or "quality"
     preset = MODES.get(mode, {})
-    options["translation_profile"] = "quality" if mode == "quality" else "fast"
+    options["translation_profile"] = "quality" if mode in ("quality", "stream") else "fast"
     lipsync_backend = lipsync_backend or preset.get("lipsync_backend")
     tts_backend = tts_backend or preset.get("tts_backend")
     from ..options import quality_voice

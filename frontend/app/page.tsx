@@ -21,7 +21,7 @@ import {
 export default function HomePage() {
   const [file, setFile] = useState<File | null>(null);
   const [target, setTarget] = useState("es");
-  const [mode, setMode] = useState<"stream" | "fast" | "quality" | "dub">("stream");
+  const [mode, setMode] = useState<"stream" | "fast" | "quality" | "dub">("quality");
   const [ttsBackend, setTtsBackend] = useState<TtsBackend>("auto");
   const [voiceConditioning, setVoiceConditioning] = useState<"cross_lingual" | "in_context">("in_context");
   const [speechStyle, setSpeechStyle] = useState<"neutral" | "conversational">("neutral");

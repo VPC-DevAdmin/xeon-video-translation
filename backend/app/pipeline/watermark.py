@@ -70,7 +70,10 @@ def _encoder_args(encoder: str) -> list[str]:
     and encodes 1080p at several hundred fps on a data-centre GPU.
     """
     if encoder == "h264_nvenc":
-        return ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "20",
+        # The delivered file is the fourth lossy generation (window cut, render,
+        # trim, this). CQ 20 visibly softened fine texture across the whole
+        # frame; CQ 16 with the high-quality tune matches the earlier stages.
+        return ["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", "16",
                 "-b:v", "0", "-pix_fmt", "yuv420p"]
     return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20"]
 

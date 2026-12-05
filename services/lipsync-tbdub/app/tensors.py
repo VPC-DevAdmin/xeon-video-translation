@@ -72,7 +72,11 @@ def composite(source, generated, roi, feather=24, lower_face=None):
         resolution=min(size,512)
         face=lower_face_mask(lower_face,roi,resolution,source.device)
         mask=mask*F.interpolate(face,size=(size,size),mode='bilinear',align_corners=False)
-    resized=F.interpolate(generated.float(),size=(size,size),mode='bilinear',align_corners=False,antialias=True)
+    # Enlarging: bicubic keeps edges crisper than bilinear. Reducing: antialiased bilinear as before.
+    if size>generated.shape[-1]:
+        resized=F.interpolate(generated.float(),size=(size,size),mode='bicubic',align_corners=False).clamp(0,255)
+    else:
+        resized=F.interpolate(generated.float(),size=(size,size),mode='bilinear',align_corners=False,antialias=True)
     output=source.clone()
     # A crop may extend past the frame (close-up faces): only its in-frame part is written.
     resized=resized[:,:,top-y:bottom-y,left-x:right-x]

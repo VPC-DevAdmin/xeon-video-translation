@@ -199,6 +199,12 @@ class Settings(BaseSettings):
     tts_speech_qc_timeout_seconds: int = Field(180, ge=10)
     tts_quality_candidates: int = Field(3, ge=2, le=5)
     tts_candidate_retry_budget: int = Field(3, ge=0, le=6)
+    # When no take is heard exactly as scripted, accept the closest one at or above this
+    # similarity (flagged for review) instead of failing the job. 1.0 disables it.
+    tts_near_match_ratio: float = Field(0.9, ge=0.5, le=1.0)
+    # True: a delivered line outside the timing or screening tolerances fails the job.
+    # False (default): the job completes and delivery_review.json records the lines to review.
+    delivery_gate_strict: bool = False
     tts_moss_timeout_seconds: int = Field(600, ge=30)
     tts_moss_revision: str = "cdd3b911b1585e3f2dbc7775ef10f9926f58850a"
     # F5-TTS checkpoint to use. The default multilingual base supports EN/ZH

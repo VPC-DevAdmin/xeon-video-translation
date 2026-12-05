@@ -1349,7 +1349,7 @@ def _synthesize_per_segment(
 
             def generate_take(value, destination=None, *, natural_duration=False):
                 destination = destination or path
-                spoken = speech_candidates.spoken_text(value, options.get("pronunciations", {}))
+                spoken = speech_candidates.spell_codes(speech_candidates.spoken_text(value, options.get("pronunciations", {})), target_language)
                 if backend == "xtts":
                     extra = {"voice": voice} if voice else {}
                     if take_speed["value"]:
@@ -1458,7 +1458,7 @@ def _synthesize_per_segment(
             cleanup_attempt = 0
             while True:
                 verified = (
-                    True if bank_enabled else _trim_tail_via_whisper(path, target_language, speech_candidates.spoken_text(text, options.get("pronunciations", {})))
+                    True if bank_enabled else _trim_tail_via_whisper(path, target_language, speech_candidates.spell_codes(speech_candidates.spoken_text(text, options.get("pronunciations", {})), target_language))
                     if backend in {"xtts", "cosyvoice3", "moss"} or _probe_duration(path) > available
                     else None
                 )
@@ -1608,7 +1608,7 @@ def _synthesize_per_segment(
                                                "accepted": False, "reason": str(exc)})
                             continue
                         # Changed wording always needs content verification, for every engine.
-                        verified = True if bank_enabled else _trim_tail_via_whisper(path, target_language, speech_candidates.spoken_text(text, options.get("pronunciations", {})))
+                        verified = True if bank_enabled else _trim_tail_via_whisper(path, target_language, speech_candidates.spell_codes(speech_candidates.spoken_text(text, options.get("pronunciations", {})), target_language))
                         if verified is not True:
                             adaptation.append({"kind": "shorter_wording", "text": text,
                                                "accepted": False, "reason": "content_unverified"})
@@ -1680,7 +1680,7 @@ def _synthesize_per_segment(
                     "speaker_similarity": _speaker_similarity(path, speaker_embedding) if speaker_embedding is not None else None,
                     "ceiling": ceiling,
                     "text": text,
-                    "spoken_text": speech_candidates.spoken_text(text, options.get("pronunciations", {})),
+                    "spoken_text": speech_candidates.spell_codes(speech_candidates.spoken_text(text, options.get("pronunciations", {})), target_language),
                     "speech_bank": bank_reports.get(digest(path)) if bank_enabled else None,
                     "source_seconds": source_seconds,
                     "native_duration_target_seconds": _moss_duration_target(segment, text, match_timing) if backend == "moss" else None,
@@ -1756,7 +1756,8 @@ def _synthesize_per_segment(
             if bank_enabled:
                 # Fit can change articulation. Check the complete fitted waveform
                 # again, without changing any word or trusting aligner boundaries.
-                final_verification = speech_candidates.verify(path, target_language, t["spoken_text"])
+                final_verification = speech_candidates.accept_near(
+                    speech_candidates.verify(path, target_language, t["spoken_text"]), t["spoken_text"], target_language)
                 if final_verification["passed"] is not True:
                     raise TTSError(f"segment {t['segment'] + 1}: final fitted speech failed content verification")
                 t["final_verification"] = final_verification
