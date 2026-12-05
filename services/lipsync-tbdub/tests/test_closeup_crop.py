@@ -57,3 +57,23 @@ def test_padded_crop_mirrors_the_edge_and_composite_writes_only_inside_the_frame
     assert not torch.equal(output[:, :, 150, 0], source[:, :, 150, 0])             # the frame edge is rendered
     patched = tensors.copy_face_patch(source, source.flip(0), roi)
     assert torch.equal(patched[:, :, 60:], source.flip(0)[:, :, 60:]) and torch.equal(patched[:, :, :60], source[:, :, :60])
+
+
+def test_closeup_paste_keeps_upper_face_pixels():
+    import torch
+    from app.tensors import composite
+    from app.geometry import lower_face
+    tracks = {'frames': 2, 'fps': 25,
+              'landmarks': [[[[400., 800.], [700., 800.], [550., 1010.]]] * 2],
+              'visible': [[1., 1.]]}
+    discs = lower_face(tracks, 0, 0, 2)
+    assert discs[0][0] == 550 and abs(discs[0][1] - 1190) < 1e-6 and abs(discs[0][2] - 330) < 1e-6
+    source = torch.full((2, 3, 1920, 1080), 200, dtype=torch.uint8)
+    generated = torch.zeros((2, 3, 512, 512), dtype=torch.uint8)
+    out = composite(source, generated, [-350, 70, 1800], lower_face=discs)
+    assert int(out[0, 0, 800, 400]) == 200          # eye: untouched source
+    assert int(out[0, 0, 300, 540]) == 200          # hair/forehead: untouched
+    assert int(out[0, 0, 1190, 550]) == 0           # mouth: the render
+    assert 0 < int(out[0, 0, 1190 - 290, 550]) < 200  # soft rim
+    whole = composite(source, generated, [-350, 70, 1800])
+    assert int(whole[0, 0, 800, 400]) == 0          # previous behaviour without the disc

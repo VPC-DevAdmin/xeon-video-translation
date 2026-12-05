@@ -55,3 +55,33 @@ def select_roi(tracks, identity, offset, count, width, height):
         if (inside & other_visible).any():
             raise ValueError('Crop contains another presenter; review the shot before rendering')
     return [x, y, size], identity, float(visible.mean())
+
+
+def lower_face(tracks, identity, offset, count):
+    """Per-frame (centre x, centre y, radius) of a disc covering mouth and jaw.
+
+    Built from the eyes and nose: the centre sits 1.3 eye distances below the
+    eyes along the face's own axis and the radius is 1.1 eye distances, which
+    spans mid-nose to below an open jaw. Positions are averaged over five frames
+    so the blend edge does not jitter. Frames without a visible face get radius
+    zero, meaning "use the whole crop".
+    """
+    points = np.asarray(tracks['landmarks'][identity], dtype=np.float64)
+    visible = np.asarray(tracks['visible'][identity]) > .5
+    if offset + count == tracks['frames'] + 1:
+        points = np.concatenate([points, points[-1:]], axis=0)
+        visible = np.concatenate([visible, visible[-1:]], axis=0)
+    points, visible = points[offset:offset+count], visible[offset:offset+count]
+    eyes = points[:, :2].mean(axis=1)
+    distance = np.linalg.norm(points[:, 0] - points[:, 1], axis=1)
+    down = points[:, 2] - eyes
+    down /= np.maximum(np.linalg.norm(down, axis=1, keepdims=True), 1e-6)
+    discs = np.concatenate([eyes + 1.3 * distance[:, None] * down, 1.1 * distance[:, None]], axis=1)
+    discs[~visible] = np.nan
+    smoothed = np.zeros_like(discs)
+    for i in range(count):
+        near = discs[max(0, i-2):i+3]
+        near = near[np.isfinite(near).all(axis=1)]
+        if visible[i] and len(near):
+            smoothed[i] = near.mean(axis=0)
+    return smoothed.tolist()

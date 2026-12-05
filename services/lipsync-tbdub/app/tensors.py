@@ -33,7 +33,26 @@ def match_color(generated, reference):
     return lab_to_rgb(corrected)
 
 
-def composite(source, generated, roi, feather=24):
+def lower_face_mask(lower_face, roi, resolution, device):
+    """Soft disc over the mouth and jaw of each frame, in crop pixels at `resolution`.
+
+    `lower_face` holds one (centre x, centre y, radius) per frame in source-frame
+    pixels; a radius of zero keeps the whole crop. The disc is opaque to 75% of
+    its radius and fades to nothing at the rim.
+    """
+    import torch
+    x,y,size=roi
+    values=torch.as_tensor(lower_face,dtype=torch.float32,device=device)
+    grid=(torch.arange(resolution,device=device,dtype=torch.float32)+.5)*(size/resolution)
+    dx=grid[None,None,:]+x-values[:,0,None,None]
+    dy=grid[None,:,None]+y-values[:,1,None,None]
+    radius=values[:,2,None,None]
+    t=((1-torch.sqrt(dx*dx+dy*dy)/radius.clamp_min(1))/.25).clamp(0,1)
+    mask=t*t*(3-2*t)
+    return torch.where(radius>0,mask,torch.ones_like(mask))[:,None]
+
+
+def composite(source, generated, roi, feather=24, lower_face=None):
     import torch
     import torch.nn.functional as F
     x,y,size=roi
@@ -46,6 +65,13 @@ def composite(source, generated, roi, feather=24):
     ramp=torch.arange(size,device=source.device,dtype=torch.float32)
     ramp=torch.minimum(ramp,size-1-ramp).div(feather).clamp(0,1)
     mask=torch.minimum(ramp[:,None],ramp[None,:])[None,None]
+    if lower_face is not None:
+        # A crop larger than the model's render would come back visibly softer
+        # than the source, so only the mouth and jaw are taken from the render;
+        # eyes, forehead, hair and background stay the source's own pixels.
+        resolution=min(size,512)
+        face=lower_face_mask(lower_face,roi,resolution,source.device)
+        mask=mask*F.interpolate(face,size=(size,size),mode='bilinear',align_corners=False)
     resized=F.interpolate(generated.float(),size=(size,size),mode='bilinear',align_corners=False,antialias=True)
     output=source.clone()
     # A crop may extend past the frame (close-up faces): only its in-frame part is written.

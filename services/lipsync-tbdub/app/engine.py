@@ -9,7 +9,7 @@ import urllib.request
 from functools import lru_cache
 from fractions import Fraction
 
-from .geometry import select_roi
+from .geometry import select_roi, lower_face
 from .tensors import match_color, composite, preprocess_video, crop_square
 
 SOURCE_REVISION = '19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3'
@@ -134,6 +134,8 @@ class Engine:
         stat=track_source.stat()
         tracks=tracks_for(str(track_source),stat.st_size,(stat.st_mtime_ns,stat.st_ctime_ns))
         roi,identity,presence=select_roi(tracks,req.face_track_identity,req.face_track_offset_frames,count,video['width'],video['height'])
+        # Close-ups (crop larger than the 512 px render) take only mouth and jaw from the model.
+        self.lower_face=lower_face(tracks,identity,req.face_track_offset_frames,count) if roi[2]>512 and os.environ.get('TBDUB_LOWER_FACE','1')=='1' else None
         self.source_key = (SOURCE_REVISION, STUDENT_SHA256, str(self.pipeline.torch_dtype),
                            media_checksum(source), media_checksum(track_source), tuple(roi), count)
         audio_key = ('hubert', media_checksum(audio))
@@ -211,7 +213,7 @@ class Engine:
             devices=self.audit_devices()
             torch.cuda.synchronize()
         report={'decoder_audit':{'preprocessing':preprocessing_decode,'compositing':compositing_decode},'temporal_diagnostics':temporal,'appearance_diagnostics':appearance,'seed':req.seed,'audit_available':True,'renderer':'tbdub','variant':'student','steps':2,'experimental':True,
-            'policy':POLICY,'source_revision':SOURCE_REVISION,'weights_revision':WEIGHTS_REVISION,'checkpoint_sha256':STUDENT_SHA256,'face_identity':identity,'face_presence':presence,'roi':roi,
+            'policy':POLICY,'source_revision':SOURCE_REVISION,'weights_revision':WEIGHTS_REVISION,'checkpoint_sha256':STUDENT_SHA256,'face_identity':identity,'paste_region':'whole crop' if self.lower_face is None else 'mouth and jaw disc','face_presence':presence,'roi':roi,
             'tracking_tail_padding_frames':max(0,req.face_track_offset_frames+count-tracks['frames']),
             'frames':last-first,'input_frames':count,'output_start_frame':first,'output_end_frame':last,'fallback_ranges':[],
             'preprocessing':'NVDEC + batched CUDA crop, resize and model normalization; no PIL round trip','color_matching':'CUDA Lab; upstream statistical match','encoding':'full-scene NVENC; no intermediate face encode',
@@ -243,7 +245,7 @@ class Engine:
                     source=decoder.read(n)
                     refs=crops[count:count+n].float()/255
                     corrected=(match_color(generated[count:count+n].float()/255,refs)*255).byte()
-                    full=composite(source,corrected,roi)
+                    full=composite(source,corrected,roi,lower_face=None if self.lower_face is None else self.lower_face[count:count+n])
                     lo=max(0,first-count)
                     if lo<n: process.stdin.write(full[lo:].permute(0,2,3,1).contiguous().cpu().numpy().tobytes())
                     count+=n
@@ -267,7 +269,7 @@ class Engine:
                 source = decoder.read(n)
                 refs = crops[count:count+n].float()/255
                 corrected = (match_color(generated[count:count+n].float()/255,refs)*255).byte()
-                full = composite(source,corrected,roi)
+                full = composite(source,corrected,roi,lower_face=None if self.lower_face is None else self.lower_face[count:count+n])
                 lo = max(0,first-count)
                 if lo < n:
                     writer.write(full[lo:])
