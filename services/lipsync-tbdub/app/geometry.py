@@ -32,7 +32,12 @@ def select_roi(tracks, identity, offset, count, width, height):
         raise ValueError('Face is too small for reliable rendering')
     centers = eyes + np.array([0, .55 * distance])
     center = (centers.min(axis=0) + centers.max(axis=0)) / 2
-    size = int(math.ceil(max(128, 6 * distance, np.ptp(centers, axis=0).max() + 5 * distance) / 2) * 2)
+    # The accepted framing is six eye distances across. Once that is more than the
+    # model's 512 px render the face comes back upscaled and soft, so larger faces
+    # are framed tighter: held at 512 px, then four eye distances across, which
+    # still spans forehead to below the jaw.
+    span = 6.0 if 6 * distance <= 512 else max(4.0, 512 / distance)
+    size = int(math.ceil(max(128, span * distance, np.ptp(centers, axis=0).max() + (span - 1) * distance) / 2) * 2)
     if size > 2 * min(width, height):
         raise ValueError('Face is too close or moves too far for a stable crop; move back or split this shot')
     def place(centre, extent):

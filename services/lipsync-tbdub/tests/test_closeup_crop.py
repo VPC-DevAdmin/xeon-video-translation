@@ -26,19 +26,19 @@ def tracks(eye_distance, cx, cy, frames=50):
 
 
 def test_ordinary_framing_keeps_an_in_frame_crop():
-    (x, y, size), identity, presence = geometry.select_roi(tracks(100, 960, 500), None, 0, 50, 1920, 1080)
-    assert size == 600 and 0 <= x and x + size <= 1920 and 0 <= y and y + size <= 1080
+    (x, y, size), identity, presence = geometry.select_roi(tracks(80, 960, 500), None, 0, 50, 1920, 1080)
+    assert size == 480 and 0 <= x and x + size <= 1920 and 0 <= y and y + size <= 1080
 
 
 def test_phone_selfie_gets_a_crop_wider_than_the_frame_centred_on_the_face():
-    (x, y, size), _, _ = geometry.select_roi(tracks(260, 540, 800), None, 0, 50, 1080, 1920)
-    assert size == 1560 and x < 0 and x + size > 1080 and abs(x + size/2 - 540) <= 1
+    (x, y, size), _, _ = geometry.select_roi(tracks(300, 540, 800), None, 0, 50, 1080, 1920)
+    assert size == 1200 and x < 0 and x + size > 1080 and abs(x + size/2 - 540) <= 1
     assert 0 <= y and y + size <= 1920                     # the tall axis still fits
 
 
 def test_a_face_filling_the_frame_is_still_refused():
     with pytest.raises(ValueError, match="too close"):
-        geometry.select_roi(tracks(420, 540, 800), None, 0, 50, 1080, 1920)
+        geometry.select_roi(tracks(600, 540, 800), None, 0, 50, 1080, 1920)
 
 
 def test_padded_crop_mirrors_the_edge_and_composite_writes_only_inside_the_frame():
@@ -77,3 +77,14 @@ def test_closeup_paste_keeps_upper_face_pixels():
     assert 0 < int(out[0, 0, 1190 - 290, 550]) < 200  # soft rim
     whole = composite(source, generated, [-350, 70, 1800])
     assert int(whole[0, 0, 800, 400]) == 0          # previous behaviour without the disc
+
+
+def test_large_faces_are_framed_tighter_than_small_ones():
+    def tracks(distance):
+        eyes = [[500. - distance / 2, 700.], [500. + distance / 2, 700.], [500., 700. + .7 * distance]]
+        return {'frames': 4, 'fps': 25, 'people': [{'id': 0, 'presence': 1.}],
+                'landmarks': [[eyes] * 4], 'visible': [[1.] * 4]}
+    size = lambda d: geometry.select_roi(tracks(d), None, 0, 4, 1080, 1920)[0][2]
+    assert size(60) == 360       # small face: accepted six-eye framing
+    assert size(100) == 512      # would upscale at six: held at the render size
+    assert size(290) == 1160     # close-up: four eye distances
