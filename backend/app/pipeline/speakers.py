@@ -164,6 +164,18 @@ def mouth_activity(mouth: list[list[float | None]]) -> np.ndarray:
     return np.stack(rows) if rows else np.zeros((0, 0))
 
 
+def raw_mouth_activity(mouth: list[list[float | None]]) -> np.ndarray:
+    """(people, frames) |frame-to-frame change| of each mouth opening, 5-frame
+    average, not standardised: comparable between people. Absent frames count 0."""
+    rows = []
+    for series in mouth:
+        x = np.array([np.nan if v is None else float(v) for v in series], dtype=np.float64)
+        d = np.abs(np.diff(x, prepend=x[:1]))
+        d[~np.isfinite(d)] = 0.0
+        rows.append(np.convolve(d, np.ones(5) / 5, mode="same"))
+    return np.stack(rows) if rows else np.zeros((0, 0))
+
+
 def voice_face_scores(words: list[dict], labels: list[int], k: int, activity: np.ndarray, fps: int = FPS) -> np.ndarray:
     """(voices, people) mean mouth activity of each person while each voice speaks."""
     people, frames = activity.shape
@@ -274,7 +286,12 @@ def analyze(audio_path: Path, transcript: dict, video_path: Path, people: dict |
     face_of = [None] * k
     scores = None
     if visible and people.get("mouth"):
-        activity = mouth_activity([people["mouth"][i] for i in visible])
+        series = [people["mouth"][i] for i in visible]
+        # Standardising each mouth's movement tells *when* a person talks, which
+        # separates two voices. With a single voice that speaks throughout, every
+        # person's standardised mean is about zero and the choice would be noise,
+        # so the one voice goes to whoever's mouth actually moves most.
+        activity = mouth_activity(series) if k > 1 else raw_mouth_activity(series)
         scores = voice_face_scores(words, per_word, k, activity)
         matched = match_voices(scores)
         face_of = [visible[m] if m >= 0 else None for m in matched]

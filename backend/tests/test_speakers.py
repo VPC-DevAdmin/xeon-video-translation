@@ -100,6 +100,24 @@ def test_single_voice_on_a_two_person_clip_still_picks_the_talking_face(monkeypa
     assert len(out["speakers"]) == 1 and out["speakers"][0]["face_identity"] == 1
 
 
+def test_single_voice_goes_to_the_talker_even_when_the_listener_fidgets(monkeypatch):
+    """The listener's small mouth twitches must not outvote the person talking throughout."""
+    rng = np.random.default_rng(2)
+    times = np.arange(0.75, 10, 0.5)
+    emb = np.stack([np.eye(512)[0] + 0.02 * rng.standard_normal(512) for _ in times])
+    emb /= np.linalg.norm(emb, axis=1, keepdims=True)
+    monkeypatch.setattr(speakers, "embed_windows", lambda *a, **k: (times, emb))
+    frames = 250
+    talker = (0.11 + 0.04 * rng.standard_normal(frames)).tolist()
+    listener = [0.05] * frames
+    for i in range(30, 250, 12):          # brief twitches that line up with words
+        listener[i] = 0.07
+    people = {"people": [{"id": 0, "presence": 1.0}, {"id": 1, "presence": 1.0}], "mouth": [talker, listener]}
+    words = _words([(t, t + 0.4, "w") for t in np.arange(0.2, 9.8, 0.5)])
+    out = speakers.analyze("a.wav", {"segments": [{"start": 0.2, "end": 9.8, "text": "x", "words": words}]}, "v.mp4", people)
+    assert len(out["speakers"]) == 1 and out["speakers"][0]["face_identity"] == 0
+
+
 def test_no_word_timings_leaves_the_transcript_alone():
     t = {"segments": [{"start": 0, "end": 1, "text": "hi"}]}
     assert speakers.analyze("a.wav", t, "v.mp4", None) is t
