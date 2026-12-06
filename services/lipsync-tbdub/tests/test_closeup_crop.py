@@ -107,3 +107,15 @@ def test_restored_detail_keeps_the_renders_coarse_image():
     assert (coarse(out) - coarse(enlarged)).abs().mean() < 3
     assert (out.float() - enlarged).abs().mean() > 5
     assert torch.equal(add_restored_detail(render, restored, strength=0.0), enlarged.round().byte())
+
+
+def test_disc_keeps_covering_mouth_and_jaw_in_profile():
+    # Tracker points from a real two-person clip: frontal, then turned to profile.
+    frontal = [[339, 181], [413, 190], [370, 240]]
+    profile = [[431, 194], [476, 190], [469, 244]]
+    tracks = {"frames": 10, "landmarks": [[frontal] * 5 + [profile] * 5], "visible": [[1] * 10]}
+    discs = geometry.lower_face(tracks, 0, 0, 10)
+    (fx, fy, fr), (px, py, pr) = discs[0], discs[9]
+    assert abs(fr - 1.1 * 74.7) < 3
+    assert abs(pr - fr) < 6                      # was 50 px: the disc shrank onto the nose tip
+    assert abs(px - 453.5) < 20 and 85 < py - 192 < 110   # below the eyes, over mouth and jaw

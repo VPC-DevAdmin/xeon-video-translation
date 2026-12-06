@@ -123,6 +123,16 @@ def test_moss_short_translation_keeps_duration_control_for_complete_content():
     assert tts._moss_duration_target(segment,'¿Qué es un modelo?',True)==2
 
 
+def test_moss_does_not_slow_a_short_line_to_fill_a_long_slot():
+    # 24 syllables in 7.84 s dragged "vendedores" over 1.7 s; the pace floor is 4 syllables/s.
+    segment=dict(start=3.38,end=11.22,source_text='We want to bring together some core concepts that are oftentimes causing questions for customers and salespersons.')
+    text='Queremos unir conceptos clave que generan dudas en clientes y vendedores.'
+    assert tts._moss_duration_target(segment,text,True)==pytest.approx(6.0)
+    fuller='Queremos reunir algunos conceptos fundamentales que a menudo generan dudas entre los clientes y los vendedores.'
+    assert tts._moss_duration_target(segment,fuller,True)==pytest.approx(7.84)
+    assert tts._syllable_estimate('你好，世界') is None
+
+
 def test_moss_rejects_unapproved_codec_and_cannot_fall_back(tmp_path,monkeypatch):
     path=tmp_path/'take.wav';path.write_bytes(b'wave')
     def response(*a,**kw):

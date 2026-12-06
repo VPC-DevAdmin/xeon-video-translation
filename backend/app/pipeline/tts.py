@@ -11,7 +11,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import subprocess
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
@@ -1158,7 +1160,25 @@ def _moss_duration_target(segment: dict, text: str, match_timing: bool) -> float
         or (source and source.casefold().strip() == text.casefold().strip())
     ):
         return None
-    return min(35., float(segment["end"]) - float(segment["start"]))
+    slot = min(35., float(segment["end"]) - float(segment["start"]))
+    # A line with too few syllables for its slot must not be slowed to fill it:
+    # the model drags words out ("ven-de-do-res" over 1.7 s). Bound the pace
+    # instead; the spoken-duration gate then sees the early finish and asks for
+    # fuller wording, which is the fix that sounds natural.
+    # Very short lines cannot be usefully reworded, so they keep the slot.
+    syllables = _syllable_estimate(text) if len(words) >= 5 else None
+    if syllables:
+        slot = min(slot, max(1., syllables / settings.tts_min_syllables_per_second))
+    return slot
+
+
+def _syllable_estimate(text: str) -> int | None:
+    """Vowel groups in Latin-script text; None for scripts this cannot count."""
+    letters = [c for c in text if c.isalpha()]
+    if not letters or sum("LATIN" in unicodedata.name(c, "") for c in letters) < .9 * len(letters):
+        return None
+    plain = unicodedata.normalize("NFD", text.casefold())
+    return len(re.findall(r"[aeiouy]+", plain)) + sum(len(n) for n in re.findall(r"\d+", text))
 
 
 def _synthesize_per_segment(

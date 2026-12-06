@@ -62,13 +62,22 @@ def select_roi(tracks, identity, offset, count, width, height):
     return [x, y, size], identity, float(visible.mean())
 
 
+# Eye-midpoint-to-nose length over eye distance on a frontal face, for this tracker's points.
+NOSE_PER_EYE_DISTANCE = .73
+
+
 def lower_face(tracks, identity, offset, count):
     """Per-frame (centre x, centre y, radius) of a disc covering mouth and jaw.
 
-    Built from the eyes and nose: the centre sits 1.3 eye distances below the
-    eyes along the face's own axis and the radius is 1.1 eye distances, which
-    spans mid-nose to below an open jaw. Positions are averaged over five frames
-    so the blend edge does not jitter. Frames without a visible face get radius
+    Built from the eyes and nose. The face's size is the larger of the eye
+    distance and the eye-to-nose length scaled to match it on a frontal face:
+    when the head turns to profile the eyes close up on screen but the nose
+    stays as far below them, so the disc keeps its size. Its centre sits 1.3
+    face sizes below the eyes, perpendicular to the eye line (which follows a
+    tilted head but, unlike the eye-to-nose direction, does not swing forward
+    with the nose in profile). The radius is 1.1 face sizes, which spans
+    mid-nose to below an open jaw. Positions are averaged over five frames so
+    the blend edge does not jitter. Frames without a visible face get radius
     zero, meaning "use the whole crop".
     """
     points = np.asarray(tracks['landmarks'][identity], dtype=np.float64)
@@ -78,9 +87,15 @@ def lower_face(tracks, identity, offset, count):
         visible = np.concatenate([visible, visible[-1:]], axis=0)
     points, visible = points[offset:offset+count], visible[offset:offset+count]
     eyes = points[:, :2].mean(axis=1)
-    distance = np.linalg.norm(points[:, 0] - points[:, 1], axis=1)
-    down = points[:, 2] - eyes
-    down /= np.maximum(np.linalg.norm(down, axis=1, keepdims=True), 1e-6)
+    across = points[:, 1] - points[:, 0]
+    to_nose = points[:, 2] - eyes
+    nose_length = np.linalg.norm(to_nose, axis=1)
+    distance = np.maximum(np.linalg.norm(across, axis=1), nose_length / NOSE_PER_EYE_DISTANCE)
+    down = np.stack([-across[:, 1], across[:, 0]], axis=1)
+    down *= np.where((down * to_nose).sum(axis=1, keepdims=True) < 0, -1., 1.)
+    length = np.linalg.norm(down, axis=1, keepdims=True)
+    # Eyes that coincide on screen give no direction; fall back to eye-to-nose.
+    down = np.where(length > 1e-6, down / np.maximum(length, 1e-6), to_nose / np.maximum(nose_length[:, None], 1e-6))
     discs = np.concatenate([eyes + 1.3 * distance[:, None] * down, 1.1 * distance[:, None]], axis=1)
     discs[~visible] = np.nan
     smoothed = np.zeros_like(discs)

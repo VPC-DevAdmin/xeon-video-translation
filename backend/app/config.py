@@ -78,6 +78,8 @@ class Settings(BaseSettings):
     tts_fit_retries: int = Field(2, ge=0, le=3)
     tts_duration_retries: int = Field(2, ge=0, le=3)
     tts_min_duration_ratio: float = Field(0.9, ge=0.7, le=1.0)
+    # Slowest pace the voice may be asked to hold to fill a slot; below it the wording is lengthened.
+    tts_min_syllables_per_second: float = Field(4.0, ge=2.0, le=7.0)
     tts_activity_timing_enabled: bool = False
     tts_spoken_timing_retries: int = Field(3, ge=0, le=5)
     tts_spoken_finish_tolerance_seconds: float = Field(.5, ge=.1, le=1.5)
