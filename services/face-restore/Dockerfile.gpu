@@ -1,0 +1,12 @@
+# Post-lip-sync face detail restoration (FlashVSR+, Apache-2.0).
+# The model source and weights are mounted at /opt/flashvsr_plus, not baked in.
+FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-devel
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg git && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir --root-user-action=ignore einops imageio imageio-ffmpeg opencv-python-headless Pillow safetensors tqdm huggingface_hub fastapi "uvicorn[standard]"
+WORKDIR /app
+COPY app /app/app
+COPY entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+ENV FLASHVSR_ROOT=/opt/flashvsr_plus HF_HUB_OFFLINE=1
+EXPOSE 8000
+CMD ["/app/entrypoint.sh"]

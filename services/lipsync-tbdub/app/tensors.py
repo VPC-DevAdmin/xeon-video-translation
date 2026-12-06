@@ -124,3 +124,22 @@ def copy_face_patch(source, patch, roi):
     result = source.clone()
     result[:, :, top:bottom, left:right] = patch[:, :, top:bottom, left:right]
     return result
+
+
+def add_restored_detail(generated, restored, strength=1.0, coarse=8):
+    """The restorer's texture and edges on the render's own shape, colour and lighting.
+
+    Both images are split at 1/`coarse` of the restorer's size. The coarse part
+    (where the lips and jaw are, skin tone, lighting) is the render's; everything
+    finer (stubble, lip and teeth edges) is the restorer's. So the restorer cannot
+    move the mouth or shift colour, and the fine band is wide enough to be a
+    coherent texture: taking only the top octave leaves a crosshatch pattern.
+    Both inputs are 0..255 NCHW; returns uint8 at `restored`'s size.
+    """
+    import torch.nn.functional as F
+    size=restored.shape[-2:]; small=(max(8,size[0]//coarse),max(8,size[1]//coarse))
+    low=lambda image: F.interpolate(F.interpolate(image,size=small,mode='area'),size=size,mode='bicubic',align_corners=False)
+    base=F.interpolate(generated.float(),size=size,mode='bicubic',align_corners=False).clamp(0,255)
+    fine=restored.float()
+    mixed=low(base)+fine-low(fine)
+    return (base+strength*(mixed-base)).round().clamp(0,255).byte()

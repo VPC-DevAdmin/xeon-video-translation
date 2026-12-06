@@ -1,0 +1,42 @@
+# Post-lip-sync face detail restoration (FlashVSR+). Apply after the performance overlay.
+# The renderer uses it only for close-ups (face crop larger than the 512 px render)
+# and falls back to the plain render if this service is unavailable.
+services:
+  face-restore:
+    build:
+      context: ./services/face-restore
+      dockerfile: Dockerfile.gpu
+    image: polyglot-demo/face-restore:gpu
+    container_name: polyglot-face-restore
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      FLASHVSR_ROOT: /opt/flashvsr_plus
+      FLASHVSR_MODE: ${FLASHVSR_MODE:-base}
+      FLASHVSR_TEMPORAL_COMPRESSION: ${FLASHVSR_TEMPORAL_COMPRESSION:-4}
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - jobs:/jobs
+      - ${FLASHVSR_SOURCE_DIR:-/data2/restore-trials-dec5/src/flashvsr_plus}:/opt/flashvsr_plus:ro
+      - ${FLASHVSR_WEIGHTS_DIR:-/data2/restore-trials-dec5/weights}:/w/weights:ro
+      - ./services/face-restore/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${FACE_RESTORE_GPU:-2}"]
+              capabilities: [gpu]
+  lipsync-tbdub:
+    environment:
+      FACE_RESTORE_URL: http://face-restore:8000
+  lipsync-tbdub-4:
+    environment:
+      FACE_RESTORE_URL: http://face-restore:8000
+  lipsync-tbdub-5:
+    environment:
+      FACE_RESTORE_URL: http://face-restore:8000

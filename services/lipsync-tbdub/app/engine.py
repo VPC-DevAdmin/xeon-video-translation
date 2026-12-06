@@ -209,11 +209,17 @@ class Engine:
             appearance = appearance_audit(generated, crops, first, last)
             inferred=time.perf_counter()
             generated_sha256 = checksum_tensor(generated) if getattr(req,'verify_pixels',False) or os.environ.get('TBDUB_VERIFY_PIXELS','0') == '1' else None
-            compositing_decode=self._encode(decoder(),generated,crops,roi,first,last,output,video['width'],video['height'])
+            restoration=None
+            painted=generated
+            # Close-ups enlarge the 512 px render; a restoration pass supplies the missing fine detail.
+            if self.lower_face is not None and os.environ.get('FACE_RESTORE_URL'):
+                painted,restoration=self._restore(generated,output)
+            compositing_decode=self._encode(decoder(),painted,crops,roi,first,last,output,video['width'],video['height'])
+            del painted
             devices=self.audit_devices()
             torch.cuda.synchronize()
         report={'decoder_audit':{'preprocessing':preprocessing_decode,'compositing':compositing_decode},'temporal_diagnostics':temporal,'appearance_diagnostics':appearance,'seed':req.seed,'audit_available':True,'renderer':'tbdub','variant':'student','steps':2,'experimental':True,
-            'policy':POLICY,'source_revision':SOURCE_REVISION,'weights_revision':WEIGHTS_REVISION,'checkpoint_sha256':STUDENT_SHA256,'face_identity':identity,'paste_region':'whole crop' if self.lower_face is None else 'mouth and jaw disc','face_presence':presence,'roi':roi,
+            'policy':POLICY,'source_revision':SOURCE_REVISION,'weights_revision':WEIGHTS_REVISION,'checkpoint_sha256':STUDENT_SHA256,'face_identity':identity,'face_restoration':restoration,'paste_region':'whole crop' if self.lower_face is None else 'mouth and jaw disc','face_presence':presence,'roi':roi,
             'tracking_tail_padding_frames':max(0,req.face_track_offset_frames+count-tracks['frames']),
             'frames':last-first,'input_frames':count,'output_start_frame':first,'output_end_frame':last,'fallback_ranges':[],
             'preprocessing':'NVDEC + batched CUDA crop, resize and model normalization; no PIL round trip','color_matching':'CUDA Lab; upstream statistical match','encoding':'full-scene NVENC; no intermediate face encode',
@@ -227,6 +233,35 @@ class Engine:
         progress_path.write_text(json.dumps({'phase':'completed','progress':1.0}))
         return report
 
+
+    def _restore(self, generated, output):
+        """Ask the restoration service for a detailed 1024 px version of the render.
+
+        Never fails the render: if the service is down or slow the plain render is used
+        and the report says so.
+        """
+        import numpy as np
+        import torch
+        from .tensors import add_restored_detail
+        started=time.perf_counter()
+        source=output.with_suffix('.restore-in.npy'); target=output.with_suffix('.restore-out.npy')
+        try:
+            np.save(source,generated.cpu().numpy())
+            request=urllib.request.Request(os.environ['FACE_RESTORE_URL'].rstrip('/')+'/restore',
+                data=json.dumps({'input_path':str(source),'output_path':str(target),'size':int(os.environ.get('FACE_RESTORE_SIZE','1024'))}).encode(),
+                headers={'Content-Type':'application/json'})
+            with urllib.request.urlopen(request,timeout=float(os.environ.get('FACE_RESTORE_TIMEOUT','300'))) as response:
+                service=json.load(response)
+            restored=torch.from_numpy(np.load(target)).to(generated.device)
+            if restored.shape[0]!=generated.shape[0] or restored.shape[1]!=3:
+                raise RuntimeError('restoration returned a different timeline')
+            strength=float(os.environ.get('FACE_RESTORE_STRENGTH','1.0'))
+            painted=torch.cat([add_restored_detail(generated[i:i+8],restored[i:i+8],strength) for i in range(0,len(generated),8)])
+            return painted,{'applied':True,'strength':strength,'detail_only':True,'seconds':time.perf_counter()-started,**service}
+        except Exception as error:
+            return generated,{'applied':False,'error':f'{type(error).__name__}: {error}','seconds':time.perf_counter()-started}
+        finally:
+            source.unlink(missing_ok=True); target.unlink(missing_ok=True)
 
     def _encode(self, decoder, generated, crops, roi, first,last,output,width,height):
         if os.environ.get('TBDUB_ENCODER','legacy') == 'cuda':

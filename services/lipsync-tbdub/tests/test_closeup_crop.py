@@ -88,3 +88,22 @@ def test_large_faces_are_framed_tighter_than_small_ones():
     assert size(60) == 360       # small face: accepted six-eye framing
     assert size(100) == 512      # would upscale at six: held at the render size
     assert size(290) == 1160     # close-up: four eye distances
+
+
+def test_restored_detail_keeps_the_renders_coarse_image():
+    import torch
+    import torch.nn.functional as F
+    add_restored_detail = tensors.add_restored_detail
+    torch.manual_seed(0)
+    render = torch.rand(2, 3, 64, 64).mul(255).byte()
+    # A restorer that brightens everything and adds fine texture.
+    restored = (F.interpolate(render.float(), size=(128, 128), mode="bicubic") + 30
+                + torch.randn(2, 3, 128, 128) * 20).clamp(0, 255).byte()
+    out = add_restored_detail(render, restored, coarse=8)
+    assert out.shape == restored.shape and out.dtype == torch.uint8
+    coarse = lambda image: F.interpolate(image.float(), size=(16, 16), mode="area")
+    enlarged = F.interpolate(render.float(), size=(128, 128), mode="bicubic").clamp(0, 255)
+    # Brightness shift from the restorer is rejected; its texture is kept.
+    assert (coarse(out) - coarse(enlarged)).abs().mean() < 3
+    assert (out.float() - enlarged).abs().mean() > 5
+    assert torch.equal(add_restored_detail(render, restored, strength=0.0), enlarged.round().byte())
