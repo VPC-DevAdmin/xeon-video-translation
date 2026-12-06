@@ -10,7 +10,7 @@ from functools import lru_cache
 from fractions import Fraction
 
 from .geometry import select_roi, lower_face
-from .tensors import match_color, match_face_color, fade_weights, composite, preprocess_video, crop_square
+from .tensors import match_color, match_face_color, fade_weights, blend_weights, composite, preprocess_video, crop_square
 
 SOURCE_REVISION = '19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3'
 # The Student is the fast 2-step distillation; the Teacher is the full model (guided, many steps).
@@ -147,7 +147,8 @@ class Engine:
         tracks=tracks_for(str(track_source),stat.st_size,(stat.st_mtime_ns,stat.st_ctime_ns))
         roi,identity,presence=select_roi(tracks,req.face_track_identity,req.face_track_offset_frames,count,video['width'],video['height'])
         # Close-ups (crop larger than the 512 px render) take only mouth and jaw from the model.
-        self.lower_face=lower_face(tracks,identity,req.face_track_offset_frames,count) if roi[2]>512 and os.environ.get('TBDUB_LOWER_FACE','1')=='1' else None
+        self.mouth_discs=lower_face(tracks,identity,req.face_track_offset_frames,count)  # where the mouth is, for blends
+        self.lower_face=self.mouth_discs if roi[2]>512 and os.environ.get('TBDUB_LOWER_FACE','1')=='1' else None
         self.source_key = (SOURCE_REVISION, CHECKPOINT_SHA256, STEPS, str(self.pipeline.torch_dtype),
                            media_checksum(source), media_checksum(track_source), tuple(roi), count)
         audio_key = ('hubert', media_checksum(audio))
@@ -238,6 +239,7 @@ class Engine:
             if trail>0:
                 fade,self.fade_in=self.fade_in,0
                 self._encode(decoder(),painted,crops,roi,last,last+trail,trail_path,video['width'],video['height'])
+                trail_path.with_suffix('.discs.json').write_text(json.dumps([[float(v) for v in d] for d in self.mouth_discs[last:last+trail]]))
                 self.fade_in=fade
             del painted
             devices=self.audit_devices()
@@ -294,7 +296,7 @@ class Engine:
         fade=self.fade_in
         if not fade or start+len(full)<=first or start>=first+fade:
             return full
-        w=fade_weights(start-first,len(full),fade,rising=True).to(full.device).view(-1,1,1,1)
+        w=blend_weights(fade_weights(start-first,len(full),fade,rising=True),self.mouth_discs[start:start+len(full)],full.shape[-2],full.shape[-1],full.device)
         own=source.float()
         return (own+w*(full.float()-own)).round().clamp(0,255).to(full.dtype)
 

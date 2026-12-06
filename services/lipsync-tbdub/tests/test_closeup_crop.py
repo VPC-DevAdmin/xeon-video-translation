@@ -56,7 +56,7 @@ def test_padded_crop_mirrors_the_edge_and_composite_writes_only_inside_the_frame
     assert output.shape == source.shape and torch.equal(output[:, :, :60], source[:, :, :60])
     assert not torch.equal(output[:, :, 150, 0], source[:, :, 150, 0])             # the frame edge is rendered
     patched = tensors.copy_face_patch(source, source.flip(0), roi)
-    assert torch.equal(patched[:, :, 60:], source.flip(0)[:, :, 60:]) and torch.equal(patched[:, :, :60], source[:, :, :60])
+    assert torch.equal(patched[:, :, 120:260, 40:160], source.flip(0)[:, :, 120:260, 40:160]) and torch.equal(patched[:, :, :60], source[:, :, :60])
 
 
 def test_closeup_paste_keeps_upper_face_pixels():
@@ -171,4 +171,22 @@ def test_settling_face_fades_back_to_the_original():
     assert torch.allclose(whole[4:], second)
     rising = tensors.fade_weights(0, 6, 6, rising=True)
     assert 0 < float(rising[0]) < .1 and float(rising[-1]) > .9
-    assert torch.equal(tensors.copy_face_patch(source, patch, (8, 8, 16))[:, :, 8:24, 8:24], patch[:, :, 8:24, 8:24])
+    plain = tensors.copy_face_patch(source, patch, (8, 8, 16))
+    assert torch.equal(plain[:, :, 12:20, 12:20], patch[:, :, 12:20, 12:20])   # the centre is the patch
+    assert 100 < int(plain[0, 0, 8, 16]) < 200                                 # its edge is feathered
+
+
+def test_blends_fade_the_skin_but_switch_the_mouth_whole():
+    ramp = tensors.fade_weights(0, 8, 8, rising=False)
+    discs = [(100., 120., 44.)]*8                      # face size 40: the mouth is centred at (100, 108)
+    weights = tensors.blend_weights(ramp, discs, 200, 200, "cpu")
+    mouth, cheek = weights[:, 0, 108, 100], weights[:, 0, 30, 30]
+    assert set(mouth.tolist()) == {0., 1.} and mouth.tolist() == sorted(mouth.tolist(), reverse=True)
+    assert torch.allclose(cheek, ramp) and 0 < float(cheek[3]) < 1
+    # No known mouth: a plain fade everywhere.
+    plain = tensors.blend_weights(ramp, [(0., 0., 0.)]*8, 200, 200, "cpu")
+    assert torch.allclose(plain[:, 0, 108, 100], ramp)
+    source = torch.full((8, 3, 200, 200), 100, dtype=torch.uint8)
+    patch = torch.full((8, 3, 200, 200), 200, dtype=torch.uint8)
+    out = tensors.copy_face_patch(source, patch, (20, 20, 160), weights)
+    assert set(out[:, 0, 108, 100].tolist()) == {100, 200}

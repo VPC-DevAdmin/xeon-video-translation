@@ -47,6 +47,9 @@ def render(run, backend, source, audio, output, overrides, *, quality, retries=1
                 trail = path.with_name(path.stem + ".trail.mp4")
                 if trail.exists():  # the frames the next window cross-fades from must match the chosen take
                     shutil.copyfile(trail, output.with_name(output.stem + ".trail.mp4"))
+                    discs = trail.with_suffix(".discs.json")
+                    if discs.exists():
+                        shutil.copyfile(discs, output.with_name(output.stem + ".trail.discs.json"))
                 audit = candidate
             # Keep alternative files/evidence for review and reproducibility.
             if severity(audit) == 0:

@@ -472,6 +472,10 @@ class StreamJob:
             return None
         path = self.root / f'tail-{span.index:03d}.mp4'
         shutil.copyfile(trail, path)
+        if trail.with_suffix('.discs.json').is_file():  # where the mouth is, so the fade leaves it whole
+            shutil.copyfile(trail.with_suffix('.discs.json'), path.with_suffix('.discs.json'))
+        else:
+            path.with_suffix('.discs.json').unlink(missing_ok=True)
         tail = {'path':str(path),'start':span.end,'end':end,'roi':roi,'sha256':digest(path)}
         return {'tail':tail,'entry':{**tail,'speaker':span.speaker,'render_seconds':0.0,
             'reused':False,'source':'continuation of the last render window'}}

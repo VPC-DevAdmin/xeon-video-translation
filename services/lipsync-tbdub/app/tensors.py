@@ -152,6 +152,7 @@ def copy_face_patch(source, patch, roi, weight=None):
     `weight` (one value per frame, 0..1) fades the patch toward the source's own
     pixels, so a rendered face eases back to the original instead of switching.
     """
+    import torch
     x, y, size = roi
     if (source.ndim != 4 or source.shape != patch.shape or source.shape[1] != 3
             or source.device != patch.device or source.dtype != patch.dtype):
@@ -161,12 +162,18 @@ def copy_face_patch(source, patch, roi, weight=None):
     if size < 2 or left >= right or top >= bottom:
         raise ValueError('Patch crop is outside the video')
     result = source.clone()
-    region = patch[:, :, top:bottom, left:right]
+    region = patch[:, :, top:bottom, left:right].float()
+    own = source[:, :, top:bottom, left:right].float()
+    # The patch is a second encoding of the same scene: a soft edge keeps the
+    # square's outline from showing against the surrounding picture.
+    feather = max(1, min(24, size//4))
+    ramp = torch.arange(size, device=source.device, dtype=torch.float32)
+    ramp = torch.minimum(ramp, size-1-ramp).add(1).div(feather).clamp(0, 1)
+    w = torch.minimum(ramp[:, None], ramp[None, :])[None, None][:, :, top-y:bottom-y, left-x:right-x]
     if weight is not None:
-        w = weight.to(source.device, dtype=region.float().dtype).view(-1, 1, 1, 1)
-        own = source[:, :, top:bottom, left:right].float()
-        region = (own + w*(region.float()-own)).round().clamp(0, 255).to(source.dtype)
-    result[:, :, top:bottom, left:right] = region
+        extra = weight.to(source.device, dtype=torch.float32)
+        w = w*(extra[:, :, top:bottom, left:right] if extra.ndim == 4 else extra.view(-1, 1, 1, 1))
+    result[:, :, top:bottom, left:right] = (own + w*(region-own)).round().clamp(0, 255).to(source.dtype)
     return result
 
 
@@ -232,3 +239,26 @@ def add_restored_detail(generated, restored, strength=1.0, coarse=8, protect=Non
         # `protect` marks pixels that must stay exactly the render (the mouth's interior).
         amount=strength*(1-F.interpolate(protect.float(),size=size,mode='bilinear',align_corners=False))
     return (base+amount*(mixed-base)).round().clamp(0,255).byte()
+
+
+def blend_weights(weight, discs, height, width, device):
+    """Per-pixel weights for fading one rendering of a face into another.
+
+    Skin and beard fade with `weight` (one 0..1 value per frame). The mouth does not:
+    two mouths in different shapes blended together show as ghosted lips and teeth,
+    so inside the mouth the picture switches whole at the half-way point. `discs` is
+    one (centre x, centre y, radius) mouth-and-jaw disc per frame in frame pixels
+    (radius 0: no mouth known, plain fade). Returns N x 1 x H x W.
+    """
+    import torch
+    weight = weight.to(device=device, dtype=torch.float32).view(-1, 1, 1, 1)
+    values = torch.as_tensor(discs, dtype=torch.float32, device=device).view(-1, 3)
+    face = (values[:, 2]/1.1).view(-1, 1, 1, 1).clamp_min(1)
+    cx = values[:, 0].view(-1, 1, 1, 1)
+    cy = values[:, 1].view(-1, 1, 1, 1) - .3*face
+    xs = torch.arange(width, device=device, dtype=torch.float32)+.5
+    ys = torch.arange(height, device=device, dtype=torch.float32)+.5
+    distance = (((xs[None, None, None, :]-cx)/(.75*face))**2+((ys[None, None, :, None]-cy)/(.55*face))**2).sqrt()
+    t = ((1.3-distance)/.3).clamp(0, 1)
+    mouth = t*t*(3-2*t)*(values[:, 2] > 0).view(-1, 1, 1, 1)
+    return weight*(1-mouth)+(weight > .5).float()*mouth

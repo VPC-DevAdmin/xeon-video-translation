@@ -5,7 +5,33 @@ import subprocess
 from fractions import Fraction
 from .decoder import SequentialCudaDecoder
 from .engine import probe
-from .tensors import copy_face_patch, fade_weights
+import json
+from .tensors import copy_face_patch, fade_weights, blend_weights
+
+
+class _Preloaded:
+    """All frames of a short clip, decoded up front, read like the sequential decoder."""
+    def __init__(self, path):
+        import torch
+        decoder = SequentialCudaDecoder(path)
+        frames, total = [], len(decoder)
+        while sum(len(f) for f in frames) < total:
+            frames.append(decoder.read(min(4, total-sum(len(f) for f in frames))))
+        self.frames, self.position, self._audit = torch.cat(frames), 0, decoder.audit()
+        del decoder
+
+    def __len__(self):
+        return len(self.frames)
+
+    def read(self, count):
+        batch = self.frames[self.position:self.position+count]
+        if len(batch) != count:
+            raise RuntimeError('Patch ended before the requested frame count')
+        self.position += count
+        return batch
+
+    def audit(self):
+        return self._audit
 
 
 def apply_patch(req):
@@ -15,7 +41,11 @@ def apply_patch(req):
     if (Fraction(info['avg_frame_rate']) != 25 or Fraction(patch_info['avg_frame_rate']) != 25
             or (info['width'], info['height']) != (patch_info['width'], patch_info['height'])):
         raise ValueError('Patch and source must have matching dimensions at 25 fps')
-    source, patch = SequentialCudaDecoder(req.video_path), SequentialCudaDecoder(req.patch_path)
+    # The patch is short: decode all of it before opening the second decoder. With two
+    # GPU decoders reading in turn, one patch frame occasionally came back with wrong
+    # levels and showed as a one-frame box around the face.
+    patch = _Preloaded(req.patch_path)
+    source = SequentialCudaDecoder(req.video_path)
     count = len(source)
     if req.start_frame + req.frames > count or req.patch_start_frame + req.frames > len(patch):
         raise ValueError('Patch frame range exceeds its source')
@@ -29,10 +59,17 @@ def apply_patch(req):
             raise ValueError('Outgoing face patch overlaps the incoming face crop')
     # The settling face eases back to the original over the whole tail rather than switching off.
     tail_frames = len(patch)
+    sidecar = Path(req.patch_path).with_suffix('.discs.json')
+    discs = json.loads(sidecar.read_text()) if sidecar.is_file() else None
     def fade(position, n):
         if os.environ.get('TBDUB_SETTLE_FADE','1') != '1':
             return None
-        return fade_weights(req.patch_start_frame+position-req.start_frame, n, tail_frames, rising=False)
+        begin = req.patch_start_frame+position-req.start_frame
+        weights = fade_weights(begin, n, tail_frames, rising=False)
+        if discs is None or len(discs) < begin+n:
+            return weights
+        # The mouth switches whole; only skin and beard fade (two blended mouths ghost).
+        return blend_weights(weights, discs[begin:begin+n], info['height'], info['width'], 'cuda')
     skipped = 0
     while skipped < req.patch_start_frame:
         n = min(4, req.patch_start_frame-skipped)
@@ -56,7 +93,7 @@ def apply_patch(req):
                     writer.write(frames)
                     position += n
             writer.finish(count)
-            return {'policy':'tbdub-face-settle-v1','fade_out':os.environ.get('TBDUB_SETTLE_FADE','1')=='1','frames':count,'patched_frames':req.frames,
+            return {'policy':'tbdub-face-settle-v1','fade_out':os.environ.get('TBDUB_SETTLE_FADE','1')=='1','mouth_switches_whole':discs is not None,'frames':count,'patched_frames':req.frames,
                 'start_frame':req.start_frame,'roi':req.roi,'cpu_offload':False,
                 'encoder':'PyNvVideoCodec CUDA input','raw_frame_host_transfer_bytes':0,
                 'source_decoder':source.audit(),'patch_decoder':patch.audit()}
@@ -88,7 +125,7 @@ def apply_patch(req):
             if actual != count:
                 raise RuntimeError('Face-tail layering changed the frame count')
             os.replace(tmp,output)
-            return {'policy':'tbdub-face-settle-v1','fade_out':os.environ.get('TBDUB_SETTLE_FADE','1')=='1','frames':count,'patched_frames':req.frames,
+            return {'policy':'tbdub-face-settle-v1','fade_out':os.environ.get('TBDUB_SETTLE_FADE','1')=='1','mouth_switches_whole':discs is not None,'frames':count,'patched_frames':req.frames,
                 'start_frame':req.start_frame,'roi':req.roi,'cpu_offload':False,
                 'source_decoder':source.audit(),'patch_decoder':patch.audit()}
         finally:
