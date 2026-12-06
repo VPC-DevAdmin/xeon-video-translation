@@ -104,6 +104,33 @@ def renderer_session():
         available.put(url)
 
 
+@contextmanager
+def spare_renderer_session():
+    """A second replica for a render that runs alongside this job's leased one.
+
+    Call it in the thread that will do that render. Yields None when every replica
+    is busy: the caller then does the work afterwards on its own lease, so a job
+    never waits here while holding a replica another job needs.
+    """
+    available = _workers(endpoints())
+    try:
+        url = available.get_nowait()
+    except queue.Empty:
+        yield None
+        return
+    _local.url = url
+    _local.queue_seconds = 0.
+    try:
+        with urllib.request.urlopen(url+'/ready', timeout=30) as response:
+            ready = json.load(response)
+        if not _valid_worker(ready):
+            raise LipsyncError('TBDub replica differs from the frozen quality model')
+        yield url
+    finally:
+        _local.url = None
+        available.put(url)
+
+
 def run(video_in,audio_in,output_path,progress=None,quality_overrides=None):
     with renderer_session() as url:
         return _run(url,video_in,audio_in,output_path,progress,quality_overrides)

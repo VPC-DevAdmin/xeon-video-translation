@@ -708,7 +708,7 @@ class StreamJob:
         """
         from concurrent.futures import ThreadPoolExecutor
         from . import render_review
-        from ._lipsync.tbdub_client import renderer_session, worker_count
+        from ._lipsync.tbdub_client import renderer_session, spare_renderer_session, worker_count
         workers = max(1, worker_count())
 
         def render_one(i):
@@ -731,7 +731,7 @@ class StreamJob:
             output = self.root / f'rendered-{span.index:03d}-{i:03d}.mp4'
             with renderer_session():
                 audit = render_review.render(lipsync.run, 'tbdub', source, sound, output, opts,
-                    quality=self.options.get('translation_profile') == 'quality')
+                    quality=self.options.get('translation_profile') == 'quality', spare=spare_renderer_session)
             return audit, time.perf_counter()-prepared, prepared-began
 
         futures = {}

@@ -121,6 +121,38 @@ def test_video_retry_preserves_timeline_and_does_not_accept_texture_loss(tmp_pat
     assert not render_review.compatible(audit(3),audit(0,face_identity=1))
 
 
+def test_retake_rendered_alongside_gives_the_same_choice_and_falls_back_when_no_replica_is_free(tmp_path):
+    from contextlib import contextmanager
+    import threading
+    def run_with(flags_by_seed,seen):
+        def run(backend,source,audio,path,**kw):
+            seed=kw['quality_overrides']['seed'];seen.append((seed,threading.current_thread().name))
+            path.write_bytes(str(seed).encode())
+            path.with_name(path.stem+'.trail.mp4').write_bytes(b'trail-%d'%seed)
+            path.with_suffix('.quality.json').write_text(json.dumps(audit(flags_by_seed[seed])))
+        return run
+    @contextmanager
+    def free(): yield 'http://spare'
+    @contextmanager
+    def busy(): yield None
+    # Retake is better: chosen, exactly as when rendered afterwards, and it ran on its own thread.
+    seen=[];output=tmp_path/'a.mp4'
+    result=render_review.render(run_with({42:5,1051:1},seen),'tbdub',None,None,output,{'seed':42},quality=True,spare=free)
+    assert sorted(s for s,_ in seen)==[42,1051] and output.read_bytes()==b'1051'
+    assert output.with_name('a.trail.mp4').read_bytes()==b'trail-1051'
+    assert any(n.startswith('tbdub-retake') for s,n in seen if s==1051)
+    assert result['automatic_retake']['rendered_alongside'] and [a['selected'] for a in result['automatic_retake']['attempts']]==[False,True]
+    # First take needs no retake: the early one is discarded, as if it had never been rendered.
+    seen=[];output=tmp_path/'b.mp4'
+    result=render_review.render(run_with({42:1,1051:0},seen),'tbdub',None,None,output,{'seed':42},quality=True,spare=free)
+    assert output.read_bytes()==b'42' and not (tmp_path/'b.retry-0.mp4').exists() and not (tmp_path/'b.retry-0.quality.json').exists()
+    assert len(result['automatic_retake']['attempts'])==1
+    # No free replica: the retake runs afterwards on the caller's own lease.
+    seen=[];output=tmp_path/'c.mp4'
+    render_review.render(run_with({42:5,1051:1},seen),'tbdub',None,None,output,{'seed':42},quality=True,spare=busy)
+    assert [s for s,_ in seen]==[42,1051] and output.read_bytes()==b'1051'
+
+
 def test_moss_bank_integrates_display_and_spoken_text_and_post_fit_check(tmp_path,monkeypatch):
     monkeypatch.setattr(settings,'tts_speech_qc_enabled',True)
     monkeypatch.setattr(settings,'device','cpu')
