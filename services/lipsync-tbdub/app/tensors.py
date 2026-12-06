@@ -258,7 +258,7 @@ def blend_weights(weight, discs, height, width, device):
     cy = values[:, 1].view(-1, 1, 1, 1) - .3*face
     xs = torch.arange(width, device=device, dtype=torch.float32)+.5
     ys = torch.arange(height, device=device, dtype=torch.float32)+.5
-    distance = (((xs[None, None, None, :]-cx)/(.75*face))**2+((ys[None, None, :, None]-cy)/(.55*face))**2).sqrt()
+    distance = (((xs[None, None, None, :]-cx)/(.55*face))**2+((ys[None, None, :, None]-cy)/(.4*face))**2).sqrt()  # lips only, not cheeks
     t = ((1.3-distance)/.3).clamp(0, 1)
     mouth = t*t*(3-2*t)*(values[:, 2] > 0).view(-1, 1, 1, 1)
     return weight*(1-mouth)+(weight > .5).float()*mouth
