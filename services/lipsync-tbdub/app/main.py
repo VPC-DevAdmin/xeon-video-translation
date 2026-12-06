@@ -6,7 +6,7 @@ from pathlib import Path
 import threading
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, ConfigDict
-from .engine import Engine, POLICY, SOURCE_REVISION, STUDENT_SHA256
+from .engine import Engine, POLICY, SOURCE_REVISION, CHECKPOINT_SHA256, VARIANT, STEPS
 
 _engine=None
 _lock=threading.Lock()
@@ -48,8 +48,8 @@ def checked_path(value, exists=True):
 @app.get('/ready')
 def ready():
     if _engine is None: raise HTTPException(503,'GPU models are still loading')
-    return {'status':'ok','policy':POLICY,'source_revision':SOURCE_REVISION,'checkpoint_sha256':STUDENT_SHA256,
-            'variant':'student','steps':2,'gpu':_engine.gpu,'cpu_offload':False,'load_seconds':_engine.load_seconds,
+    return {'status':'ok','policy':POLICY,'source_revision':SOURCE_REVISION,'checkpoint_sha256':CHECKPOINT_SHA256,
+            'variant':VARIANT,'steps':STEPS,'gpu':_engine.gpu,'cpu_offload':False,'load_seconds':_engine.load_seconds,
             'conditioning_cache':_engine.conditioning.audit(),
             'encoder':os.environ.get('TBDUB_ENCODER','legacy')}
 

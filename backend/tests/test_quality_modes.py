@@ -130,7 +130,7 @@ def test_face_track_keys_forwarded_to_latentsync(tmp_path, monkeypatch):
 def test_tbdub_forwards_tracking_and_core_without_legacy_controls(tmp_path,monkeypatch):
     from app.pipeline._lipsync import tbdub_client
     out=tmp_path/'out.mp4';out.write_bytes(b'video')
-    contract={'checkpoint_sha256':tbdub_client.CHECKPOINT_SHA256,'source_revision':tbdub_client.SOURCE_REVISION,
+    contract={'checkpoint_sha256':tbdub_client.CHECKPOINTS['student'],'source_revision':tbdub_client.SOURCE_REVISION,
               'steps':2,'variant':'student','cpu_offload':False}
     calls=[]
     def respond(req,**kw):

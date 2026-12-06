@@ -11,7 +11,14 @@ from ...config import settings
 from ..lipsync import LipsyncError, LipsyncResult
 
 SOURCE_REVISION = '19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3'
-CHECKPOINT_SHA256 = '4e86900f9744b3650bfe58451ae89b3afba758233a3edf5947516268c1ea11e6'
+CHECKPOINTS = {'student': '4e86900f9744b3650bfe58451ae89b3afba758233a3edf5947516268c1ea11e6',
+               'teacher': 'e73483dfde3b960d3d22f85e356c378067ccd3cff81f3b668d92167b8de605d0'}
+
+
+def expected_model():
+    """(variant, steps, checkpoint) the workers must be running, from settings."""
+    variant = settings.tbdub_variant
+    return variant, 2 if variant == 'student' else settings.tbdub_teacher_steps, CHECKPOINTS[variant]
 _local = threading.local()
 
 
@@ -36,9 +43,10 @@ def worker_count():
 
 
 def _valid_worker(ready):
-    return (ready.get('source_revision') == SOURCE_REVISION and ready.get('steps') == 2
-            and ready.get('variant') == 'student' and ready.get('cpu_offload') is False
-            and ready.get('checkpoint_sha256') == CHECKPOINT_SHA256)
+    variant, steps, checkpoint = expected_model()
+    return (ready.get('source_revision') == SOURCE_REVISION and ready.get('steps') == steps
+            and ready.get('variant') == variant and ready.get('cpu_offload') is False
+            and ready.get('checkpoint_sha256') == checkpoint)
 
 
 def wait_for_workers(timeout=60):
@@ -119,7 +127,8 @@ def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
     if result.get('status')!='ok' or not output_path.is_file() or output_path.stat().st_size==0:
         raise LipsyncError('TBDub did not produce a complete output file')
     report = result.get('report', {})
-    if (report.get('checkpoint_sha256') != CHECKPOINT_SHA256 or report.get('steps') != 2
+    _, steps, checkpoint = expected_model()
+    if (report.get('checkpoint_sha256') != checkpoint or report.get('steps') != steps
             or report.get('source_revision') != SOURCE_REVISION or report.get('cpu_offload') is not False):
         raise LipsyncError('TBDub output failed the frozen model contract')
     report['worker_url'] = url

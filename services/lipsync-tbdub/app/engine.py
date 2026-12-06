@@ -13,9 +13,19 @@ from .geometry import select_roi, lower_face
 from .tensors import match_color, composite, preprocess_video, crop_square
 
 SOURCE_REVISION = '19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3'
-POLICY = 'tbdub-student-gpu-v3'
+# The Student is the fast 2-step distillation; the Teacher is the full model (guided, many steps).
+# The Teacher keeps the speaker's own lip colour and shape and invents fewer teeth, at ~8x the time.
+VARIANT = os.environ.get('TBDUB_VARIANT', 'student')
+if VARIANT not in ('student', 'teacher'):
+    raise ValueError('TBDUB_VARIANT must be student or teacher')
+STEPS = 2 if VARIANT == 'student' else int(os.environ.get('TBDUB_TEACHER_STEPS', '16'))
+if not 1 <= STEPS <= 60:
+    raise ValueError('TBDUB_TEACHER_STEPS must be between 1 and 60')
+POLICY = f'tbdub-{VARIANT}-gpu-v3'
 WEIGHTS_REVISION = 'b1ac43698859d35bca475301834be9d6133472e2'
 STUDENT_SHA256 = '4e86900f9744b3650bfe58451ae89b3afba758233a3edf5947516268c1ea11e6'
+TEACHER_SHA256 = 'e73483dfde3b960d3d22f85e356c378067ccd3cff81f3b668d92167b8de605d0'
+CHECKPOINT_SHA256 = STUDENT_SHA256 if VARIANT == 'student' else TEACHER_SHA256
 
 
 def probe(path):
@@ -54,13 +64,14 @@ def media_checksum(path):
 def validate_weights(root):
     manifest=json.loads((root/'download-manifest.json').read_text())
     published = next((item for item in manifest if item['repo'] == 'TaoLiveAIGC/TBDub'), None)
-    if published is None or published['revision'] != WEIGHTS_REVISION or published['files']['tbdub_student.safetensors']['sha256'] != STUDENT_SHA256:
-        raise RuntimeError('TBDub manifest does not describe the validated Student release')
+    if published is None or published['revision'] != WEIGHTS_REVISION or published['files']['tbdub_student.safetensors']['sha256'] != STUDENT_SHA256 or published['files']['tbdub_teacher.safetensors']['sha256'] != TEACHER_SHA256:
+        raise RuntimeError('TBDub manifest does not describe the validated release')
     for item in manifest:
         if len(item['revision'])!=40: raise RuntimeError('Unpinned model revision')
         directory=root/'hubert-large-ll60k' if item['repo']=='facebook/hubert-large-ll60k' else root
         for name,evidence in item['files'].items():
-            if name=='tbdub_teacher.safetensors': continue
+            # Only the checkpoint this worker loads is hashed.
+            if name==('tbdub_teacher.safetensors' if VARIANT=='student' else 'tbdub_student.safetensors'): continue
             if checksum(directory/name)!=evidence['sha256']: raise RuntimeError(f'Model checksum mismatch: {name}')
     return manifest
 
@@ -90,7 +101,7 @@ class Engine:
         revision=Path('/opt/TBDub/SOURCE_REVISION').read_text().strip()
         if revision!=SOURCE_REVISION: raise RuntimeError('TBDub source revision mismatch')
         self.args=inference.parse_args(['--video','/jobs/placeholder.mp4','--audio','/jobs/placeholder.wav',
-            '--checkpoint-dir',str(root),'--inference-mode','student','--cropped-input','--no-cpu-offload','--motion-from-latents','--seed','42'])
+            '--checkpoint-dir',str(root),'--inference-mode',VARIANT,'--cropped-input','--no-cpu-offload','--motion-from-latents','--seed','42'])
         self.pipeline,self.embedding=inference.build_pipeline(self.args)
         self.pipeline.preprocess_video = preprocess_video
         from .cache import ConditioningCache, install_conditioning_cache
@@ -136,7 +147,7 @@ class Engine:
         roi,identity,presence=select_roi(tracks,req.face_track_identity,req.face_track_offset_frames,count,video['width'],video['height'])
         # Close-ups (crop larger than the 512 px render) take only mouth and jaw from the model.
         self.lower_face=lower_face(tracks,identity,req.face_track_offset_frames,count) if roi[2]>512 and os.environ.get('TBDUB_LOWER_FACE','1')=='1' else None
-        self.source_key = (SOURCE_REVISION, STUDENT_SHA256, str(self.pipeline.torch_dtype),
+        self.source_key = (SOURCE_REVISION, CHECKPOINT_SHA256, STEPS, str(self.pipeline.torch_dtype),
                            media_checksum(source), media_checksum(track_source), tuple(roi), count)
         audio_key = ('hubert', media_checksum(audio))
         cached_inputs = self.conditioning.get(('crops', self.source_key))
@@ -168,10 +179,13 @@ class Engine:
         # Follow the upstream Student V1.1 latent carry and first-clip preroll.
         # Padding repeats the last real frame for conditioning only; it never
         # invents source motion or changes the exported timeline.
-        stride, motion=72,5
-        chunks=max(1,(count+stride-1)//stride)
-        references=torch.cat([crops[:1].expand(motion,-1,-1,-1),crops,crops[-1:].expand(chunks*stride-count,-1,-1,-1)],dim=0)
-        motion_video=preprocess_video(references[:motion],self.pipeline.torch_dtype,self.pipeline.device)[0]
+        student=VARIANT=='student'
+        stride, motion=72,(5 if student else 0)
+        # The Teacher has no preroll: its first clip is 77 frames and each later clip adds 72.
+        chunks=max(1,(count+stride-1)//stride) if student else 1+max(0,-(-(count-77)//stride))
+        covered=chunks*stride if student else 77+stride*(chunks-1)
+        references=torch.cat([crops[:1].expand(motion,-1,-1,-1),crops,crops[-1:].expand(max(0,covered-count),-1,-1,-1)],dim=0)
+        motion_video=preprocess_video(references[:motion],self.pipeline.torch_dtype,self.pipeline.device)[0] if student else None
         motion_latents=None
         hubert=self.conditioning.get(audio_key)
         segments=[]
@@ -185,8 +199,8 @@ class Engine:
                     audio_npy_path=None,audio_wav_path=str(audio),hubert_feat=hubert,per_chunk_audio=False,
                     prompt='',prompt_emb=self.embedding,motion_video=motion_video,motion_latents=motion_latents,
                     height=512,width=512,num_frames=77,motion_latents_num_frames=2,ref_cfg_scale=2.,audio_cfg_scale=6.,
-                    num_inference_steps=2,sigma_shift=1.,seed=req.seed+i,use_dynamic_cfg=False,cfg_merge=False,
-                    replace_border_latents=True,replace_border_latents_width=1,replace_border_each_step=False,decode_output=False)
+                    num_inference_steps=STEPS,sigma_shift=1. if student else 5.,seed=req.seed+i if student else req.seed,use_dynamic_cfg=not student,cfg_merge=not student,
+                    replace_border_latents=True,replace_border_latents_width=1,replace_border_each_step=not student,decode_output=False)
                 if hubert is None:
                     hubert=result.get('hubert_feat')
                     if hubert is not None:
@@ -218,8 +232,8 @@ class Engine:
             del painted
             devices=self.audit_devices()
             torch.cuda.synchronize()
-        report={'decoder_audit':{'preprocessing':preprocessing_decode,'compositing':compositing_decode},'temporal_diagnostics':temporal,'appearance_diagnostics':appearance,'seed':req.seed,'audit_available':True,'renderer':'tbdub','variant':'student','steps':2,'experimental':True,
-            'policy':POLICY,'source_revision':SOURCE_REVISION,'weights_revision':WEIGHTS_REVISION,'checkpoint_sha256':STUDENT_SHA256,'face_identity':identity,'face_restoration':restoration,'paste_region':'whole crop' if self.lower_face is None else 'mouth and jaw disc','face_presence':presence,'roi':roi,
+        report={'decoder_audit':{'preprocessing':preprocessing_decode,'compositing':compositing_decode},'temporal_diagnostics':temporal,'appearance_diagnostics':appearance,'seed':req.seed,'audit_available':True,'renderer':'tbdub','variant':VARIANT,'steps':STEPS,'experimental':True,
+            'policy':POLICY,'source_revision':SOURCE_REVISION,'weights_revision':WEIGHTS_REVISION,'checkpoint_sha256':CHECKPOINT_SHA256,'face_identity':identity,'face_restoration':restoration,'paste_region':'whole crop' if self.lower_face is None else 'mouth and jaw disc','face_presence':presence,'roi':roi,
             'tracking_tail_padding_frames':max(0,req.face_track_offset_frames+count-tracks['frames']),
             'frames':last-first,'input_frames':count,'output_start_frame':first,'output_end_frame':last,'fallback_ranges':[],
             'preprocessing':'NVDEC + batched CUDA crop, resize and model normalization; no PIL round trip','color_matching':'CUDA Lab; upstream statistical match','encoding':'full-scene NVENC; no intermediate face encode',

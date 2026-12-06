@@ -170,6 +170,16 @@ class Settings(BaseSettings):
     tbdub_timeout_seconds: int = Field(1800, ge=60)
     tbdub_realtime_factor: float = Field(4.0, gt=0)
     tbdub_render_revision: str = "tbdub-student-gpu-v3"
+    # student: fast 2-step model. teacher: the full model, truer lips and teeth, several times slower.
+    tbdub_variant: Literal["student", "teacher"] = "student"
+    tbdub_teacher_steps: int = Field(16, ge=1, le=60)
+
+    @property
+    def tbdub_revision(self) -> str:
+        """Identifies rendered pieces in caches and reports; differs per model variant."""
+        if self.tbdub_variant == "student":
+            return self.tbdub_render_revision
+        return f"tbdub-teacher{self.tbdub_teacher_steps}-gpu-v3"
     latentsync_service_url: str = "http://lipsync-latentsync:8000"
     # Optional independent fast renderer. Empty shares the batch service.
     latentsync_fast_service_url: str = ""

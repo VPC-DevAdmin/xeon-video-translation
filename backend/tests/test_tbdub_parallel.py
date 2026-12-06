@@ -15,7 +15,7 @@ def test_renderer_lease_reuses_worker_for_retake_and_releases_on_failure(monkeyp
         def __enter__(self): return self
         def __exit__(self,*args): pass
         def read(self):
-            return json.dumps({'source_revision':client.SOURCE_REVISION,'checkpoint_sha256':client.CHECKPOINT_SHA256,
+            return json.dumps({'source_revision':client.SOURCE_REVISION,'checkpoint_sha256':client.CHECKPOINTS['student'],
                 'variant':'student','steps':2,'cpu_offload':False}).encode()
     monkeypatch.setattr(client.urllib.request, 'urlopen', lambda *a,**kw:Response())
     client._workers.cache_clear()
@@ -47,7 +47,7 @@ def test_deployment_readiness_waits_for_loading_replicas(monkeypatch):
         def __enter__(self): return self
         def __exit__(self,*args): pass
         def read(self):
-            return json.dumps({'source_revision':client.SOURCE_REVISION,'checkpoint_sha256':client.CHECKPOINT_SHA256,
+            return json.dumps({'source_revision':client.SOURCE_REVISION,'checkpoint_sha256':client.CHECKPOINTS['student'],
                 'variant':'student','steps':2,'cpu_offload':False}).encode()
     def ready(*args,**kwargs):
         calls.append(1)
@@ -141,3 +141,15 @@ def test_tail_runs_concurrently_but_commits_after_incoming_tail_is_consumed(tmp_
     job._prepare_settle_tail=prepare;job._parallel_tbdub_windows=render
     assert job._render_span(streaming.Span(0,0.,8.,[0],'S0'),audio,0,8.36)==1
     assert job.pending_tail==outgoing['tail'] and len(job.face_tails)==1
+
+
+def test_teacher_variant_changes_the_expected_worker_and_cache_revision(monkeypatch):
+    monkeypatch.setattr(client.settings,'tbdub_variant','teacher')
+    monkeypatch.setattr(client.settings,'tbdub_teacher_steps',16)
+    ready={'source_revision':client.SOURCE_REVISION,'checkpoint_sha256':client.CHECKPOINTS['teacher'],
+           'variant':'teacher','steps':16,'cpu_offload':False}
+    assert client._valid_worker(ready)
+    assert not client._valid_worker({**ready,'variant':'student','steps':2,'checkpoint_sha256':client.CHECKPOINTS['student']})
+    assert client.settings.tbdub_revision=='tbdub-teacher16-gpu-v3'
+    monkeypatch.setattr(client.settings,'tbdub_variant','student')
+    assert client.settings.tbdub_revision==client.settings.tbdub_render_revision

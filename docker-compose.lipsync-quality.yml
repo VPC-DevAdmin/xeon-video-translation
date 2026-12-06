@@ -1,0 +1,16 @@
+# Lip-sync with the full TBDub model (Teacher) instead of the 2-step Student.
+# Truer lip colour and shape and fewer invented teeth; several times slower per frame.
+# Workers and backend must agree, so both are set here. Use after docker-compose.performance.yml.
+x-tbdub-quality: &tbdub-quality
+  TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+  TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
+
+services:
+  lipsync-tbdub:
+    environment: *tbdub-quality
+  lipsync-tbdub-4:
+    environment: *tbdub-quality
+  lipsync-tbdub-5:
+    environment: *tbdub-quality
+  backend:
+    environment: *tbdub-quality

@@ -484,7 +484,7 @@ class StreamJob:
         fingerprint = _fingerprint({'policy':'tbdub-face-settle-v1','input':self.input_hash,
             'speech':digest(audio),'left':left,'start':span.end,'end':end,
             'face':self.faces.get(span.speaker),'seed':self.quality_overrides.get('seed',42),
-            'renderer_revision':settings.tbdub_render_revision})
+            'renderer_revision':settings.tbdub_revision})
         record = _cached_output(path,fingerprint)
         reused = record is not None
         if record is None:
@@ -567,7 +567,7 @@ class StreamJob:
             "speech": digest(span_audio), "window": w, "overrides": cache_overrides(w[2]),
             "backend": self.backend, "revision": settings.model_revision,
             "service": settings.tbdub_service_url if self.backend == "tbdub" else settings.latentsync_service_url,
-            "renderer_revision": settings.tbdub_render_revision if self.backend == "tbdub" else None}) for w in windows]
+            "renderer_revision": settings.tbdub_revision if self.backend == "tbdub" else None}) for w in windows]
         parts = [self.root / f"part-{span.index:03d}-{i:03d}.mp4" for i in range(len(windows))]
         cached = [_cached_output(p, f) for p, f in zip(parts, fingerprints)]
         if self.backend == 'tbdub':
@@ -818,8 +818,8 @@ class StreamJob:
         audited = sum(w["frames"] for w in self.audit_windows)
         fallback = sum(w["source_mouth_frames"] for w in self.audit_windows)
         report = {"profile": self.options.get("translation_profile", "fast"),
-                  "renderer": self.backend, "steps": 2 if self.backend == "tbdub" else self.steps,
-                  "experimental": self.backend == "tbdub", "renderer_revision": settings.tbdub_render_revision if self.backend == "tbdub" else None, "audited_frames": audited,
+                  "renderer": self.backend, "steps": (2 if settings.tbdub_variant == "student" else settings.tbdub_teacher_steps) if self.backend == "tbdub" else self.steps,
+                  "experimental": self.backend == "tbdub", "renderer_revision": settings.tbdub_revision if self.backend == "tbdub" else None, "audited_frames": audited,
                   "texture_preservation": self.backend == "latentsync", "source_mouth_frames": fallback, "source_mouth_percent": round(100 * fallback / audited, 2) if audited else None,
                   "speech_lines": len(rows), "sped_up_lines": sum(r.get("speed", 1) > 1.15 for r in rows),
                   "faster_voice_lines": sum(r.get("native_speed", 1) > 1.15 for r in rows),
