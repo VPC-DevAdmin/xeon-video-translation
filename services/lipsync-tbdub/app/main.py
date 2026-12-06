@@ -80,6 +80,7 @@ class PatchRequest(BaseModel):
     start_frame:int=Field(0,ge=0)
     patch_start_frame:int=Field(0,ge=0)
     frames:int=Field(ge=1,le=38)
+    fade:bool=True  # False: show the patch at full strength throughout (the video ends on it)
 
 
 @app.post('/face-tail')

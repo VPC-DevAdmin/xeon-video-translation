@@ -138,15 +138,15 @@ def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
     return LipsyncResult(backend='tbdub',output_path=output_path.name,passthrough=False)
 
 
-def apply_face_tail(video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi=None):
+def apply_face_tail(video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi=None, fade=True):
     with renderer_session() as url:
-        return _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi)
+        return _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade)
 
 
-def _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi):
+def _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade=True):
     payload={'video_path':str(video),'patch_path':str(patch),'output_path':str(output),
         'roi':roi,'primary_roi':primary_roi,'start_frame':start_frame,
-        'patch_start_frame':patch_start_frame,'frames':frames}
+        'patch_start_frame':patch_start_frame,'frames':frames,'fade':bool(fade)}
     req=urllib.request.Request(url+'/face-tail',
         data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
     try:

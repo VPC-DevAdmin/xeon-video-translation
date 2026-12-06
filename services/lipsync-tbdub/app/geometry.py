@@ -105,3 +105,39 @@ def lower_face(tracks, identity, offset, count):
         if visible[i] and len(near):
             smoothed[i] = near.mean(axis=0)
     return smoothed.tolist()
+
+
+def upper_limit(tracks, identity, offset, count):
+    """Per-frame (nose x, nose y, down x, down y, face size): where the render stops.
+
+    The lip-sync model only needs to change the face from the nose tip down. Above it
+    the source's own pixels are kept: the restoration pass otherwise redraws cheek and
+    nose skin with dark specks the person does not have. `down` is the unit vector from
+    the eyes towards the chin (see `lower_face`). Averaged over five frames like the
+    disc; frames without a visible face get face size zero, meaning "no limit".
+    """
+    points = np.asarray(tracks['landmarks'][identity], dtype=np.float64)
+    visible = np.asarray(tracks['visible'][identity]) > .5
+    if offset + count == tracks['frames'] + 1:
+        points = np.concatenate([points, points[-1:]], axis=0)
+        visible = np.concatenate([visible, visible[-1:]], axis=0)
+    points, visible = points[offset:offset+count], visible[offset:offset+count]
+    eyes = points[:, :2].mean(axis=1)
+    across = points[:, 1] - points[:, 0]
+    to_nose = points[:, 2] - eyes
+    nose_length = np.linalg.norm(to_nose, axis=1)
+    distance = np.maximum(np.linalg.norm(across, axis=1), nose_length / NOSE_PER_EYE_DISTANCE)
+    down = np.stack([-across[:, 1], across[:, 0]], axis=1)
+    down *= np.where((down * to_nose).sum(axis=1, keepdims=True) < 0, -1., 1.)
+    length = np.linalg.norm(down, axis=1, keepdims=True)
+    down = np.where(length > 1e-6, down / np.maximum(length, 1e-6), to_nose / np.maximum(nose_length[:, None], 1e-6))
+    lines = np.concatenate([points[:, 2], down, distance[:, None]], axis=1)
+    lines[~visible] = np.nan
+    smoothed = np.zeros_like(lines)
+    for i in range(count):
+        near = lines[max(0, i-2):i+3]
+        near = near[np.isfinite(near).all(axis=1)]
+        if visible[i] and len(near):
+            smoothed[i] = near.mean(axis=0)
+            smoothed[i, 2:4] /= max(np.linalg.norm(smoothed[i, 2:4]), 1e-6)
+    return smoothed.tolist()

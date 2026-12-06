@@ -68,12 +68,16 @@ def match_face_color(generated, reference, lower_face, roi):
     return torch.where(area>64,lab_to_rgb(corrected),generated).clamp(0,1)
 
 
-def lower_face_mask(lower_face, roi, resolution, device):
+def lower_face_mask(lower_face, roi, resolution, device, limit=None):
     """Soft disc over the mouth and jaw of each frame, in crop pixels at `resolution`.
 
     `lower_face` holds one (centre x, centre y, radius) per frame in source-frame
     pixels; a radius of zero keeps the whole crop. The disc is opaque to 75% of
     its radius and fades to nothing at the rim.
+
+    `limit` (one (nose x, nose y, down x, down y, face size) per frame, see
+    `geometry.upper_limit`) cuts the disc off above the nose: nothing at the nose
+    tip and above, everything from a quarter of a face size below it.
     """
     import torch
     x,y,size=roi
@@ -84,10 +88,16 @@ def lower_face_mask(lower_face, roi, resolution, device):
     radius=values[:,2,None,None]
     t=((1-torch.sqrt(dx*dx+dy*dy)/radius.clamp_min(1))/.25).clamp(0,1)
     mask=t*t*(3-2*t)
-    return torch.where(radius>0,mask,torch.ones_like(mask))[:,None]
+    mask=torch.where(radius>0,mask,torch.ones_like(mask))
+    if limit is not None:
+        line=torch.as_tensor(limit,dtype=torch.float32,device=device).view(-1,5)
+        below=((grid[None,None,:]+x-line[:,0,None,None])*line[:,2,None,None]+(grid[None,:,None]+y-line[:,1,None,None])*line[:,3,None,None])/line[:,4,None,None].clamp_min(1)
+        s=(below/.25).clamp(0,1)
+        mask=mask*torch.where(line[:,4,None,None]>0,s*s*(3-2*s),torch.ones_like(s))
+    return mask[:,None]
 
 
-def composite(source, generated, roi, feather=24, lower_face=None):
+def composite(source, generated, roi, feather=24, lower_face=None, limit=None):
     import torch
     import torch.nn.functional as F
     x,y,size=roi
@@ -105,7 +115,7 @@ def composite(source, generated, roi, feather=24, lower_face=None):
         # than the source, so only the mouth and jaw are taken from the render;
         # eyes, forehead, hair and background stay the source's own pixels.
         resolution=min(size,512)
-        face=lower_face_mask(lower_face,roi,resolution,source.device)
+        face=lower_face_mask(lower_face,roi,resolution,source.device,limit)
         mask=mask*F.interpolate(face,size=(size,size),mode='bilinear',align_corners=False)
     # Enlarging: bicubic keeps edges crisper than bilinear. Reducing: antialiased bilinear as before.
     if size>generated.shape[-1]:

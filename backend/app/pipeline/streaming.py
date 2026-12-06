@@ -418,6 +418,7 @@ class StreamJob:
         self.render_elapsed = 0.0
         self.timings: list[dict] = []
         self.pending_tail: dict | None = None
+        self.hold_tail = False
         self.last_window_roi = None
         self.face_tails: list[dict] = []
 
@@ -461,7 +462,8 @@ class StreamJob:
         from ._lipsync.tbdub_client import apply_face_tail
         output = path.with_name(path.stem+'-settled.mp4')
         report = apply_face_tail(path, Path(tail['path']), output, tail['roi'],
-            round((lo-start)*FPS), round((lo-tail['start'])*FPS), frames, primary_roi)
+            round((lo-start)*FPS), round((lo-tail['start'])*FPS), frames, primary_roi,
+            **({'fade': False} if tail.get('hold') else {}))
         output.replace(path)
         return report
 
@@ -505,6 +507,8 @@ class StreamJob:
         if result is None:
             self.pending_tail = None
             return
+        if getattr(self, 'hold_tail', False):  # the video ends on these frames: no fade back
+            result['tail']['hold'] = result['entry']['hold'] = True
         self.pending_tail = result['tail']
         self.face_tails.append(result['entry'])
         self.render_wall += result['entry']['render_seconds']
@@ -600,7 +604,7 @@ class StreamJob:
             value["face_track_source"] = self.input_hash
             return value
 
-        fingerprints = [_fingerprint({"policy": "translation-render-reviewed-v2", "input": self.input_hash,
+        fingerprints = [_fingerprint({"policy": "translation-render-reviewed-v3", "input": self.input_hash,
             "profile": self.options.get("translation_profile", "fast"),
             "incoming_face_tail": {k:v for k,v in self.pending_tail.items() if k != "path"} if self.pending_tail and w[0] < self.pending_tail["end"] else None,
             "speech": digest(span_audio), "window": w, "overrides": cache_overrides(w[2]),
@@ -828,9 +832,15 @@ class StreamJob:
                 tts_seconds += took
                 self.emit("stream_span_audio", {"span": span.index, "seconds": round(span.seconds, 2), "tts_seconds": round(took, 2)})
                 settle_end = span.end
+                self.hold_tail = False
                 if self.backend == 'tbdub' and span.speaker in self.faces:
-                    settle_end = min(math.ceil(self.total*FPS)/FPS,
-                        span.end+round(settings.tbdub_settle_seconds*FPS)/FPS)
+                    video_end = math.ceil(self.total*FPS)/FPS
+                    settle_end = min(video_end, span.end+round(settings.tbdub_settle_seconds*FPS)/FPS)
+                    # Nothing more is said and the video ends shortly: stay on the rendered
+                    # face to the last frame rather than switch back just before the cut.
+                    hold = position+1 == len(spans) and 0 < video_end-span.end <= settings.tbdub_hold_to_end_seconds
+                    if hold:
+                        settle_end = video_end
                     # A later turn by the same face must not be overwritten.
                     for later in spans[position+1:]:
                         if self.faces.get(later.speaker) == self.faces[span.speaker]:
@@ -839,6 +849,7 @@ class StreamJob:
                     # Stay within the renderer's limit, including history.
                     left = render_windows(span,self.window,self.overlap,self.backend)[-1][2]
                     settle_end = min(settle_end,left+450/FPS)
+                    self.hold_tail = hold and settle_end >= video_end
                 index = self._render_span(span, span_audio, index, settle_end)
                 cursor = span.end
         if cursor < self.total:

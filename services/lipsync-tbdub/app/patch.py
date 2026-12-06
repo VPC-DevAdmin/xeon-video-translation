@@ -61,8 +61,9 @@ def apply_patch(req):
     tail_frames = len(patch)
     sidecar = Path(req.patch_path).with_suffix('.discs.json')
     discs = json.loads(sidecar.read_text()) if sidecar.is_file() else None
+    fades = getattr(req, 'fade', True) and os.environ.get('TBDUB_SETTLE_FADE','1') == '1'
     def fade(position, n):
-        if os.environ.get('TBDUB_SETTLE_FADE','1') != '1':
+        if not fades:
             return None
         begin = req.patch_start_frame+position-req.start_frame
         weights = fade_weights(begin, n, tail_frames, rising=False)
@@ -93,7 +94,7 @@ def apply_patch(req):
                     writer.write(frames)
                     position += n
             writer.finish(count)
-            return {'policy':'tbdub-face-settle-v1','fade_out':os.environ.get('TBDUB_SETTLE_FADE','1')=='1','mouth_switches_whole':discs is not None,'frames':count,'patched_frames':req.frames,
+            return {'policy':'tbdub-face-settle-v1','fade_out':fades,'mouth_switches_whole':fades and discs is not None,'frames':count,'patched_frames':req.frames,
                 'start_frame':req.start_frame,'roi':req.roi,'cpu_offload':False,
                 'encoder':'PyNvVideoCodec CUDA input','raw_frame_host_transfer_bytes':0,
                 'source_decoder':source.audit(),'patch_decoder':patch.audit()}
@@ -125,7 +126,7 @@ def apply_patch(req):
             if actual != count:
                 raise RuntimeError('Face-tail layering changed the frame count')
             os.replace(tmp,output)
-            return {'policy':'tbdub-face-settle-v1','fade_out':os.environ.get('TBDUB_SETTLE_FADE','1')=='1','mouth_switches_whole':discs is not None,'frames':count,'patched_frames':req.frames,
+            return {'policy':'tbdub-face-settle-v1','fade_out':fades,'mouth_switches_whole':fades and discs is not None,'frames':count,'patched_frames':req.frames,
                 'start_frame':req.start_frame,'roi':req.roi,'cpu_offload':False,
                 'source_decoder':source.audit(),'patch_decoder':patch.audit()}
         finally:

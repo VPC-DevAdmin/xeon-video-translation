@@ -135,3 +135,20 @@ def test_outgoing_tail_preparation_cannot_replace_incoming_tail(tmp_path,monkeyp
     assert job.pending_tail is incoming and job.face_tails==[] and job.render_wall==0
     job._commit_settle_tail(result)
     assert job.pending_tail['start']==3.76 and len(job.face_tails)==1
+
+
+def test_tail_that_ends_the_video_is_layered_without_a_fade(tmp_path,monkeypatch):
+    from app.pipeline.streaming import StreamJob
+    from app.pipeline._lipsync import tbdub_client
+    job=StreamJob.__new__(StreamJob)
+    tail=tmp_path/'tail.mp4';tail.write_bytes(b'tail')
+    job.face_tails=[];job.render_wall=0.;job.hold_tail=True
+    job._commit_settle_tail({'tail':{'path':str(tail),'start':24.,'end':24.72,'roi':[1,2,3]},'entry':{'render_seconds':0.}})
+    assert job.pending_tail['hold'] is True and job.face_tails[0]['hold'] is True
+    gap=tmp_path/'gap.mp4';gap.write_bytes(b'original')
+    seen={}
+    def apply(video,patch,output,roi,start_frame,patch_start_frame,frames,primary_roi,fade=True):
+        seen.update(frames=frames,fade=fade);output.write_bytes(b'held');return {'patched_frames':frames}
+    monkeypatch.setattr(tbdub_client,'apply_face_tail',apply)
+    job._layer_tail(gap,24.,24.705)
+    assert seen=={'frames':18,'fade':False}

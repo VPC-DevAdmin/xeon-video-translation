@@ -9,7 +9,7 @@ import urllib.request
 from functools import lru_cache
 from fractions import Fraction
 
-from .geometry import select_roi, lower_face
+from .geometry import select_roi, lower_face, upper_limit
 from .tensors import match_color, match_face_color, fade_weights, blend_weights, composite, preprocess_video, crop_square
 
 SOURCE_REVISION = '19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3'
@@ -149,6 +149,8 @@ class Engine:
         # Close-ups (crop larger than the 512 px render) take only mouth and jaw from the model.
         self.mouth_discs=lower_face(tracks,identity,req.face_track_offset_frames,count)  # where the mouth is, for blends
         self.lower_face=self.mouth_discs if roi[2]>512 and os.environ.get('TBDUB_LOWER_FACE','1')=='1' else None
+        # Above the nose tip the source's own skin is kept (the restorer speckles it).
+        self.upper_limit=upper_limit(tracks,identity,req.face_track_offset_frames,count) if self.lower_face is not None and os.environ.get('TBDUB_UPPER_LIMIT','1')=='1' else None
         self.source_key = (SOURCE_REVISION, CHECKPOINT_SHA256, STEPS, str(self.pipeline.torch_dtype),
                            media_checksum(source), media_checksum(track_source), tuple(roi), count)
         audio_key = ('hubert', media_checksum(audio))
@@ -245,7 +247,7 @@ class Engine:
             devices=self.audit_devices()
             torch.cuda.synchronize()
         report={'decoder_audit':{'preprocessing':preprocessing_decode,'compositing':compositing_decode},'temporal_diagnostics':temporal,'appearance_diagnostics':appearance,'seed':req.seed,'audit_available':True,'renderer':'tbdub','variant':VARIANT,'steps':STEPS,'experimental':True,
-            'policy':POLICY,'source_revision':SOURCE_REVISION,'weights_revision':WEIGHTS_REVISION,'checkpoint_sha256':CHECKPOINT_SHA256,'face_identity':identity,'face_restoration':restoration,'paste_region':'whole crop' if self.lower_face is None else 'mouth and jaw disc','face_presence':presence,'roi':roi,
+            'policy':POLICY,'source_revision':SOURCE_REVISION,'weights_revision':WEIGHTS_REVISION,'checkpoint_sha256':CHECKPOINT_SHA256,'face_identity':identity,'face_restoration':restoration,'paste_region':'whole crop' if self.lower_face is None else 'mouth and jaw disc' if self.upper_limit is None else 'mouth and jaw disc below the nose tip','face_presence':presence,'roi':roi,
             'tracking_tail_padding_frames':max(0,req.face_track_offset_frames+count-tracks['frames']),
             'frames':last-first,'fade_in_frames':self.fade_in,'trail_frames':max(0,trail),'input_frames':count,'output_start_frame':first,'output_end_frame':last,'fallback_ranges':[],
             'preprocessing':'NVDEC + batched CUDA crop, resize and model normalization; no PIL round trip','color_matching':'CUDA Lab; upstream statistical match' if self.lower_face is None or os.environ.get('TBDUB_FACE_TONE','1')!='1' else 'CUDA Lab; jaw and cheek region matched to the source frame','encoding':'full-scene NVENC; no intermediate face encode',
@@ -326,7 +328,7 @@ class Engine:
                     source=decoder.read(n)
                     refs=crops[count:count+n].float()/255
                     corrected=self._tone(generated[count:count+n],refs,count,roi)
-                    full=composite(source,corrected,roi,lower_face=None if self.lower_face is None else self.lower_face[count:count+n])
+                    full=composite(source,corrected,roi,lower_face=None if self.lower_face is None else self.lower_face[count:count+n],limit=None if self.upper_limit is None else self.upper_limit[count:count+n])
                     full=self._ease_in(source,full,count,first)
                     lo=max(0,first-count)
                     if lo<n: process.stdin.write(full[lo:].permute(0,2,3,1).contiguous().cpu().numpy().tobytes())
@@ -351,7 +353,7 @@ class Engine:
                 source = decoder.read(n)
                 refs = crops[count:count+n].float()/255
                 corrected = self._tone(generated[count:count+n],refs,count,roi)
-                full = composite(source,corrected,roi,lower_face=None if self.lower_face is None else self.lower_face[count:count+n])
+                full = composite(source,corrected,roi,lower_face=None if self.lower_face is None else self.lower_face[count:count+n],limit=None if self.upper_limit is None else self.upper_limit[count:count+n])
                 full = self._ease_in(source,full,count,first)
                 lo = max(0,first-count)
                 if lo < n:

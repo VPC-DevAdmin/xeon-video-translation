@@ -190,3 +190,20 @@ def test_blends_fade_the_skin_but_switch_the_mouth_whole():
     patch = torch.full((8, 3, 200, 200), 200, dtype=torch.uint8)
     out = tensors.copy_face_patch(source, patch, (20, 20, 160), weights)
     assert set(out[:, 0, 108, 100].tolist()) == {100, 200}
+
+
+def test_render_stops_at_the_nose_tip_so_cheek_skin_stays_the_sources():
+    from app.geometry import lower_face, upper_limit
+    tracks = {'frames': 2, 'fps': 25,
+              'landmarks': [[[[400., 800.], [700., 800.], [550., 1010.]]] * 2],
+              'visible': [[1., 1.]]}
+    discs, limit = lower_face(tracks, 0, 0, 2), upper_limit(tracks, 0, 0, 2)
+    assert limit[0][:2] == [550., 1010.] and abs(limit[0][3] - 1) < 1e-6 and abs(limit[0][4] - 300) < 1e-6
+    source = torch.full((2, 3, 1920, 1080), 200, dtype=torch.uint8)
+    generated = torch.zeros((2, 3, 512, 512), dtype=torch.uint8)
+    out = tensors.composite(source, generated, [-350, 70, 1800], lower_face=discs, limit=limit)
+    assert int(out[0, 0, 1000, 550]) == 200 and int(out[0, 0, 960, 700]) == 200   # nose tip, upper cheek: source
+    assert 0 < int(out[0, 0, 1048, 550]) < 200                                    # eased in below the tip
+    assert int(out[0, 0, 1100, 550]) == 0 and int(out[0, 0, 1190, 550]) == 0      # upper lip and mouth: the render
+    # A frame without a visible face has no limit.
+    assert upper_limit({**tracks, 'visible': [[0., 0.]]}, 0, 0, 2)[0][4] == 0

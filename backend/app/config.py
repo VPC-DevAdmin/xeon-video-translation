@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     tts_pause_tolerance_seconds: float = Field(.6, ge=.1, le=2.)
     # The rendered face fades back to the original over this tail after a speaker stops.
     tbdub_settle_seconds: float = Field(.6, ge=0, le=1.5)
+    # If the video ends this soon after the last speech, the rendered face stays to the
+    # final frame instead of fading back just before the cut (38 frames is the limit).
+    tbdub_hold_to_end_seconds: float = Field(1.5, ge=0, le=1.52)
     tbdub_fade_in_frames: int = Field(6, ge=0, le=25)
     # Consecutive render windows of one speaker cross-fade over this many frames.
     tbdub_seam_blend_frames: int = Field(8, ge=0, le=25)
