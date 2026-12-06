@@ -604,7 +604,7 @@ class StreamJob:
             value["face_track_source"] = self.input_hash
             return value
 
-        fingerprints = [_fingerprint({"policy": "translation-render-reviewed-v3", "input": self.input_hash,
+        fingerprints = [_fingerprint({"policy": "translation-render-reviewed-v4", "input": self.input_hash,
             "profile": self.options.get("translation_profile", "fast"),
             "incoming_face_tail": {k:v for k,v in self.pending_tail.items() if k != "path"} if self.pending_tail and w[0] < self.pending_tail["end"] else None,
             "speech": digest(span_audio), "window": w, "overrides": cache_overrides(w[2]),

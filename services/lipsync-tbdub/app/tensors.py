@@ -77,7 +77,8 @@ def lower_face_mask(lower_face, roi, resolution, device, limit=None):
 
     `limit` (one (nose x, nose y, down x, down y, face size) per frame, see
     `geometry.upper_limit`) cuts the disc off above the nose: nothing at the nose
-    tip and above, everything from a quarter of a face size below it.
+    tip and above, everything from a quarter of a face size below it. `composite`
+    applies that cut to fine texture only.
     """
     import torch
     x,y,size=roi
@@ -115,7 +116,12 @@ def composite(source, generated, roi, feather=24, lower_face=None, limit=None):
         # than the source, so only the mouth and jaw are taken from the render;
         # eyes, forehead, hair and background stay the source's own pixels.
         resolution=min(size,512)
-        face=lower_face_mask(lower_face,roi,resolution,source.device,limit)
+        face=lower_face_mask(lower_face,roi,resolution,source.device)
+        if limit is not None:
+            # Above the nose tip only the render's coarse image (shape, shading, motion) is
+            # used; the fine skin texture there stays the source's. Cutting the whole render
+            # off at the nose instead made the cheeks ripple where two motions were mixed.
+            fine=mask*F.interpolate(lower_face_mask(lower_face,roi,resolution,source.device,limit),size=(size,size),mode='bilinear',align_corners=False)
         mask=mask*F.interpolate(face,size=(size,size),mode='bilinear',align_corners=False)
     # Enlarging: bicubic keeps edges crisper than bilinear. Reducing: antialiased bilinear as before.
     if size>generated.shape[-1]:
@@ -127,7 +133,15 @@ def composite(source, generated, roi, feather=24, lower_face=None, limit=None):
     resized=resized[:,:,top-y:bottom-y,left-x:right-x]
     mask=mask[:,:,top-y:bottom-y,left-x:right-x]
     region=source[:,:,top:bottom,left:right].float()
-    output[:,:,top:bottom,left:right]=(resized*mask+region*(1-mask)).round().clamp(0,255).to(source.dtype)
+    if lower_face is not None and limit is not None:
+        fine=fine[:,:,top-y:bottom-y,left-x:right-x]
+        small=(max(8,(bottom-top)//10),max(8,(right-left)//10))
+        low=lambda image: F.interpolate(F.interpolate(image,size=small,mode='area'),size=image.shape[-2:],mode='bicubic',align_corners=False)
+        render_low,source_low=low(resized),low(region)
+        mixed=region+mask*(render_low-source_low)+fine*((resized-render_low)-(region-source_low))
+    else:
+        mixed=resized*mask+region*(1-mask)
+    output[:,:,top:bottom,left:right]=mixed.round().clamp(0,255).to(source.dtype)
     return output
 
 
