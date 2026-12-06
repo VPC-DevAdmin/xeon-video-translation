@@ -245,3 +245,5 @@ services:
   backend:
     environment:
       TBDUB_SERVICE_URLS: http://lipsync-tbdub:8000,http://lipsync-tbdub-4:8000,http://lipsync-tbdub-5:8000,http://lipsync-tbdub-0:8000,http://lipsync-tbdub-2:8000,http://lipsync-tbdub-7:8000
+      # A span of four or more windows no longer waits for the first three to finish.
+      TBDUB_MAX_PARALLEL_WINDOWS: ${TBDUB_MAX_PARALLEL_WINDOWS:-6}
