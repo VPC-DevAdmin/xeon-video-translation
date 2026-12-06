@@ -138,3 +138,37 @@ def test_mouth_interior_is_kept_as_rendered():
     assert torch.equal(out[:, :, 548:556, 500:524], plain[:, :, 548:556, 500:524])
     assert not torch.equal(out[:, :, 200:260, 200:260], plain[:, :, 200:260, 200:260])
     assert tensors.mouth_interior_mask(render, [[0., 0., 0.]], [0, 0, 512]).max() == 0
+
+
+def test_face_tone_follows_the_source_inside_the_disc_not_the_background():
+    match_face_color = tensors.match_face_color
+    roi=(0,0,256); lower_face=[(128.,150.,80.)]*2
+    reference=torch.zeros(2,3,128,128); reference[:,:,40:120,24:104]=.55   # face on a black background
+    reference+=torch.linspace(0,.05,128)[None,None,None,:]
+    darker=reference.clone(); darker[:,:,40:120,24:104]-=.15                # same face, rendered darker
+    generated=torch.nn.functional.interpolate(darker,size=(256,256),mode='bilinear')
+    matched=match_face_color(generated.clamp(0,1),reference.clamp(0,1),lower_face,roi)
+    jaw=(slice(None),slice(None),slice(190,220),slice(100,160))
+    want=torch.nn.functional.interpolate(reference,size=(256,256),mode='bilinear')[jaw].mean()
+    assert abs(float(matched[jaw].mean()-want))<.02
+    assert abs(float(generated[jaw].mean()-want))>.1
+    # No disc for a frame: that frame is returned untouched.
+    untouched=match_face_color(generated.clamp(0,1),reference.clamp(0,1),[(0.,0.,0.)]*2,roi)
+    assert torch.equal(untouched,generated.clamp(0,1))
+
+
+def test_settling_face_fades_back_to_the_original():
+    source = torch.full((4, 3, 32, 32), 100, dtype=torch.uint8)
+    patch = torch.full((4, 3, 32, 32), 200, dtype=torch.uint8)
+    falling = tensors.fade_weights(0, 4, 4, rising=False)
+    assert all(float(falling[i]) > float(falling[i+1]) for i in range(3)) and 0 < float(falling[-1]) < .2
+    faded = tensors.copy_face_patch(source, patch, (8, 8, 16), falling)
+    inside = faded[:, 0, 16, 16].tolist()
+    assert inside == sorted(inside, reverse=True) and 100 < inside[-1] < 120 < 180 < inside[0] < 200
+    assert int(faded[0, 0, 2, 2]) == 100                      # outside the face crop stays the source
+    # A tail layered in two parts continues one ramp.
+    whole, second = tensors.fade_weights(0, 8, 8, rising=False), tensors.fade_weights(4, 4, 8, rising=False)
+    assert torch.allclose(whole[4:], second)
+    rising = tensors.fade_weights(0, 6, 6, rising=True)
+    assert 0 < float(rising[0]) < .1 and float(rising[-1]) > .9
+    assert torch.equal(tensors.copy_face_patch(source, patch, (8, 8, 16))[:, :, 8:24, 8:24], patch[:, :, 8:24, 8:24])

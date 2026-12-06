@@ -33,6 +33,41 @@ def match_color(generated, reference):
     return lab_to_rgb(corrected)
 
 
+def match_face_color(generated, reference, lower_face, roi):
+    """Give the render the source's tone over the jaw and cheeks it is pasted onto.
+
+    Whole-crop statistics are dominated by background and clothing, so two render
+    windows of one speaker could come back with visibly different skin and beard
+    tone and the picture jumped where they join. Here lightness and colour are
+    matched to the same frame of the source inside the mouth-and-jaw disc, leaving
+    out the mouth itself (whose opening legitimately differs). Inputs are 0..1 NCHW
+    and may differ in size.
+    """
+    import torch
+    def weights(image):
+        count,_,height,width=image.shape
+        disc=lower_face_mask(lower_face,roi,height,image.device)
+        values=torch.as_tensor(lower_face,dtype=torch.float32,device=image.device).view(count,3)
+        scale=height/roi[2]
+        face=(values[:,2]*scale/1.1).view(count,1,1,1).clamp_min(1)
+        cx=((values[:,0]-roi[0])*scale).view(count,1,1,1)
+        cy=((values[:,1]-roi[1])*scale).view(count,1,1,1)-.3*face
+        grid=torch.arange(height,device=image.device,dtype=torch.float32)+.5
+        mouth=((grid[None,None,None,:]-cx)/(.7*face))**2+((grid[None,None,:,None]-cy)/(.5*face))**2<=1
+        return disc*(~mouth)*(values[:,2]>0).view(count,1,1,1)
+    def statistics(lab,weight):
+        total=weight.sum((-2,-1),keepdim=True).clamp_min(1e-6)
+        mean=(lab*weight).sum((-2,-1),keepdim=True)/total
+        return mean,(((lab-mean)**2*weight).sum((-2,-1),keepdim=True)/total).sqrt(),total
+    gen,ref=rgb_to_lab(generated),rgb_to_lab(reference)
+    gm,gs,area=statistics(gen,weights(generated))
+    rm,rs,_=statistics(ref,weights(reference))
+    # Contrast is nudged, not forced: the render's mouth shapes change the shading a little.
+    gain=(rs/gs.clamp_min(1e-6)).clamp(.85,1.2)
+    corrected=(gen-gm)*gain+rm
+    return torch.where(area>64,lab_to_rgb(corrected),generated).clamp(0,1)
+
+
 def lower_face_mask(lower_face, roi, resolution, device):
     """Soft disc over the mouth and jaw of each frame, in crop pixels at `resolution`.
 
@@ -111,8 +146,12 @@ def preprocess_video(video, torch_dtype, device, min_value=-1, max_value=1, patt
     return (converted*((max_value-min_value)/255)+min_value).permute(1,0,2,3).unsqueeze(0)
 
 
-def copy_face_patch(source, patch, roi):
-    """Copy an already feathered face region without blending two mouths."""
+def copy_face_patch(source, patch, roi, weight=None):
+    """Copy an already feathered face region onto the source.
+
+    `weight` (one value per frame, 0..1) fades the patch toward the source's own
+    pixels, so a rendered face eases back to the original instead of switching.
+    """
     x, y, size = roi
     if (source.ndim != 4 or source.shape != patch.shape or source.shape[1] != 3
             or source.device != patch.device or source.dtype != patch.dtype):
@@ -122,8 +161,21 @@ def copy_face_patch(source, patch, roi):
     if size < 2 or left >= right or top >= bottom:
         raise ValueError('Patch crop is outside the video')
     result = source.clone()
-    result[:, :, top:bottom, left:right] = patch[:, :, top:bottom, left:right]
+    region = patch[:, :, top:bottom, left:right]
+    if weight is not None:
+        w = weight.to(source.device, dtype=region.float().dtype).view(-1, 1, 1, 1)
+        own = source[:, :, top:bottom, left:right].float()
+        region = (own + w*(region.float()-own)).round().clamp(0, 255).to(source.dtype)
+    result[:, :, top:bottom, left:right] = region
     return result
+
+
+def fade_weights(start, frames, length, rising):
+    """Smooth 0..1 ramp over `length` frames, for frames start..start+frames-1 of it."""
+    import torch
+    t = ((torch.arange(start, start+frames, dtype=torch.float32)+1)/(length+1)).clamp(0, 1)
+    t = t*t*(3-2*t)
+    return t if rising else 1-t
 
 
 def mouth_interior_mask(generated, lower_face, roi):

@@ -44,6 +44,9 @@ def render(run, backend, source, audio, output, overrides, *, quality, retries=1
             if accepted:
                 for row in attempts[:-1]: row["selected"] = False
                 shutil.copyfile(path, output)
+                trail = path.with_name(path.stem + ".trail.mp4")
+                if trail.exists():  # the frames the next window cross-fades from must match the chosen take
+                    shutil.copyfile(trail, output.with_name(output.stem + ".trail.mp4"))
                 audit = candidate
             # Keep alternative files/evidence for review and reproducibility.
             if severity(audit) == 0:

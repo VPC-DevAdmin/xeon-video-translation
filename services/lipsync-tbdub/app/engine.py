@@ -10,7 +10,7 @@ from functools import lru_cache
 from fractions import Fraction
 
 from .geometry import select_roi, lower_face
-from .tensors import match_color, composite, preprocess_video, crop_square
+from .tensors import match_color, match_face_color, fade_weights, composite, preprocess_video, crop_square
 
 SOURCE_REVISION = '19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3'
 # The Student is the fast 2-step distillation; the Teacher is the full model (guided, many steps).
@@ -140,6 +140,7 @@ class Engine:
         count=round(audio_seconds*25)
         if not 1<=count<=450 or abs(count/25-audio_seconds)>.002: raise ValueError('Render windows must fit the 25 fps grid and be at most 18 seconds')
         first,last=req.output_start_frame, req.output_end_frame if req.output_end_frame is not None else count
+        self.fade_in=int(getattr(req,'fade_in_frames',0) or 0)
         if not 0<=first<last<=count: raise ValueError('Invalid output core frame range')
         track_source=Path(req.face_track_source or source)
         stat=track_source.stat()
@@ -229,14 +230,23 @@ class Engine:
             if self.lower_face is not None and os.environ.get('FACE_RESTORE_URL'):
                 painted,restoration=self._restore(generated,output,roi)
             compositing_decode=self._encode(decoder(),painted,crops,roi,first,last,output,video['width'],video['height'])
+            # Frames just past the core, rendered with this window's look: the next window
+            # cross-fades from them so the join is not a one-frame switch.
+            trail=min(int(getattr(req,'trail_frames',0) or 0),count-last)
+            trail_path=output.with_name(output.stem+'.trail.mp4')
+            trail_path.unlink(missing_ok=True)
+            if trail>0:
+                fade,self.fade_in=self.fade_in,0
+                self._encode(decoder(),painted,crops,roi,last,last+trail,trail_path,video['width'],video['height'])
+                self.fade_in=fade
             del painted
             devices=self.audit_devices()
             torch.cuda.synchronize()
         report={'decoder_audit':{'preprocessing':preprocessing_decode,'compositing':compositing_decode},'temporal_diagnostics':temporal,'appearance_diagnostics':appearance,'seed':req.seed,'audit_available':True,'renderer':'tbdub','variant':VARIANT,'steps':STEPS,'experimental':True,
             'policy':POLICY,'source_revision':SOURCE_REVISION,'weights_revision':WEIGHTS_REVISION,'checkpoint_sha256':CHECKPOINT_SHA256,'face_identity':identity,'face_restoration':restoration,'paste_region':'whole crop' if self.lower_face is None else 'mouth and jaw disc','face_presence':presence,'roi':roi,
             'tracking_tail_padding_frames':max(0,req.face_track_offset_frames+count-tracks['frames']),
-            'frames':last-first,'input_frames':count,'output_start_frame':first,'output_end_frame':last,'fallback_ranges':[],
-            'preprocessing':'NVDEC + batched CUDA crop, resize and model normalization; no PIL round trip','color_matching':'CUDA Lab; upstream statistical match','encoding':'full-scene NVENC; no intermediate face encode',
+            'frames':last-first,'fade_in_frames':self.fade_in,'trail_frames':max(0,trail),'input_frames':count,'output_start_frame':first,'output_end_frame':last,'fallback_ranges':[],
+            'preprocessing':'NVDEC + batched CUDA crop, resize and model normalization; no PIL round trip','color_matching':'CUDA Lab; upstream statistical match' if self.lower_face is None or os.environ.get('TBDUB_FACE_TONE','1')!='1' else 'CUDA Lab; jaw and cheek region matched to the source frame','encoding':'full-scene NVENC; no intermediate face encode',
             'attention':'PyTorch CUDA SDPA','cpu_offload':False,'devices':devices,'gpu':self.gpu,
             'prepare_seconds':prepared-started,'inference_seconds':inferred-prepared,'wall_seconds':time.perf_counter()-started,
             'encode_seconds':time.perf_counter()-inferred,
@@ -279,6 +289,24 @@ class Engine:
             if os.environ.get('FACE_RESTORE_KEEP')!='1':  # kept only for inspecting a render
                 source.unlink(missing_ok=True); target.unlink(missing_ok=True)
 
+    def _ease_in(self, source, full, start, first):
+        """Blend the first exported frames from the original face into the render."""
+        fade=self.fade_in
+        if not fade or start+len(full)<=first or start>=first+fade:
+            return full
+        w=fade_weights(start-first,len(full),fade,rising=True).to(full.device).view(-1,1,1,1)
+        own=source.float()
+        return (own+w*(full.float()-own)).round().clamp(0,255).to(full.dtype)
+
+    def _tone(self, generated, refs, start, roi):
+        """Match a batch of render frames to the source's tone; `refs` is 0..1."""
+        frames=generated.float()/255
+        if self.lower_face is not None and os.environ.get('TBDUB_FACE_TONE','1')=='1':
+            matched=match_face_color(frames,refs,self.lower_face[start:start+len(frames)],roi)
+        else:
+            matched=match_color(frames,refs)
+        return (matched*255).round().clamp(0,255).byte()
+
     def _encode(self, decoder, generated, crops, roi, first,last,output,width,height):
         if os.environ.get('TBDUB_ENCODER','legacy') == 'cuda':
             return self._encode_cuda(decoder,generated,crops,roi,first,last,output,width,height)
@@ -295,8 +323,9 @@ class Engine:
                     n=min(4,last-count)
                     source=decoder.read(n)
                     refs=crops[count:count+n].float()/255
-                    corrected=(match_color(generated[count:count+n].float()/255,refs)*255).byte()
+                    corrected=self._tone(generated[count:count+n],refs,count,roi)
                     full=composite(source,corrected,roi,lower_face=None if self.lower_face is None else self.lower_face[count:count+n])
+                    full=self._ease_in(source,full,count,first)
                     lo=max(0,first-count)
                     if lo<n: process.stdin.write(full[lo:].permute(0,2,3,1).contiguous().cpu().numpy().tobytes())
                     count+=n
@@ -319,8 +348,9 @@ class Engine:
                 n = min(4,last-count)
                 source = decoder.read(n)
                 refs = crops[count:count+n].float()/255
-                corrected = (match_color(generated[count:count+n].float()/255,refs)*255).byte()
+                corrected = self._tone(generated[count:count+n],refs,count,roi)
                 full = composite(source,corrected,roi,lower_face=None if self.lower_face is None else self.lower_face[count:count+n])
+                full = self._ease_in(source,full,count,first)
                 lo = max(0,first-count)
                 if lo < n:
                     writer.write(full[lo:])

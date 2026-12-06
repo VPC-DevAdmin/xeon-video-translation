@@ -5,7 +5,7 @@ import subprocess
 from fractions import Fraction
 from .decoder import SequentialCudaDecoder
 from .engine import probe
-from .tensors import copy_face_patch
+from .tensors import copy_face_patch, fade_weights
 
 
 def apply_patch(req):
@@ -27,6 +27,12 @@ def apply_patch(req):
         a,b,s = req.primary_roi
         if max(x,a) < min(x+size,a+s) and max(y,b) < min(y+size,b+s):
             raise ValueError('Outgoing face patch overlaps the incoming face crop')
+    # The settling face eases back to the original over the whole tail rather than switching off.
+    tail_frames = len(patch)
+    def fade(position, n):
+        if os.environ.get('TBDUB_SETTLE_FADE','1') != '1':
+            return None
+        return fade_weights(req.patch_start_frame+position-req.start_frame, n, tail_frames, rising=False)
     skipped = 0
     while skipped < req.patch_start_frame:
         n = min(4, req.patch_start_frame-skipped)
@@ -46,11 +52,11 @@ def apply_patch(req):
                     n = min(4,count-position,boundary-position if position < boundary else count-position)
                     frames = source.read(n)
                     if req.start_frame <= position < req.start_frame+req.frames:
-                        frames = copy_face_patch(frames,patch.read(n),req.roi)
+                        frames = copy_face_patch(frames,patch.read(n),req.roi,fade(position,n))
                     writer.write(frames)
                     position += n
             writer.finish(count)
-            return {'policy':'tbdub-face-settle-v1','frames':count,'patched_frames':req.frames,
+            return {'policy':'tbdub-face-settle-v1','fade_out':os.environ.get('TBDUB_SETTLE_FADE','1')=='1','frames':count,'patched_frames':req.frames,
                 'start_frame':req.start_frame,'roi':req.roi,'cpu_offload':False,
                 'encoder':'PyNvVideoCodec CUDA input','raw_frame_host_transfer_bytes':0,
                 'source_decoder':source.audit(),'patch_decoder':patch.audit()}
@@ -71,7 +77,7 @@ def apply_patch(req):
                     n = min(4, count-position, boundary-position if position < boundary else count-position)
                     frames = source.read(n)
                     if req.start_frame <= position < req.start_frame+req.frames:
-                        frames = copy_face_patch(frames, patch.read(n), req.roi)
+                        frames = copy_face_patch(frames,patch.read(n),req.roi,fade(position,n))
                     process.stdin.write(frames.permute(0,2,3,1).contiguous().cpu().numpy().tobytes())
                     position += n
             process.stdin.close()
@@ -82,7 +88,7 @@ def apply_patch(req):
             if actual != count:
                 raise RuntimeError('Face-tail layering changed the frame count')
             os.replace(tmp,output)
-            return {'policy':'tbdub-face-settle-v1','frames':count,'patched_frames':req.frames,
+            return {'policy':'tbdub-face-settle-v1','fade_out':os.environ.get('TBDUB_SETTLE_FADE','1')=='1','frames':count,'patched_frames':req.frames,
                 'start_frame':req.start_frame,'roi':req.roi,'cpu_offload':False,
                 'source_decoder':source.audit(),'patch_decoder':patch.audit()}
         finally:

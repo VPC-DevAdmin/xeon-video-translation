@@ -31,6 +31,7 @@ import json
 import copy
 import logging
 import math
+import shutil
 import subprocess
 import threading
 import time
@@ -417,6 +418,7 @@ class StreamJob:
         self.render_elapsed = 0.0
         self.timings: list[dict] = []
         self.pending_tail: dict | None = None
+        self.last_window_roi = None
         self.face_tails: list[dict] = []
 
     # ---------------------------------------------------------------- helpers
@@ -461,6 +463,35 @@ class StreamJob:
         report = apply_face_tail(path, Path(tail['path']), output, tail['roi'],
             round((lo-start)*FPS), round((lo-tail['start'])*FPS), frames, primary_roi)
         output.replace(path)
+        return report
+
+    def _continuation_tail(self, span: Span, window: int, end: float):
+        trail = self.root / f'rendered-{span.index:03d}-{window:03d}.trail.mp4'
+        roi = getattr(self, 'last_window_roi', None)
+        if roi is None or not trail.is_file() or abs(duration(trail)-(end-span.end)) > .5/FPS:
+            return None
+        path = self.root / f'tail-{span.index:03d}.mp4'
+        shutil.copyfile(trail, path)
+        tail = {'path':str(path),'start':span.end,'end':end,'roi':roi,'sha256':digest(path)}
+        return {'tail':tail,'entry':{**tail,'speaker':span.speaker,'render_seconds':0.0,
+            'reused':False,'source':'continuation of the last render window'}}
+
+    def _blend_seam(self, part: Path, span_index: int, window: int, previous_roi) -> dict | None:
+        """Cross-fade the start of a window from the previous window's own continuation.
+
+        Windows of one speaker are rendered separately and differ slightly in skin and
+        beard texture; without this the picture switches in a single frame where they join.
+        """
+        trail = self.root / f'rendered-{span_index:03d}-{window-1:03d}.trail.mp4'
+        if window == 0 or previous_roi is None or not trail.is_file():
+            return None
+        frames = min(round(duration(trail)*FPS), round(duration(part)*FPS))
+        if frames <= 0:
+            return None
+        from ._lipsync.tbdub_client import apply_face_tail
+        output = part.with_name(part.stem+'-blended.mp4')
+        report = apply_face_tail(part, trail, output, previous_roi, 0, 0, frames, None)
+        output.replace(part)
         return report
 
     def _settle_tail(self, span: Span, audio: Path, left: float, end: float) -> None:
@@ -529,6 +560,10 @@ class StreamJob:
         from .lipsync import prepare as prepare_window
 
         windows = render_windows(span, self.window, self.overlap, self.backend)
+        if self.backend == 'tbdub' and settle_end is not None and settle_end > span.end:
+            # Render the last window through the settling frames (its core still ends with the speech).
+            s, e, left, _ = windows[-1]
+            windows[-1] = (s, e, left, settle_end)
 
         def overrides(left: float) -> dict:
             merged: dict[str, Any] = {**self.quality_overrides, "preserve_texture": True, "face_track_source": str(self.input), "face_track_offset_frames": int(round(left * FPS))}
@@ -561,7 +596,7 @@ class StreamJob:
             value["face_track_source"] = self.input_hash
             return value
 
-        fingerprints = [_fingerprint({"policy": "translation-render-reviewed-v1", "input": self.input_hash,
+        fingerprints = [_fingerprint({"policy": "translation-render-reviewed-v2", "input": self.input_hash,
             "profile": self.options.get("translation_profile", "fast"),
             "incoming_face_tail": {k:v for k,v in self.pending_tail.items() if k != "path"} if self.pending_tail and w[0] < self.pending_tail["end"] else None,
             "speech": digest(span_audio), "window": w, "overrides": cache_overrides(w[2]),
@@ -574,19 +609,16 @@ class StreamJob:
             span_started = time.perf_counter()
             from concurrent.futures import ThreadPoolExecutor
             from ._lipsync.tbdub_client import worker_count
-            with ThreadPoolExecutor(max_workers=1,thread_name_prefix='tbdub-tail') as tail_pool:
-                tail = None
-                if settle_end is not None and worker_count()>1:
-                    tail = tail_pool.submit(self._prepare_settle_tail,span,span_audio,windows[-1][2],settle_end)
-                result = self._parallel_tbdub_windows(span, span_audio, next_index, windows,
-                                                      parts, cached, fingerprints, cut, overrides)
-                self._check_cancel()
-                prepared_tail = None
-                if tail is not None:
-                    prepared_tail = tail.result()
-                elif settle_end is not None:
-                    prepared_tail = self._prepare_settle_tail(span,span_audio,windows[-1][2],settle_end)
-                self._commit_settle_tail(prepared_tail)
+            result = self._parallel_tbdub_windows(span, span_audio, next_index, windows,
+                                                  parts, cached, fingerprints, cut, overrides)
+            self._check_cancel()
+            prepared_tail = None
+            if settle_end is not None:
+                # The settling frames are the last window's own continuation, so the
+                # face does not change where speech ends; a separate render is the fallback.
+                prepared_tail = (self._continuation_tail(span, len(windows)-1, settle_end)
+                                 or self._prepare_settle_tail(span,span_audio,windows[-1][2],settle_end))
+            self._commit_settle_tail(prepared_tail)
             self.render_elapsed += time.perf_counter()-span_started
             return result
         prefetch: dict[int, threading.Thread] = {}
@@ -617,6 +649,8 @@ class StreamJob:
                     first, last = round((s - left) * FPS), round((e - left) * FPS)
                     if self.backend in ("latentsync", "tbdub"):
                         request_overrides.update(output_start_frame=first, output_end_frame=last)
+                    if self.backend == "tbdub" and i == 0:
+                        request_overrides["fade_in_frames"] = settings.tbdub_fade_in_frames
                     from . import render_review
                     audit = render_review.render(lipsync.run, self.backend, source, sound, rendered,
                         request_overrides, quality=self.options.get("translation_profile") == "quality")
@@ -680,6 +714,12 @@ class StreamJob:
             s, e, left, right = windows[i]
             opts = {**overrides(left), 'output_start_frame':round((s-left)*FPS),
                     'output_end_frame':round((e-left)*FPS)}
+            if i == 0:  # the span opens on the speaker's original face
+                opts['fade_in_frames'] = settings.tbdub_fade_in_frames
+            # Frames past the core: the next window cross-fades from them; after the last
+            # window they are the face settling back to the original.
+            trail = round((right-e)*FPS)
+            opts['trail_frames'] = max(0, min(settings.tbdub_seam_blend_frames, trail) if i+1 < len(windows) else trail)
             output = self.root / f'rendered-{span.index:03d}-{i:03d}.mp4'
             with renderer_session():
                 audit = render_review.render(lipsync.run, 'tbdub', source, sound, output, opts,
@@ -687,6 +727,7 @@ class StreamJob:
             return audit, time.perf_counter()-prepared, prepared-began
 
         futures = {}
+        previous_roi = None
         wall_started = time.perf_counter()
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix='tbdub-window') as pool:
             try:
@@ -708,7 +749,9 @@ class StreamJob:
                         if abs(duration(part)-(e-s)) > .5/FPS:
                             raise RuntimeError('Renderer did not export the requested core frames')
                         tail_report = self._layer_tail(part, s, e, (audit or {}).get('roi'))
-                        _record_output(part, fingerprints[i], {'audit':audit, 'incoming_face_tail':tail_report})
+                        seam_report = self._blend_seam(part, span.index, i, previous_roi)
+                        _record_output(part, fingerprints[i], {'audit':audit, 'incoming_face_tail':tail_report, 'seam_blend':seam_report})
+                    previous_roi = (audit or {}).get('roi')
                     if audit is not None:
                         lo, hi = round((s-left)*FPS), round((e-left)*FPS)
                         fallback = sum(max(0, min(hi,b+1)-max(lo,a)) for a,b in audit.get('fallback_ranges',[]))
@@ -734,6 +777,7 @@ class StreamJob:
                 # Executor waits for running requests before returning. Failed
                 # jobs never publish later windows or mark their cache complete.
                 raise
+        self.last_window_roi = previous_roi
         self.emit('stream_render_span', {'span':span.index,'workers':workers,
                                         'wall_seconds':round(time.perf_counter()-wall_started,3)})
         return next_index

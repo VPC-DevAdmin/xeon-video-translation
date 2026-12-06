@@ -116,7 +116,7 @@ def test_failed_window_never_publishes_later_window(tmp_path,monkeypatch):
     assert not parts[2].with_suffix('.cache.json').exists()
 
 
-def test_tail_runs_concurrently_but_commits_after_incoming_tail_is_consumed(tmp_path,monkeypatch):
+def test_settling_tail_is_the_last_windows_continuation_and_commits_after_the_windows(tmp_path,monkeypatch):
     job=streaming.StreamJob.__new__(streaming.StreamJob)
     job.root=tmp_path;job.input=tmp_path/'input.mp4';job.input.write_bytes(b'source')
     audio=tmp_path/'span.wav';audio.write_bytes(b'speech')
@@ -126,21 +126,27 @@ def test_tail_runs_concurrently_but_commits_after_incoming_tail_is_consumed(tmp_
     job.face_tails=[]
     incoming={'path':'incoming.mp4','start':0.,'end':.36,'sha256':'hash','roi':[1,2,3]}
     job.pending_tail=incoming
-    started=threading.Event();consumed=threading.Event()
-    outgoing={'tail':{'path':'outgoing.mp4','start':8.,'end':8.36},'entry':{'render_seconds':0.}}
-    def prepare(*args):
-        started.set()
-        assert consumed.wait(2)
-        return outgoing
-    def render(*args):
-        assert started.wait(2)
-        assert job.pending_tail is incoming
-        consumed.set()
+    seen=[]
+    def render(span,audio,index,windows,*rest):
+        assert job.pending_tail is incoming            # the incoming tail is still there for the windows to consume
+        seen.append(windows[-1])
+        (tmp_path/'rendered-000-000.trail.mp4').write_bytes(b'trail')
+        job.last_window_roi=[4,5,6]
         return 1
-    monkeypatch.setattr(client,'worker_count',lambda:3)
-    job._prepare_settle_tail=prepare;job._parallel_tbdub_windows=render
+    job._parallel_tbdub_windows=render
+    job._prepare_settle_tail=lambda *a: pytest.fail('a separate tail render is only the fallback')
+    monkeypatch.setattr(streaming,'duration',lambda path:.36)
     assert job._render_span(streaming.Span(0,0.,8.,[0],'S0'),audio,0,8.36)==1
-    assert job.pending_tail==outgoing['tail'] and len(job.face_tails)==1
+    assert seen==[(0.,8.,0.,8.36)]                      # the last window is rendered through the settling frames
+    assert job.pending_tail['roi']==[4,5,6] and (job.pending_tail['start'],job.pending_tail['end'])==(8.,8.36)
+    assert (tmp_path/'tail-000.mp4').read_bytes()==b'trail' and len(job.face_tails)==1
+    # Without the continuation (for example a cached last window) the separate render is used.
+    (tmp_path/'rendered-000-000.trail.mp4').unlink()
+    fallback={'tail':{'path':'outgoing.mp4','start':8.,'end':8.36},'entry':{'render_seconds':0.}}
+    job._prepare_settle_tail=lambda *a: fallback
+    job._parallel_tbdub_windows=lambda *a: 1
+    assert job._render_span(streaming.Span(0,0.,8.,[0],'S0'),audio,0,8.36)==1
+    assert job.pending_tail==fallback['tail']
 
 
 def test_teacher_variant_changes_the_expected_worker_and_cache_revision(monkeypatch):

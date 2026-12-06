@@ -111,7 +111,7 @@ def run(video_in,audio_in,output_path,progress=None,quality_overrides=None):
 
 def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
     payload={'video_path':str(video_in),'audio_path':str(audio_in),'output_path':str(output_path)}
-    for key in ('face_track_source','face_track_offset_frames','face_track_identity','output_start_frame','output_end_frame','seed','verify_pixels'):
+    for key in ('face_track_source','face_track_offset_frames','face_track_identity','output_start_frame','output_end_frame','seed','verify_pixels','fade_in_frames','trail_frames'):
         value=(quality_overrides or {}).get(key)
         if value is not None: payload[key]=value
     req=urllib.request.Request(url+'/lipsync',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})

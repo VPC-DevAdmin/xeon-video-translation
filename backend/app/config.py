@@ -84,7 +84,11 @@ class Settings(BaseSettings):
     tts_spoken_timing_retries: int = Field(3, ge=0, le=5)
     tts_spoken_finish_tolerance_seconds: float = Field(.5, ge=.1, le=1.5)
     tts_pause_tolerance_seconds: float = Field(.6, ge=.1, le=2.)
-    tbdub_settle_seconds: float = Field(.36, ge=0, le=1.5)
+    # The rendered face fades back to the original over this tail after a speaker stops.
+    tbdub_settle_seconds: float = Field(.6, ge=0, le=1.5)
+    tbdub_fade_in_frames: int = Field(6, ge=0, le=25)
+    # Consecutive render windows of one speaker cross-fade over this many frames.
+    tbdub_seam_blend_frames: int = Field(8, ge=0, le=25)
     tbdub_continuity_gap_seconds: float = Field(3.0, ge=0, le=5)
     enable_diarization: bool = False
     # Per-speaker voices and faces (pipeline/speakers.py): runs after

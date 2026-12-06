@@ -33,6 +33,8 @@ class RenderRequest(BaseModel):
     output_start_frame:int=Field(0,ge=0)
     output_end_frame:int|None=Field(None,gt=0)
     seed:int=Field(42,ge=0,le=2**31-1)
+    fade_in_frames:int=Field(0,ge=0,le=25)  # ease from the original face into the render
+    trail_frames:int=Field(0,ge=0,le=38)    # also export this many frames past the core, for a cross-fade into the next window
     verify_pixels:bool=False  # Internal acceptance replay; no effect on sampling.
 
 
