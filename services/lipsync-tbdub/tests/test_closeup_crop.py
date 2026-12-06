@@ -119,3 +119,22 @@ def test_disc_keeps_covering_mouth_and_jaw_in_profile():
     assert abs(fr - 1.1 * 74.7) < 3
     assert abs(pr - fr) < 6                      # was 50 px: the disc shrank onto the nose tip
     assert abs(px - 453.5) < 20 and 85 < py - 192 < 110   # below the eyes, over mouth and jaw
+
+
+def test_mouth_interior_is_kept_as_rendered():
+    import torch
+    render = torch.full((1, 3, 512, 512), 150, dtype=torch.uint8)
+    # Disc centred at (256, 300) with radius 1.1 * 80: the mouth sits near y = 276.
+    disc = [[256., 300., 88.]]
+    render[:, :, 268:284, 226:286] = 20            # the dark opening
+    render[:, :, 400:440, 100:160] = 20            # something dark outside the mouth (collar shadow)
+    mask = tensors.mouth_interior_mask(render, disc, [0, 0, 512])
+    assert mask.shape == (1, 1, 512, 512)
+    assert mask[0, 0, 276, 256] > .99 and mask[0, 0, 262, 256] > .5   # opening and the teeth above it
+    assert mask[0, 0, 420, 130] == 0 and mask[0, 0, 120, 256] == 0
+    restored = torch.randint(0, 255, (1, 3, 1024, 1024), dtype=torch.uint8)
+    out = tensors.add_restored_detail(render, restored, protect=mask)
+    plain = tensors.add_restored_detail(render, restored, strength=0.0)
+    assert torch.equal(out[:, :, 548:556, 500:524], plain[:, :, 548:556, 500:524])
+    assert not torch.equal(out[:, :, 200:260, 200:260], plain[:, :, 200:260, 200:260])
+    assert tensors.mouth_interior_mask(render, [[0., 0., 0.]], [0, 0, 512]).max() == 0

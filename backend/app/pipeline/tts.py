@@ -1143,7 +1143,7 @@ def _longest_contiguous_word_span(
 _MIN_SEG_TEXT_LEN = 3  # chars; skip segments shorter than this (filler, noise)
 
 
-def _moss_duration_target(segment: dict, text: str, match_timing: bool) -> float | None:
+def _moss_duration_target(segment: dict, text: str, match_timing: bool, *, pace_floor: bool = True) -> float | None:
     """Avoid elongating a short retained phrase to fill a longer source sentence.
 
     Names and company names can survive translation with very few words. A
@@ -1166,7 +1166,7 @@ def _moss_duration_target(segment: dict, text: str, match_timing: bool) -> float
     # instead; the spoken-duration gate then sees the early finish and asks for
     # fuller wording, which is the fix that sounds natural.
     # Very short lines cannot be usefully reworded, so they keep the slot.
-    syllables = _syllable_estimate(text) if len(words) >= 5 else None
+    syllables = _syllable_estimate(text) if pace_floor and len(words) >= 5 else None
     if syllables:
         slot = min(slot, max(1., syllables / settings.tts_min_syllables_per_second))
     return slot
@@ -1177,8 +1177,14 @@ def _syllable_estimate(text: str) -> int | None:
     letters = [c for c in text if c.isalpha()]
     if not letters or sum("LATIN" in unicodedata.name(c, "") for c in letters) < .9 * len(letters):
         return None
+    # Numbers and letter codes are spoken at length ("XE7740", "RTX", "6000").
+    # Count them generously: an overestimate only leaves the slot target as it was.
+    codes = re.findall(r"\b(?=\w*\d)\w+\b|\b[A-Z]{2,}s?\b", text)
+    spoken_codes = sum(2.5 * sum(c.isdigit() for c in code) + 1.5 * sum(c.isalpha() for c in code) for code in codes)
+    for code in codes:
+        text = text.replace(code, " ", 1)
     plain = unicodedata.normalize("NFD", text.casefold())
-    return len(re.findall(r"[aeiouy]+", plain)) + sum(len(n) for n in re.findall(r"\d+", text))
+    return round(len(re.findall(r"[aeiouy]+", plain)) + spoken_codes)
 
 
 def _synthesize_per_segment(
@@ -1367,6 +1373,8 @@ def _synthesize_per_segment(
             # and "best" are the speeds the current and the best take were made at.
             take_speed = {"value": None, "take": 1.0, "best": 1.0}
 
+            pace = {"floor": True}
+
             def generate_take(value, destination=None, *, natural_duration=False):
                 destination = destination or path
                 spoken = speech_candidates.spell_codes(speech_candidates.spoken_text(value, options.get("pronunciations", {})), target_language)
@@ -1384,7 +1392,7 @@ def _synthesize_per_segment(
                 elif backend == "moss":
                     from .tts_moss import synthesize as generate_moss
                     if bank_enabled:
-                        target = None if natural_duration else _moss_duration_target(segment, spoken, match_timing)
+                        target = None if natural_duration else _moss_duration_target(segment, spoken, match_timing, pace_floor=pace["floor"])
                         key = hashlib.sha256(json.dumps([cache_key, spoken, target, speech_candidates.ASR_REVISION,
                             speech_candidates.ALIGN_REVISION], sort_keys=True).encode()).hexdigest()
                         def candidate(value, out, seed, *, index, repair_delivery=False):
@@ -1540,6 +1548,26 @@ def _synthesize_per_segment(
                 if text != segment['text']:
                     segment['original_text'] = segment.get('original_text', segment['text'])
                     segment['text'] = text
+                if not activity_fit['passed'] and backend == 'moss':
+                    # No wording filled the slot at a natural pace. A slower delivery
+                    # of the best wording is better than speech that ends early
+                    # while the speaker is still moving, so let the voice fill the slot.
+                    fill = path.with_name(f'{path.stem}.slot-fill.wav')
+                    pace['floor'] = False
+                    try:
+                        generate_take(text, fill)
+                        filled = duration_gate.assess(source_activity, measure_activity(fill))
+                        accepted = filled['penalty'] < activity_fit['penalty']
+                        adaptation.append({'kind': 'slot_fill', 'text': text, 'seconds': _probe_duration(fill),
+                                           'assessment': filled, 'accepted': accepted})
+                        if accepted:
+                            shutil.copyfile(fill, path)
+                            activity_fit, duration = filled, _probe_duration(path)
+                    except TTSError as exc:
+                        adaptation.append({'kind': 'slot_fill', 'accepted': False, 'reason': str(exc)})
+                    finally:
+                        pace['floor'] = True
+                        fill.unlink(missing_ok=True)
                 if not activity_fit['passed']:
                     # Preserve evidence even if final placement cannot satisfy
                     # the gate. Temporal fitting may still fix a small overrun.
@@ -1770,6 +1798,8 @@ def _synthesize_per_segment(
                     onset_shift=placed-t['start'])
                 if not t['timing_gate']['passed']:
                     (cache/f"segment-{t['segment']}.timing-review.json").write_text(json.dumps(t,ensure_ascii=False,indent=2))
+                    t['timing_review_required'] = True
+                if not t['timing_gate']['passed'] and settings.delivery_gate_strict:
                     raise TTSError(f"segment {t['segment'] + 1}: spoken timing failed after bounded retries "
                         f"(ending error {t['timing_gate']['finish_error_seconds']:+.2f}s, added pauses "
                         f"{t['timing_gate']['added_pause_seconds']:.2f}s); review timing evidence or revise translation")

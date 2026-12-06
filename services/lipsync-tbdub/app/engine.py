@@ -213,7 +213,7 @@ class Engine:
             painted=generated
             # Close-ups enlarge the 512 px render; a restoration pass supplies the missing fine detail.
             if self.lower_face is not None and os.environ.get('FACE_RESTORE_URL'):
-                painted,restoration=self._restore(generated,output)
+                painted,restoration=self._restore(generated,output,roi)
             compositing_decode=self._encode(decoder(),painted,crops,roi,first,last,output,video['width'],video['height'])
             del painted
             devices=self.audit_devices()
@@ -234,7 +234,7 @@ class Engine:
         return report
 
 
-    def _restore(self, generated, output):
+    def _restore(self, generated, output, roi):
         """Ask the restoration service for a detailed 1024 px version of the render.
 
         Never fails the render: if the service is down or slow the plain render is used
@@ -242,7 +242,7 @@ class Engine:
         """
         import numpy as np
         import torch
-        from .tensors import add_restored_detail
+        from .tensors import add_restored_detail, mouth_interior_mask
         started=time.perf_counter()
         source=output.with_suffix('.restore-in.npy'); target=output.with_suffix('.restore-out.npy')
         try:
@@ -256,12 +256,14 @@ class Engine:
             if restored.shape[0]!=generated.shape[0] or restored.shape[1]!=3:
                 raise RuntimeError('restoration returned a different timeline')
             strength=float(os.environ.get('FACE_RESTORE_STRENGTH','1.0'))
-            painted=torch.cat([add_restored_detail(generated[i:i+8],restored[i:i+8],strength) for i in range(0,len(generated),8)])
-            return painted,{'applied':True,'strength':strength,'detail_only':True,'seconds':time.perf_counter()-started,**service}
+            protect=lambda i: mouth_interior_mask(generated[i:i+8],self.lower_face[i:i+8],roi) if os.environ.get('FACE_RESTORE_PROTECT_MOUTH','1')=='1' else None
+            painted=torch.cat([add_restored_detail(generated[i:i+8],restored[i:i+8],strength,protect=protect(i)) for i in range(0,len(generated),8)])
+            return painted,{'applied':True,'strength':strength,'detail_only':True,'mouth_interior':'kept as rendered' if os.environ.get('FACE_RESTORE_PROTECT_MOUTH','1')=='1' else 'restored','seconds':time.perf_counter()-started,**service}
         except Exception as error:
             return generated,{'applied':False,'error':f'{type(error).__name__}: {error}','seconds':time.perf_counter()-started}
         finally:
-            source.unlink(missing_ok=True); target.unlink(missing_ok=True)
+            if os.environ.get('FACE_RESTORE_KEEP')!='1':  # kept only for inspecting a render
+                source.unlink(missing_ok=True); target.unlink(missing_ok=True)
 
     def _encode(self, decoder, generated, crops, roi, first,last,output,width,height):
         if os.environ.get('TBDUB_ENCODER','legacy') == 'cuda':

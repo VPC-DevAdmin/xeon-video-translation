@@ -34,9 +34,15 @@ services:
   lipsync-tbdub:
     environment:
       FACE_RESTORE_URL: http://face-restore:8000
+      FACE_RESTORE_KEEP: ${FACE_RESTORE_KEEP:-0}
+      FACE_RESTORE_STRENGTH: ${FACE_RESTORE_STRENGTH:-1.0}
   lipsync-tbdub-4:
     environment:
       FACE_RESTORE_URL: http://face-restore:8000
+      FACE_RESTORE_KEEP: ${FACE_RESTORE_KEEP:-0}
+      FACE_RESTORE_STRENGTH: ${FACE_RESTORE_STRENGTH:-1.0}
   lipsync-tbdub-5:
     environment:
       FACE_RESTORE_URL: http://face-restore:8000
+      FACE_RESTORE_KEEP: ${FACE_RESTORE_KEEP:-0}
+      FACE_RESTORE_STRENGTH: ${FACE_RESTORE_STRENGTH:-1.0}

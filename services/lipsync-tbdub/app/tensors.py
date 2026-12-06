@@ -126,7 +126,40 @@ def copy_face_patch(source, patch, roi):
     return result
 
 
-def add_restored_detail(generated, restored, strength=1.0, coarse=8):
+def mouth_interior_mask(generated, lower_face, roi):
+    """1 where a render frame shows the inside of the mouth (opening and teeth), else 0.
+
+    The restorer redraws a thin strip of small teeth as a few large ones, so the
+    mouth's interior must stay as rendered. It is found from the render itself:
+    the dark opening inside an ellipse where the mouth sits in the mouth-and-jaw
+    disc, grown far enough to take in the teeth that border it. `generated` is
+    0..255 NCHW; returns N×1×H×W floats at the render's size, feathered.
+    """
+    import torch
+    import torch.nn.functional as F
+    x,y,size=roi
+    count,_,height,width=generated.shape
+    scale=height/size
+    disc=torch.tensor(lower_face,dtype=torch.float32,device=generated.device).view(count,3)
+    face=(disc[:,2]*scale/1.1).view(count,1,1,1)             # eye distance in render pixels
+    cx=((disc[:,0]-x)*scale).view(count,1,1,1)
+    cy=((disc[:,1]-y)*scale).view(count,1,1,1)-.3*face       # the mouth is above the disc's centre
+    grid_y,grid_x=torch.meshgrid(torch.arange(height,device=generated.device,dtype=torch.float32),
+        torch.arange(width,device=generated.device,dtype=torch.float32),indexing='ij')
+    ellipse=(((grid_x-cx)/(.6*face).clamp_min(1))**2+((grid_y-cy)/(.4*face).clamp_min(1))**2<=1)&(face>0)
+    typical=float(face[face>0].median()) if bool((face>0).any()) else 0.
+    if typical<=0:
+        return torch.zeros(count,1,height,width,device=generated.device)
+    odd=lambda value: max(3,int(round(value))|1)
+    rgb=generated.float()
+    luma=.299*rgb[:,0:1]+.587*rgb[:,1:2]+.114*rgb[:,2:3]
+    # Averaged first so single dark hairs in a beard do not count as the opening.
+    k=odd(.06*typical); dark=(F.avg_pool2d(luma,k,1,k//2)<60)&ellipse
+    k=odd(.2*typical); interior=F.max_pool2d(dark.float(),k,1,k//2)*ellipse
+    k=odd(.06*typical); return F.avg_pool2d(interior,k,1,k//2)
+
+
+def add_restored_detail(generated, restored, strength=1.0, coarse=8, protect=None):
     """The restorer's texture and edges on the render's own shape, colour and lighting.
 
     Both images are split at 1/`coarse` of the restorer's size. The coarse part
@@ -142,4 +175,8 @@ def add_restored_detail(generated, restored, strength=1.0, coarse=8):
     base=F.interpolate(generated.float(),size=size,mode='bicubic',align_corners=False).clamp(0,255)
     fine=restored.float()
     mixed=low(base)+fine-low(fine)
-    return (base+strength*(mixed-base)).round().clamp(0,255).byte()
+    amount=strength
+    if protect is not None:
+        # `protect` marks pixels that must stay exactly the render (the mouth's interior).
+        amount=strength*(1-F.interpolate(protect.float(),size=size,mode='bilinear',align_corners=False))
+    return (base+amount*(mixed-base)).round().clamp(0,255).byte()
