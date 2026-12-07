@@ -245,7 +245,15 @@ class Engine:
             # Close-ups enlarge the 512 px render; a restoration pass supplies the missing fine detail.
             if self.lower_face is not None and os.environ.get('FACE_RESTORE_URL'):
                 painted,restoration=self._restore(generated,output,roi)
-            compositing_decode=self._encode(decoder(),painted,crops,roi,first,last,output,video['width'],video['height'])
+            # The first frames of the core as a file of their own: the join with the window
+            # before is blended into those alone, and the rest is never encoded a second time.
+            head=int(getattr(req,'head_frames',0) or 0)
+            head_path=output.with_name(output.stem+'.head.mp4')
+            head_path.unlink(missing_ok=True)
+            if not (0<head<last-first and self.fade_in==0): head=0
+            if head:
+                self._encode(decoder(),painted,crops,roi,first,first+head,head_path,video['width'],video['height'])
+            compositing_decode=self._encode(decoder(),painted,crops,roi,first+head,last,output,video['width'],video['height'])
             # Frames just past the core, rendered with this window's look: the next window
             # cross-fades from them so the join is not a one-frame switch.
             trail=min(int(getattr(req,'trail_frames',0) or 0),count-last)
@@ -262,7 +270,7 @@ class Engine:
         report={'decoder_audit':{'preprocessing':preprocessing_decode,'compositing':compositing_decode},'temporal_diagnostics':temporal,'appearance_diagnostics':appearance,'seed':req.seed,'audit_available':True,'renderer':'tbdub','variant':VARIANT,'steps':STEPS,'experimental':True,
             'policy':POLICY,'source_revision':SOURCE_REVISION,'weights_revision':WEIGHTS_REVISION,'checkpoint_sha256':CHECKPOINT_SHA256,'face_identity':identity,'face_restoration':restoration,'paste_region':'whole crop' if self.lower_face is None else 'mouth and jaw disc' if self.upper_limit is None else 'mouth and jaw disc; above the nose tip the fine skin texture is the source\'s','face_presence':presence,'roi':roi,
             'tracking_tail_padding_frames':max(0,req.face_track_offset_frames+count-tracks['frames']),
-            'frames':last-first,'fade_in_frames':self.fade_in,'trail_frames':max(0,trail),'input_frames':count,'output_start_frame':first,'output_end_frame':last,'fallback_ranges':[],
+            'frames':last-first,'head_frames':head,'fade_in_frames':self.fade_in,'trail_frames':max(0,trail),'input_frames':count,'output_start_frame':first,'output_end_frame':last,'fallback_ranges':[],
             'preprocessing':'NVDEC + batched CUDA crop, resize and model normalization; no PIL round trip','color_matching':'CUDA Lab; upstream statistical match' if self.lower_face is None or os.environ.get('TBDUB_FACE_TONE','1')!='1' else 'CUDA Lab; jaw and cheek region matched to the source frame','encoding':'full-scene NVENC; no intermediate face encode',
             'attention':'PyTorch CUDA SDPA','compiled':COMPILED,'cpu_offload':False,'devices':devices,'gpu':self.gpu,
             'prepare_seconds':prepared-started,'inference_seconds':inferred-prepared,'wall_seconds':time.perf_counter()-started,

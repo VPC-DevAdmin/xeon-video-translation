@@ -402,6 +402,7 @@ class StreamJob:
         self.options = options or {}
         self.quality_overrides = quality_overrides or {}
         self.audit_windows: list[dict] = []
+        self.gaps_ahead: dict = {}
         self.emit = emit
         self.cancel = cancel
         self.window = float(window_seconds or settings.stream_window_seconds)
@@ -562,8 +563,18 @@ class StreamJob:
             return
         clip = self.root / f"gap-{index:05d}.mp4"
         sound = self.root / f"gap-{index:05d}.wav"
-        _cut_frames(self.input, start, end, self.total, clip)
-        _cut_audio(original_audio, start, end - start, sound, rate=48000)
+        ahead = self.gaps_ahead.pop((start, end), None)
+        try:
+            early_clip, early_sound = ahead.result() if ahead is not None else (None, None)
+        except Exception as exc:
+            log.warning("gap %.2f-%.2f cut ahead failed: %s", start, end, str(exc)[-200:])
+            early_clip = None
+        if early_clip is not None:
+            early_clip.replace(clip)
+            early_sound.replace(sound)
+        else:
+            _cut_frames(self.input, start, end, self.total, clip)
+            _cut_audio(original_audio, start, end - start, sound, rate=48000)
         self._layer_tail(clip,start,end)
         self._publish(Piece(index, start, end, "gap", clip, sound))
 
@@ -763,6 +774,8 @@ class StreamJob:
             # window they are the face settling back to the original.
             trail = round((right-e)*FPS)
             opts['trail_frames'] = max(0, min(settings.tbdub_seam_blend_frames, trail) if i+1 < len(windows) else trail)
+            if i and settings.tbdub_split_seam and not settings.tbdub_automatic_retakes:
+                opts['head_frames'] = settings.tbdub_seam_blend_frames
             output = self.root / f'rendered-{span.index:03d}-{i:03d}.mp4'
             with renderer_session(leased=lambda: settle(i)):
                 audit = render_review.render(lipsync.run, 'tbdub', source, sound, output, opts,
@@ -783,11 +796,25 @@ class StreamJob:
             s, e, _, _ = windows[i]
             part = parts[i]
             rendered = self.root / f'rendered-{span.index:03d}-{i:03d}.mp4'
-            run_ffmpeg(['-i', rendered, '-an', '-c:v', 'copy', '-movflags', '+faststart', part])
+            head = rendered.with_name(rendered.stem+'.head.mp4')
+            split = bool((audit or {}).get('head_frames')) and head.is_file()
+            seam_report = None
+            if split:
+                # Only the head is decoded, blended and encoded again; the rest is copied.
+                seam_report = self._blend_seam(head, span.index, i, previous)
+                listing = rendered.with_suffix('.join.txt')
+                listing.write_text(f"file '{head.name}'\nfile '{rendered.name}'\n")
+                run_ffmpeg(['-f', 'concat', '-safe', '1', '-i', listing, '-an', '-c:v', 'copy', '-movflags', '+faststart', part])
+                listing.unlink(missing_ok=True)
+                if seam_report is not None:
+                    seam_report = {**seam_report, 'window_frames_copied_unchanged': round(duration(rendered)*FPS)}
+            else:
+                run_ffmpeg(['-i', rendered, '-an', '-c:v', 'copy', '-movflags', '+faststart', part])
             if abs(duration(part)-(e-s)) > .5/FPS:
                 raise RuntimeError('Renderer did not export the requested core frames')
             tail_report = self._layer_tail(part, s, e, (audit or {}).get('roi'))
-            seam_report = self._blend_seam(part, span.index, i, previous)
+            if not split:
+                seam_report = self._blend_seam(part, span.index, i, previous)
             return tail_report, seam_report
 
         futures = {}
@@ -867,6 +894,24 @@ class StreamJob:
         from concurrent.futures import ThreadPoolExecutor
 
         reference_hash = digest(reference_audio)
+
+        # The passthrough pieces between and after the speech depend only on the
+        # source: cut them while speech and rendering run, the same cuts as before.
+        def cut_gap(start, end):
+            name = f"gapcut-{round(start*FPS):06d}-{round(end*FPS):06d}"
+            clip, sound = self.root / f"{name}.mp4", self.root / f"{name}.wav"
+            _cut_frames(self.input, start, end, self.total, clip)
+            _cut_audio(original_audio, start, end - start, sound, rate=48000)
+            return clip, sound
+        gap_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="stream-gap")
+        edge = spans[0].end if spans else 0.0
+        for later in [*spans[1:], None]:
+            start, end = edge, (later.start if later is not None else self.total)
+            if spans and end - start >= 1.0 / FPS:
+                self.gaps_ahead[(start, end)] = gap_pool.submit(cut_gap, start, end)
+            if later is not None:
+                edge = later.end
+        gap_pool.shutdown(wait=False)
 
         def synthesize(span: Span) -> tuple[Path, float]:
             self._check_cancel()
