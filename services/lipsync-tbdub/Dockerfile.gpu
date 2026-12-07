@@ -1,0 +1,15 @@
+# Independent pinned environment: does not mutate LatentSync's dependencies.
+FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg git ca-certificates libgl1 libglib2.0-0 gcc g++ libc6-dev && rm -rf /var/lib/apt/lists/*
+ARG TBDUB_REVISION=19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3
+RUN git init /opt/TBDub && cd /opt/TBDub && git remote add origin https://github.com/TaoLiveAIGC/TBDub.git && git fetch --depth=1 origin ${TBDUB_REVISION} && git checkout --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = "${TBDUB_REVISION}" && printf '%s' "${TBDUB_REVISION}" > SOURCE_REVISION
+# GPU identity tracking is provided by the existing InsightFace service.
+# The upstream MediaPipe/JAX CPU preprocessing path is never imported.
+RUN sed '/^mediapipe==/d; /^jax==/d; /^jaxlib==/d' /opt/TBDub/requirements.txt > /tmp/tbdub-requirements.txt && pip install -r /tmp/tbdub-requirements.txt
+COPY requirements.txt /tmp/service-requirements.txt
+RUN pip install -r /tmp/service-requirements.txt
+ENV PYTHONPATH=/opt/TBDub JOB_ARTIFACTS_DIR=/jobs TBDUB_CHECKPOINT_DIR=/models/tbdub-oct8
+WORKDIR /app
+COPY app /app/app
+CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000"]

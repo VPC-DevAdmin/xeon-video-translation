@@ -1,0 +1,82 @@
+# Opt-in until voice/content/timing comparison passes. Does not alter avatar TTS.
+services:
+  backend:
+    environment:
+      TTS_SPEECH_QC_ENABLED: "true"
+      TTS_ACTIVITY_TIMING_ENABLED: "true"
+      TTS_AUTOMATIC_QUALITY_ENABLED: "true"
+      TTS_SPEECH_QC_URL: http://speech-qc:8000
+
+  speech-qc:
+    build:
+      context: ./services/speech-qc
+      dockerfile: Dockerfile.gpu
+    image: polyglot-demo/speech-qc:gpu
+    container_name: polyglot-speech-qc
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+      - ./services/speech-qc/app:/app/app:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    ports:
+      - "127.0.0.1:8101:8000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["7"]
+              capabilities: [gpu]
+
+  tts-cosyvoice:
+    build:
+      context: ./services/tts-cosyvoice
+      dockerfile: Dockerfile.gpu
+    image: polyglot-demo/tts-cosyvoice:gpu
+    container_name: polyglot-tts-cosyvoice
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+      COSYVOICE_MODEL_DIR: /models/cosyvoice3-oct8
+    shm_size: 8gb
+    ports:
+      - "127.0.0.1:8098:8000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["4"]
+              capabilities: [gpu]
+
+  tts-moss:
+    build:
+      context: ./services/tts-moss
+      dockerfile: Dockerfile.gpu
+    image: polyglot-demo/tts-moss:gpu
+    container_name: polyglot-tts-moss
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    ports:
+      - "127.0.0.1:8099:8000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["6"]
+              capabilities: [gpu]

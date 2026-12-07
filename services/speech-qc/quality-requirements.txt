@@ -1,0 +1,6 @@
+# Bundled, checksummed checkpoints; preserve the existing CUDA Torch runtime.
+distillmos==0.9.1 --hash=sha256:f82e5326ed963ddc28a3e079ded4dbb1bd072ad54be5bdc4380290a9bce3536a
+xls-r-sqa==0.1.0 --hash=sha256:7ed4587df6f46879bc4ad8773cc58fef80169d809edd5dab63bd9021b1355f0f
+torchfcpe==0.0.4 --hash=sha256:f042c463d850d76c6f4899a0b84f0b694bb560adf05f4de951097a756d17472d
+local-attention==1.9.15 --hash=sha256:d3055bdb87c1a8a68c6795b849b453ea9c2adb0dc426d72f71bd53f84be6e0db
+einops==0.8.1 --hash=sha256:919387eb55330f5757c6bea9165c5ff5cfe63a642682ea788a6d472576d81737

@@ -1,0 +1,67 @@
+# Apply after GPU and quality-voice overlays. The frozen inference settings do
+# not change. GPUs 4/5 retain their existing services; capacity must be checked.
+services:
+  lipsync-tbdub:
+    environment:
+      TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
+      TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
+  lipsync-tbdub-4:
+    image: polyglot-demo/lipsync-tbdub:gpu
+    container_name: polyglot-lipsync-tbdub-4
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      TBDUB_CHECKPOINT_DIR: /models/tbdub-oct8
+      FACE_TRACK_SERVICE_URL: http://lipsync-latentsync:8000
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
+      TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
+    volumes:
+      - models:/models
+      - jobs:/jobs
+      - ./services/lipsync-tbdub/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${TBDUB_REPLICA_GPU_4:-4}"]
+              capabilities: [gpu]
+  lipsync-tbdub-5:
+    image: polyglot-demo/lipsync-tbdub:gpu
+    container_name: polyglot-lipsync-tbdub-5
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      TBDUB_CHECKPOINT_DIR: /models/tbdub-oct8
+      FACE_TRACK_SERVICE_URL: http://lipsync-latentsync:8000
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
+      TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
+    volumes:
+      - models:/models
+      - jobs:/jobs
+      - ./services/lipsync-tbdub/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${TBDUB_REPLICA_GPU_5:-5}"]
+              capabilities: [gpu]
+  backend:
+    environment:
+      TBDUB_SERVICE_URLS: http://lipsync-tbdub:8000,http://lipsync-tbdub-4:8000,http://lipsync-tbdub-5:8000
+      TBDUB_MAX_PARALLEL_WINDOWS: ${TBDUB_MAX_PARALLEL_WINDOWS:-3}

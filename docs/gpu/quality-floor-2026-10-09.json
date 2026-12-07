@@ -1,0 +1,40 @@
+{
+  "policy": "accepted-quality-floor-v1",
+  "job_id": "570c7924398c41a8bb026821e50e7848",
+  "master": "/Users/chrisbranch/Documents/Codex/2026-10-03/re/outputs/automatic-speech-qc-oct9/automatic-speech-two-minute.mp4",
+  "master_sha256": "b84c20d02a108836b09ff49c527e4c4d51860efa848cab32893f44bc1aa55ada",
+  "frames": 3001,
+  "fps": 25,
+  "width": 1920,
+  "height": 1080,
+  "model": "TBDub Student",
+  "steps": 2,
+  "window_seconds": 8.0,
+  "overlap_seconds": 0.4,
+  "settle_seconds": 0.36,
+  "dtype": "bfloat16",
+  "source_revision": "19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3",
+  "checkpoint_sha256": "4e86900f9744b3650bfe58451ae89b3afba758233a3edf5947516268c1ea11e6",
+  "voice_model_revision": "cdd3b911b1585e3f2dbc7775ef10f9926f58850a",
+  "required_checks": [
+    "unchanged generated face pixels for identical inputs and seeds",
+    "same selected retakes",
+    "audio samples unchanged",
+    "all frame PTS unchanged",
+    "content, timing and automatic speech screening retained",
+    "no worse encoding fidelity against identical uncompressed frames"
+  ],
+  "baseline_code_sha256": {
+    "backend/app/pipeline/streaming.py": "e6c44a6872bb42b53b4c4bfbdfb7532a02a10242421f8cc98952cd6d77815c41",
+    "backend/app/pipeline/render_review.py": "d47e1298c4c0554d482106dd708b4e72bf98502efae9da5ab073aedc58b34221",
+    "backend/app/pipeline/_lipsync/tbdub_client.py": "c3de9503bac6cd4c5e072561933ffd4c97cbc7c211cd9c92468fa2b871ad9976",
+    "backend/app/config.py": "c50d63b18d4c1708ff390d5166684d70a6d4190ae782e41a3bcc211372e7d14f",
+    "docker-compose.gpu.yml": "a41b3bd72f040d517ba0413df3cee1ca917cf9c1876a5ddb11589494da41b15b",
+    "services/lipsync-tbdub/app/engine.py": "29ed88d15fb16c28a23b3d5be361697b304038bc492606a62d4327145b34ca07",
+    "services/lipsync-tbdub/app/main.py": "bc91307c98064014d1d0b8ab8e43a16f4a8a54a194a12153b2f69a408cbc408c",
+    "services/lipsync-tbdub/app/decoder.py": "d15379b8c613b946a3bc753d668a5fc67553fcf105b036506b12c7112e05a2b4",
+    "services/lipsync-tbdub/app/tensors.py": "ec8996a9587dc54576eb7ba1d32e9e54d6f050243491f7a184b7c350370b20d4",
+    "services/lipsync-tbdub/app/patch.py": "423917ce959506a84c19c624bede98de7cc5a618398fb27477dc40b335945450"
+  },
+  "remote_master": "/jobs/570c7924398c41a8bb026821e50e7848/final.mp4"
+}

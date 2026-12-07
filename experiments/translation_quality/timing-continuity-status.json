@@ -1,0 +1,61 @@
+{
+  "policy": "translation-speech-oct8-v8",
+  "completed_render_policy": "translation-speech-oct8-v7",
+  "job_id": "67e21ecbd4d141778fdba64e94cef9fe",
+  "baseline_job_id": "6d7ca6f2eea144df8743a8f50ff1a54a",
+  "early_finish_seconds_before": 8.050042,
+  "early_finish_seconds_after": 4.244,
+  "early_finish_lines_before": 6,
+  "early_finish_lines_after": 3,
+  "local_tests_passed": 142,
+  "local_tests_skipped": 2,
+  "full_v8_render_verified": false,
+  "mouth_crop_promoted": false,
+  "production_quality_signed_off": false,
+  "todo": [
+    {
+      "task": "Measured timing ranking",
+      "status": "complete"
+    },
+    {
+      "task": "Bidirectional wording adaptation and meaning safeguards",
+      "status": "complete"
+    },
+    {
+      "task": "Measured candidate feedback and ASR retry",
+      "status": "complete"
+    },
+    {
+      "task": "Continuous rendering across same-speaker pauses",
+      "status": "complete"
+    },
+    {
+      "task": "Captions, provenance and cache consistency",
+      "status": "complete"
+    },
+    {
+      "task": "Close all remaining early finishes",
+      "status": "pending"
+    },
+    {
+      "task": "Clause/gesture alignment",
+      "status": "pending"
+    },
+    {
+      "task": "Carry model state across render windows",
+      "status": "pending"
+    },
+    {
+      "task": "Stabilized GPU crop/warp",
+      "status": "pending"
+    },
+    {
+      "task": "Automatic artifact detection and selective retries",
+      "status": "pending"
+    },
+    {
+      "task": "Spanish voice model comparison",
+      "status": "pending"
+    }
+  ]
+}

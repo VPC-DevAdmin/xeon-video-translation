@@ -1,5 +1,6 @@
 "use client";
 
+import { TranslationQuality } from "./TranslationQuality";
 import { artifactUrl } from "../lib/api";
 import type { JobRecord } from "../lib/api";
 
@@ -23,9 +24,10 @@ export function ResultPlayer({ job }: { job: JobRecord | null }) {
           className="w-full rounded border border-ink-700 bg-black"
           src={url}
         />
+        <TranslationQuality job={job} />
         <div className="mt-3 flex items-center justify-between text-sm">
           <p className="text-ink-400">
-            AI-generated content. Watermark is embedded. See <code>docs/ethics.md</code>.
+            AI-translated video · review before sharing.
           </p>
           <a
             href={url}

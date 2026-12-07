@@ -1,0 +1,83 @@
+{
+  "acceptance": {
+    "checks": {
+      "same_window_boundaries": true,
+      "same_generated_face_pixels": true,
+      "same_tail_generated_pixels": true,
+      "same_selected_seeds": true,
+      "same_retake_decisions": true,
+      "same_audio_wave": true,
+      "unchanged_content_uncertain_lines": true,
+      "unchanged_spoken_timing_failed_lines": true,
+      "unchanged_automatic_quality_failed_lines": true,
+      "unchanged_appearance_review_seconds": true,
+      "unchanged_temporal_review_seconds": true,
+      "serial-replay_uniform_pts": true,
+      "serial-replay_decoded_audio_sha256": "2bbc5f0edcabd076816eda9e48cb166da286263040ce77c602025d6f6b2fab65",
+      "cold-overlapped-replay_uniform_pts": true,
+      "cold-overlapped-replay_decoded_audio_sha256": "2bbc5f0edcabd076816eda9e48cb166da286263040ce77c602025d6f6b2fab65",
+      "same_final_audio_samples": true
+    },
+    "render_baseline_seconds": 491.5996200880036,
+    "render_optimized_seconds": 234.40668792836368,
+    "speedup": 2.0972081659984028,
+    "baseline_total_seconds": 517.5846068840474,
+    "optimized_total_seconds": 260.7896718461998,
+    "workers": [
+      "http://lipsync-tbdub-4:8000",
+      "http://lipsync-tbdub-5:8000",
+      "http://lipsync-tbdub:8000"
+    ],
+    "source": "same accepted speech; fresh render outputs for both workloads",
+    "delivery": {
+      "policy": "delivery-review-speech-quality-v5",
+      "video": {
+        "frames": 3001,
+        "fps": 25.0,
+        "seconds": 120.04,
+        "uniform_pts": true,
+        "sequential_decode": "passed",
+        "decoder": "CUDA NVDEC"
+      },
+      "audio_seconds": 120.021,
+      "final_sha256": "05b9b75f29e636c25152d5cb80586e508c81df8af969e7631beb7181478d4c9e",
+      "content_failed_lines": 0,
+      "review_required_lines": 2,
+      "timing_checked_lines": 19,
+      "timing_failed_lines": 0,
+      "automatic_quality_checked_lines": 19,
+      "automatic_quality_failed_lines": 0,
+      "automatic_quality_review_lines": 0,
+      "perceptual_quality_certified": false
+    },
+    "perceptual_quality_certified": false
+  },
+  "encoding_fidelity": {
+    "legacy": {
+      "sample_count": 8,
+      "mean_face_ssim": 0.9911537662148373,
+      "mean_full_frame_mse": 0.9383041972093622,
+      "mean_face_mse": 2.315735992402659
+    },
+    "cuda": {
+      "sample_count": 8,
+      "mean_face_ssim": 0.9926608261803811,
+      "mean_full_frame_mse": 0.5832715446566358,
+      "mean_face_mse": 1.4067390788224121
+    }
+  },
+  "tests": {
+    "backend_tests": 156,
+    "renderer_tensor_tests": 29,
+    "gpu_encoder_frame_identity_checks": 101,
+    "total_local_tests": 185,
+    "quality_floor_accepted_master_sha256": "b84c20d02a108836b09ff49c527e4c4d51860efa848cab32893f44bc1aa55ada"
+  },
+  "conditioning_caches_empty_at_start": true,
+  "comparison_windows": 17,
+  "comparison_face_tails": 5,
+  "image_id": "sha256:8733cac26d6cd8275a9146cb38d8fe0010dd0bf9d795758614faf6f94c4f50a8",
+  "driver": "580.178.04",
+  "PyNvVideoCodec": "2.2.3",
+  "hardware": "8 x NVIDIA RTX PRO 6000 Blackwell Server Edition 96GB"
+}

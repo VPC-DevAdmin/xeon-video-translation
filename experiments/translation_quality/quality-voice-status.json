@@ -1,0 +1,91 @@
+{
+  "date": "2026-10-08",
+  "production_quality_approved": false,
+  "default_voice_changed": false,
+  "candidates": [
+    "OpenMOSS-Team/MOSS-TTS-v1.5",
+    "FunAudioLLM/Fun-CosyVoice3-0.5B-2512/llm.rl.pt"
+  ],
+  "phases": [
+    {
+      "name": "Independent CUDA voice services and per-job app integration",
+      "status": "complete"
+    },
+    {
+      "name": "19-line benchmark and two-minute application video",
+      "status": "complete",
+      "listening_acceptance": "pending"
+    },
+    {
+      "name": "Native duration control, verified faithful rewriting and source pause preservation",
+      "status": "complete",
+      "final_pause_preserving_gpu_render": "passed",
+      "job_id": "01d6e461041648ebbd14bd0dc39b1d42"
+    },
+    {
+      "name": "Source-relative CUDA temporal diagnostics",
+      "status": "complete",
+      "perceptual_rating": false
+    },
+    {
+      "name": "Clause and gesture anchors",
+      "status": "pending"
+    },
+    {
+      "name": "Compatible job-owned cross-window causal state",
+      "status": "pending"
+    },
+    {
+      "name": "GPU moving alignment and selective rendering",
+      "status": "pending"
+    },
+    {
+      "name": "Listening acceptance and default promotion",
+      "status": "pending"
+    }
+  ],
+  "validation": {
+    "backend_tests_passed": 141,
+    "backend_tests_skipped": 1,
+    "cosyvoice_tests_passed": 13,
+    "moss_api_tests_passed": 10,
+    "tbdub_api_tests_passed": 5,
+    "tbdub_diagnostic_tests_passed": 4,
+    "frontend_build": "passed on XE7740",
+    "service_images": "built and ready on XE7740",
+    "browser_controls": "MOSS / Quality / conversational delivery selected and verified through private SSH tunnel"
+  },
+  "first_video": {
+    "job_id": "6b739f22eae74cbdb4953571f5f4b258",
+    "speech_lines": 19,
+    "early_finish_lines_over_half_second": 0,
+    "lines_compressed_over_1_15": 0,
+    "max_time_compression": 1.0,
+    "asr_uncertain_lines": 9,
+    "full_scale_audio_samples": 0
+  },
+  "benchmark": "tts-benchmark-2026-10-08.json",
+  "limitations": [
+    "Machine speech verification and speaker embeddings do not rate naturalness.",
+    "Mouth continuity, clause timing and moving alignment remain separate implementation phases.",
+    "Model release dates and vendor rankings do not prove a universal highest-quality voice."
+  ],
+  "final_video": {
+    "job_id": "01d6e461041648ebbd14bd0dc39b1d42",
+    "speech_lines": 19,
+    "early_finish_lines_over_half_second": 0,
+    "summed_early_finish_seconds": 0.351,
+    "lines_compressed_over_1_15": 0,
+    "max_time_compression": 1.0,
+    "asr_uncertain_lines": 13,
+    "full_scale_audio_samples": 0,
+    "video_frames": 3001,
+    "video_fps": 25,
+    "video_seconds": 120.04,
+    "audio_seconds": 120.003,
+    "tts_seconds": 82.08,
+    "render_seconds": 372.755,
+    "temporal_review_timestamps": 22,
+    "perceptual_quality_approved": false
+  }
+}

@@ -1,0 +1,437 @@
+# More renderer and restorer replicas, so the automatic second take of each window
+# runs alongside the first instead of after it, and no window queues for the restorer.
+# Nothing about the models or their settings changes. Apply last (after the
+# lipsync-quality overlay). Each renderer uses the restorer on its own GPU: the
+# renderer is idle while its window is being restored, so the two do not compete.
+services:
+  lipsync-tbdub-0:
+    image: polyglot-demo/lipsync-tbdub:gpu
+    container_name: polyglot-lipsync-tbdub-0
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      TBDUB_CHECKPOINT_DIR: /models/tbdub-oct8
+      FACE_TRACK_SERVICE_URL: http://lipsync-latentsync:8000
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
+      TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
+      TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+      TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/0  # one per renderer: a shared folder crashed a renderer loading while another wrote
+      FACE_RESTORE_URL: http://face-restore-0:8000
+      FACE_RESTORE_KEEP: ${FACE_RESTORE_KEEP:-0}
+      FACE_RESTORE_STRENGTH: ${FACE_RESTORE_STRENGTH:-1.0}
+    volumes:
+      - models:/models
+      - jobs:/jobs
+      - ./services/lipsync-tbdub/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+  lipsync-tbdub-2:
+    image: polyglot-demo/lipsync-tbdub:gpu
+    container_name: polyglot-lipsync-tbdub-2
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      TBDUB_CHECKPOINT_DIR: /models/tbdub-oct8
+      FACE_TRACK_SERVICE_URL: http://lipsync-latentsync:8000
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
+      TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
+      TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+      TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/2  # one per renderer: a shared folder crashed a renderer loading while another wrote
+      FACE_RESTORE_URL: http://face-restore:8000
+      FACE_RESTORE_KEEP: ${FACE_RESTORE_KEEP:-0}
+      FACE_RESTORE_STRENGTH: ${FACE_RESTORE_STRENGTH:-1.0}
+    volumes:
+      - models:/models
+      - jobs:/jobs
+      - ./services/lipsync-tbdub/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["2"]
+              capabilities: [gpu]
+  lipsync-tbdub-7:
+    image: polyglot-demo/lipsync-tbdub:gpu
+    container_name: polyglot-lipsync-tbdub-7
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      TBDUB_CHECKPOINT_DIR: /models/tbdub-oct8
+      FACE_TRACK_SERVICE_URL: http://lipsync-latentsync:8000
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
+      TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
+      TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+      TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/7  # one per renderer: a shared folder crashed a renderer loading while another wrote
+      FACE_RESTORE_URL: http://face-restore-7:8000
+      FACE_RESTORE_KEEP: ${FACE_RESTORE_KEEP:-0}
+      FACE_RESTORE_STRENGTH: ${FACE_RESTORE_STRENGTH:-1.0}
+    volumes:
+      - models:/models
+      - jobs:/jobs
+      - ./services/lipsync-tbdub/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["7"]
+              capabilities: [gpu]
+  face-restore-0:
+    image: polyglot-demo/face-restore:gpu
+    container_name: polyglot-face-restore-0
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      FLASHVSR_ROOT: /opt/flashvsr_plus
+      FLASHVSR_MODE: ${FLASHVSR_MODE:-base}
+      FLASHVSR_TEMPORAL_COMPRESSION: ${FLASHVSR_TEMPORAL_COMPRESSION:-4}
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - jobs:/jobs
+      - ${FLASHVSR_SOURCE_DIR:-/data2/restore-trials-dec5/src/flashvsr_plus}:/opt/flashvsr_plus:ro
+      - ${FLASHVSR_WEIGHTS_DIR:-/data2/restore-trials-dec5/weights}:/w/weights:ro
+      - ./services/face-restore/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+  face-restore-3:
+    image: polyglot-demo/face-restore:gpu
+    container_name: polyglot-face-restore-3
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      FLASHVSR_ROOT: /opt/flashvsr_plus
+      FLASHVSR_MODE: ${FLASHVSR_MODE:-base}
+      FLASHVSR_TEMPORAL_COMPRESSION: ${FLASHVSR_TEMPORAL_COMPRESSION:-4}
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - jobs:/jobs
+      - ${FLASHVSR_SOURCE_DIR:-/data2/restore-trials-dec5/src/flashvsr_plus}:/opt/flashvsr_plus:ro
+      - ${FLASHVSR_WEIGHTS_DIR:-/data2/restore-trials-dec5/weights}:/w/weights:ro
+      - ./services/face-restore/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["3"]
+              capabilities: [gpu]
+  face-restore-4:
+    image: polyglot-demo/face-restore:gpu
+    container_name: polyglot-face-restore-4
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      FLASHVSR_ROOT: /opt/flashvsr_plus
+      FLASHVSR_MODE: ${FLASHVSR_MODE:-base}
+      FLASHVSR_TEMPORAL_COMPRESSION: ${FLASHVSR_TEMPORAL_COMPRESSION:-4}
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - jobs:/jobs
+      - ${FLASHVSR_SOURCE_DIR:-/data2/restore-trials-dec5/src/flashvsr_plus}:/opt/flashvsr_plus:ro
+      - ${FLASHVSR_WEIGHTS_DIR:-/data2/restore-trials-dec5/weights}:/w/weights:ro
+      - ./services/face-restore/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["4"]
+              capabilities: [gpu]
+  face-restore-5:
+    image: polyglot-demo/face-restore:gpu
+    container_name: polyglot-face-restore-5
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      FLASHVSR_ROOT: /opt/flashvsr_plus
+      FLASHVSR_MODE: ${FLASHVSR_MODE:-base}
+      FLASHVSR_TEMPORAL_COMPRESSION: ${FLASHVSR_TEMPORAL_COMPRESSION:-4}
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - jobs:/jobs
+      - ${FLASHVSR_SOURCE_DIR:-/data2/restore-trials-dec5/src/flashvsr_plus}:/opt/flashvsr_plus:ro
+      - ${FLASHVSR_WEIGHTS_DIR:-/data2/restore-trials-dec5/weights}:/w/weights:ro
+      - ./services/face-restore/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["5"]
+              capabilities: [gpu]
+  face-restore-7:
+    image: polyglot-demo/face-restore:gpu
+    container_name: polyglot-face-restore-7
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      FLASHVSR_ROOT: /opt/flashvsr_plus
+      FLASHVSR_MODE: ${FLASHVSR_MODE:-base}
+      FLASHVSR_TEMPORAL_COMPRESSION: ${FLASHVSR_TEMPORAL_COMPRESSION:-4}
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - jobs:/jobs
+      - ${FLASHVSR_SOURCE_DIR:-/data2/restore-trials-dec5/src/flashvsr_plus}:/opt/flashvsr_plus:ro
+      - ${FLASHVSR_WEIGHTS_DIR:-/data2/restore-trials-dec5/weights}:/w/weights:ro
+      - ./services/face-restore/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["7"]
+              capabilities: [gpu]
+  lipsync-tbdub:
+    environment:
+      FACE_RESTORE_URL: http://face-restore-3:8000
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/3  # one per renderer: a shared folder crashed a renderer loading while another wrote
+  lipsync-tbdub-4:
+    environment:
+      FACE_RESTORE_URL: http://face-restore-4:8000
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/4  # one per renderer: a shared folder crashed a renderer loading while another wrote
+  lipsync-tbdub-5:
+    environment:
+      FACE_RESTORE_URL: http://face-restore-5:8000
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/5  # one per renderer: a shared folder crashed a renderer loading while another wrote
+  # A seventh renderer and restorer beside the first voice model, which is idle
+  # while windows render: one more second take can run alongside its first.
+  lipsync-tbdub-6:
+    image: polyglot-demo/lipsync-tbdub:gpu
+    container_name: polyglot-lipsync-tbdub-6
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      TBDUB_CHECKPOINT_DIR: /models/tbdub-oct8
+      FACE_TRACK_SERVICE_URL: http://lipsync-latentsync:8000
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
+      TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
+      TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+      TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/6  # one per renderer: a shared folder crashed a renderer loading while another wrote
+      FACE_RESTORE_URL: http://face-restore-6:8000
+      FACE_RESTORE_KEEP: ${FACE_RESTORE_KEEP:-0}
+      FACE_RESTORE_STRENGTH: ${FACE_RESTORE_STRENGTH:-1.0}
+    volumes:
+      - models:/models
+      - jobs:/jobs
+      - ./services/lipsync-tbdub/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["6"]
+              capabilities: [gpu]
+  face-restore-6:
+    image: polyglot-demo/face-restore:gpu
+    container_name: polyglot-face-restore-6
+    restart: unless-stopped
+    shm_size: 8gb
+    environment:
+      CUDA_VISIBLE_DEVICES: "0"
+      JOB_ARTIFACTS_DIR: /jobs
+      FLASHVSR_ROOT: /opt/flashvsr_plus
+      FLASHVSR_MODE: ${FLASHVSR_MODE:-base}
+      FLASHVSR_TEMPORAL_COMPRESSION: ${FLASHVSR_TEMPORAL_COMPRESSION:-4}
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - jobs:/jobs
+      - ${FLASHVSR_SOURCE_DIR:-/data2/restore-trials-dec5/src/flashvsr_plus}:/opt/flashvsr_plus:ro
+      - ${FLASHVSR_WEIGHTS_DIR:-/data2/restore-trials-dec5/weights}:/w/weights:ro
+      - ./services/face-restore/app:/app/app:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64g
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["6"]
+              capabilities: [gpu]
+  # Two more copies of the voice model, so the three initial takes of a line are
+  # generated at once. Same model, same seeds, same choice of take.
+  tts-moss-3:
+    image: polyglot-demo/tts-moss:gpu
+    container_name: polyglot-tts-moss-3
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["3"]
+              capabilities: [gpu]
+  tts-moss-4:
+    image: polyglot-demo/tts-moss:gpu
+    container_name: polyglot-tts-moss-4
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["4"]
+              capabilities: [gpu]
+  # Four more, on GPUs whose renderers are idle while speech is generated, so
+  # several lines are spoken at once.
+  tts-moss-0:
+    image: polyglot-demo/tts-moss:gpu
+    container_name: polyglot-tts-moss-0
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+  tts-moss-2:
+    image: polyglot-demo/tts-moss:gpu
+    container_name: polyglot-tts-moss-2
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["2"]
+              capabilities: [gpu]
+  tts-moss-5:
+    image: polyglot-demo/tts-moss:gpu
+    container_name: polyglot-tts-moss-5
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["5"]
+              capabilities: [gpu]
+  tts-moss-7:
+    image: polyglot-demo/tts-moss:gpu
+    container_name: polyglot-tts-moss-7
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["7"]
+              capabilities: [gpu]
+  backend:
+    environment:
+      TTS_MOSS_URLS: http://tts-moss:8000,http://tts-moss-3:8000,http://tts-moss-4:8000,http://tts-moss-0:8000,http://tts-moss-2:8000,http://tts-moss-5:8000,http://tts-moss-7:8000
+      TBDUB_SERVICE_URLS: http://lipsync-tbdub:8000,http://lipsync-tbdub-4:8000,http://lipsync-tbdub-5:8000,http://lipsync-tbdub-0:8000,http://lipsync-tbdub-2:8000,http://lipsync-tbdub-7:8000,http://lipsync-tbdub-6:8000
+      # A span of four or more windows no longer waits for the first three to finish.
+      TBDUB_MAX_PARALLEL_WINDOWS: ${TBDUB_MAX_PARALLEL_WINDOWS:-6}
