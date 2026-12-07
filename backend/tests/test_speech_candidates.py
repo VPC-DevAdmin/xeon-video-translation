@@ -316,3 +316,75 @@ def test_delivery_context_retry_requires_both_recognizers_and_keeps_failure(tmp_
     assert len(attempts)==2 and not attempts[0]['verification']['passed']
     assert (attempts[1]['start'],attempts[1]['end'])==(.9,2.1)
     assert final.read_bytes()==b'encoded final stays unchanged'
+
+
+def test_takes_made_in_one_pass_are_judged_in_the_same_order_and_unneeded_ones_leave_no_trace(tmp_path,monkeypatch):
+    import threading,time
+    ref=tmp_path/'ref.wav';wave(ref)
+    def run(name,passing,many,wait=0.):
+        monkeypatch.setattr(bank,'verify',lambda path,*a:{'policy':bank.VERIFICATION_POLICY,
+            'passed':path.stem in passing,'review_required':False})
+        passes=[];singles=[]
+        def generate(text,path,seed,**kwargs):
+            wave(path);singles.append(kwargs['index']);return {'seed':seed}
+        def generate_many(text,takes,*,repair_delivery=False,ahead=None):
+            if ahead is not None:
+                # Made ahead: withdrawn if its turn never comes while it waits.
+                deadline=time.time()+wait
+                while time.time()<deadline and not ahead.needed.is_set():
+                    if ahead.dropped.is_set():return None
+                    time.sleep(.01)
+            passes.append([index for index,_,_ in takes])
+            for _,path,_ in takes:wave(path)
+            return [{'seed':seed} for _,_,seed in takes]
+        report=bank.select(tmp_path/name,'key',tmp_path/f'{name}.wav','Soy Maria.','es',ref,generate,
+            lambda path:1.,quality=True,parallel=3,generate_many=generate_many if many else None)
+        return report,passes,singles
+    strip=lambda r:[(c['candidate'],c['seed'],c['file'],c['score'],c['verification']['passed']) for c in r['candidates']]
+    # An initial take passes: the extra attempts started ahead are withdrawn.
+    alone,_,singles=run('alone',{'take-01'},False)
+    together,passes,none=run('together',{'take-01'},True,wait=5)
+    assert strip(alone)==strip(together) and alone['selected']==together['selected']==1
+    assert passes==[[0,1,2]] and none==[] and sorted(singles)==[0,1,2]
+    assert not list((tmp_path/'together/key').glob('take-03*'))
+    # ...or were already made: they are removed and were never candidates.
+    made,passes,_=run('made',{'take-01'},True)
+    time.sleep(.3)
+    assert sorted(passes)==[[0,1,2],[3,4,5]] and [c['candidate'] for c in made['candidates']]==[0,1,2]
+    assert not list((tmp_path/'made/key').glob('take-0[345]*'))
+    # No initial take passes: the attempts made ahead are taken up in order.
+    slow,_,_=run('slow',{'take-04','take-05'},False)
+    fast,passes,none=run('fast',{'take-04','take-05'},True,wait=5)
+    assert strip(slow)==strip(fast) and fast['selected']==4 and sorted(passes)==[[0,1,2],[3,4,5]] and none==[]
+    time.sleep(.3);assert not (tmp_path/'fast/key/take-05.wav').exists() and (tmp_path/'fast/key/take-04.wav').exists()
+    # Saved takes are read back: none that was judged is made again (the attempt
+    # the order never reached may be started once more, and is dropped again).
+    again,passes,none=run('fast',{'take-04','take-05'},True)
+    assert all(made==[5] for made in passes) and none==[] and again['selected']==4 and strip(again)==strip(fast)
+
+
+def test_requests_made_ahead_yield_replicas_to_needed_ones(monkeypatch):
+    import threading,time
+    from app.pipeline import tts_moss
+    pool=tts_moss._Replicas(['a'])
+    order=[];held=pool.take(None)
+    ahead=tts_moss.Ahead();ahead.since-=2  # past its first second
+    def want(name,request):
+        url=pool.take(request);order.append(name);time.sleep(.02);pool.give(url)
+    first=threading.Thread(target=want,args=('ahead',ahead));first.start();time.sleep(.05)
+    second=threading.Thread(target=want,args=('needed',None));second.start();time.sleep(.05)
+    pool.give(held);first.join();second.join()
+    assert order==['needed','ahead']
+    # Withdrawn while waiting: it never takes a replica.
+    held=pool.take(None);gone=tts_moss.Ahead();gone.since-=2;seen=[]
+    def withdrawn():
+        try:pool.take(gone)
+        except tts_moss.Withdrawn:seen.append(True)
+    waiter=threading.Thread(target=withdrawn);waiter.start();time.sleep(.05);gone.dropped.set();waiter.join(2)
+    assert seen==[True] and pool.free==[];pool.give(held)
+    # Once needed it is an ordinary request, served in arrival order.
+    held=pool.take(None);order.clear();promoted=tts_moss.Ahead();promoted.since-=2
+    first=threading.Thread(target=want,args=('promoted',promoted));first.start();time.sleep(.05)
+    second=threading.Thread(target=want,args=('later',None));second.start();time.sleep(.05)
+    promoted.needed.set();time.sleep(.1);pool.give(held);first.join();second.join()
+    assert order==['promoted','later']

@@ -1400,7 +1400,7 @@ def _synthesize_per_segment(
                                   style=speech_style,
                                   conditioning=options.get("voice_conditioning", "cross_lingual"), reference_text=segment_ref_text)
                 elif backend == "moss":
-                    from .tts_moss import synthesize as generate_moss, urls as moss_urls
+                    from .tts_moss import synthesize as generate_moss, synthesize_many as generate_moss_many, urls as moss_urls
                     if bank_enabled:
                         target = None if natural_duration else _moss_duration_target(segment, spoken, match_timing, pace_floor=pace["floor"])
                         key = hashlib.sha256(json.dumps([cache_key, spoken, target, speech_candidates.ASR_REVISION,
@@ -1411,11 +1411,19 @@ def _synthesize_per_segment(
                             retry_target = target if repair_delivery else None if retry else target
                             return generate_moss(delivery, target_language, segment_ref, out,
                                 style='conversational' if repair_delivery else speech_style, target_seconds=retry_target, seed=seed)
+                        def candidates(value, takes, *, repair_delivery=False, ahead=None):
+                            # The same request as `candidate`, for takes that differ only in seed.
+                            retry = takes[0][0] >= (settings.tts_quality_candidates if quality_profile else 1)
+                            delivery = speech_candidates.articulated_text(value) if retry and not repair_delivery else value
+                            retry_target = target if repair_delivery else None if retry else target
+                            return generate_moss_many(delivery, target_language, segment_ref, [(out, seed) for _, out, seed in takes],
+                                style='conversational' if repair_delivery else speech_style, target_seconds=retry_target, ahead=ahead)
                         try:
                             report = speech_candidates.select(cache / "speech-candidates", key, destination, spoken, target_language,
                                 segment_ref, candidate, lambda p: score_take(p, _probe_duration(p), available, 1.), quality=quality_profile, review=review,
                                 evaluate=evaluate_quality if automatic_quality else None,
-                                parallel=len(moss_urls()))
+                                parallel=len(moss_urls()),
+                                generate_many=candidates if settings.tts_moss_batch_takes else None)
                         except RuntimeError as exc:
                             raise TTSError(str(exc)) from exc
                         bank_reports[digest(destination)] = report

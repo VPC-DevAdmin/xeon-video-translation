@@ -214,6 +214,10 @@ class Settings(BaseSettings):
     # Comma-separated identical replicas. Empty retains the single service.
     # A line's initial takes are generated at once, one per replica.
     tts_moss_urls: str = ""
+    # Make a line's takes in one pass on one replica, and start its extra attempts
+    # before they are known to be needed. Takes made together are different draws
+    # from the same seeds made singly (the model rounds differently at a batch).
+    tts_moss_batch_takes: bool = False
     # Lines of one span spoken at once. 0: one per voice replica. 1: one after another.
     tts_parallel_lines: int = Field(0, ge=0, le=16)
     # Opt in only on hosts with the separately deployed CUDA verifier.

@@ -172,7 +172,7 @@ def choose(rows):
 
 
 def select(root, key, output, text, language, reference, generate, score, *, quality, review=None, evaluate=None,
-           parallel=1):
+           parallel=1, generate_many=None):
     """Cache complete takes plus seeds, model identity, checksums and evidence.
 
     Quality tests three initial candidates; fast stops after one passing take.
@@ -182,6 +182,11 @@ def select(root, key, output, text, language, reference, generate, score, *, qua
     The initial takes do not depend on one another, so with `parallel` > 1 they
     are generated and content-checked at once. Their seeds, their scoring order
     and the choice are those of making them one after another.
+
+    `generate_many(text, [(index, path, seed)], repair_delivery=, ahead=)` makes
+    takes that differ only in seed in one pass. With it, the extra attempts are
+    also started with the initial takes, ahead of knowing they are needed; the
+    order in which takes are judged, and the rule that picks one, do not change.
     """
     root = Path(root) / key
     root.mkdir(parents=True, exist_ok=True)
@@ -190,14 +195,15 @@ def select(root, key, output, text, language, reference, generate, score, *, qua
     with _bank_locks_guard:
         bank_lock = _bank_locks.setdefault(str(root), threading.Lock())
     with bank_lock:
-        return _select(root, key, output, text, language, reference, generate, score, quality, review, evaluate, parallel)
+        return _select(root, key, output, text, language, reference, generate, score, quality, review, evaluate, parallel, generate_many)
 
 
 _bank_locks = {}
+_bank_writers = {}
 _bank_locks_guard = threading.Lock()
 
 
-def _select(root, key, output, text, language, reference, generate, score, quality, review, evaluate, parallel):
+def _select(root, key, output, text, language, reference, generate, score, quality, review, evaluate, parallel, generate_many=None):
     desired = settings.tts_quality_candidates if quality else 1
     budget = desired + settings.tts_candidate_retry_budget
     review = review or {}
@@ -239,24 +245,70 @@ def _select(root, key, output, text, language, reference, generate, score, quali
         trim_zero_edges(path)
         # Service errors are infrastructure errors, not bad candidates.
         return model, verify(path, language, text)
-    pool = ThreadPoolExecutor(parallel, thread_name_prefix="speech-take") if parallel > 1 else None
-    def ahead(indices, repair_delivery):
+    pool = (ThreadPoolExecutor(max(parallel, 2*budget+2) if generate_many else parallel, thread_name_prefix="speech-take")
+            if parallel > 1 or generate_many else None)
+    def writing(index, repair_delivery):
+        # One pass at a time writes a given set of this line's takes; a pass that
+        # outlives its select (started ahead and not needed) finishes and tidies
+        # up before another may write the same files.
+        with _bank_locks_guard:
+            return _bank_writers.setdefault((str(root), index >= desired, repair_delivery), threading.Lock())
+    def remove(index, repair_delivery):
+        path = slot(index, repair_delivery)[0]
+        for extra in (path, path.with_suffix(".model.json"), path.with_suffix(".pending.wav")):
+            extra.unlink(missing_ok=True)
+    def make_many(indices, repair_delivery, ahead, state):
+        with writing(indices[0], repair_delivery):
+            slots = [(index, *slot(index, repair_delivery)) for index in indices]
+            for _, path, _ in slots:
+                path.unlink(missing_ok=True)
+            try:
+                models = generate_many(text, slots, repair_delivery=repair_delivery, ahead=ahead)
+            finally:
+                state["made"] = True
+                for index in state["unwanted"]:
+                    remove(index, repair_delivery)
+            return None if models is None else dict(zip(indices, models))
+    def finish(batch, index, repair_delivery):
+        models = batch.result()
+        if models is None:
+            raise RuntimeError("speech take was withdrawn before it was made")
+        path = slot(index, repair_delivery)[0]
+        trim_zero_edges(path)
+        return models[index], verify(path, language, text)
+    def ahead(indices, repair_delivery, speculative=None):
         # Takes whose inputs are already known, started before their turn.
+        # Each entry: (kind of repair, the take's future, the pass that makes it, its request).
         if not pool:
             return {}
         missing = [index for index in indices if cached(index, repair_delivery) is None]
-        return {index: (repair_delivery, pool.submit(make, index, repair_delivery)) for index in missing}
+        if generate_many and missing:
+            state = {"unwanted": set(), "made": False, "ahead": speculative}
+            batch = pool.submit(make_many, missing, repair_delivery, speculative, state)
+            return {index: (repair_delivery, pool.submit(finish, batch, index, repair_delivery), state, speculative)
+                    for index in missing}
+        return {index: (repair_delivery, pool.submit(make, index, repair_delivery), None, None) for index in missing}
     def discard(index, started):
         # A take started ahead that its turn never reached, or reached with
         # different inputs. It was never a candidate; leave no trace of it.
-        repair_delivery, future = started
-        def remove(_):
-            path = slot(index, repair_delivery)[0]
-            for extra in (path, path.with_suffix(".model.json"), path.with_suffix(".pending.wav")):
-                extra.unlink(missing_ok=True)
-        if not future.cancel():
-            future.add_done_callback(remove)
+        repair_delivery, future, state, speculative = started
+        if state is None:
+            if not future.cancel():
+                future.add_done_callback(lambda _: remove(index, repair_delivery))
+            return
+        if speculative is not None:
+            speculative.dropped.set()
+        future.cancel()
+        state["unwanted"].add(index)   # the pass removes it when it ends, if it has not yet
+        if state["made"]:
+            with writing(index, repair_delivery):
+                remove(index, repair_delivery)
     early = ahead(range(desired), False)
+    if generate_many and budget > desired and early:
+        # Only alongside initial takes being made now: a line whose takes are
+        # already saved reads its extra attempts from the same place, if it has any.
+        from .tts_moss import Ahead
+        early.update(ahead(range(desired, budget), False, Ahead()))
     try:
         rows = _takes(root, text, language, reference, budget, desired, evaluate, eligible, slot, cached, make,
                       early, ahead, discard, score)
@@ -282,11 +334,14 @@ def _takes(root, text, language, reference, budget, desired, evaluate, eligible,
             # in their fixed seeds, so start those left together. They are still
             # taken up in order, and one the order never reaches is discarded,
             # as are those whose kind of repair an earlier attempt has changed.
-            if any(kind != repair_delivery for kind, _ in early.values()):
+            if any(started[0] != repair_delivery for started in early.values()):
                 for late in list(early):
                     discard(late, early.pop(late))
             if not early:
                 early.update(ahead(range(index, budget), repair_delivery))
+            for started in early.values():
+                if started[3] is not None:  # started ahead; its turn has come
+                    started[3].needed.set()
         row = None if index in early else cached(index, repair_delivery)
         if row is None:
             model, verification = early.pop(index)[1].result() if index in early else make(index, repair_delivery)

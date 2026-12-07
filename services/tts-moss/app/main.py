@@ -45,6 +45,37 @@ class Request(BaseModel):
         return value
 
 
+class Take(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    seed: int = Field(ge=0, le=2**31-1)
+    output_path: str
+
+
+class BatchRequest(BaseModel):
+    """Takes of one line that differ only in their seed, made in one pass."""
+    model_config = ConfigDict(extra='forbid')
+    text: str = Field(min_length=1, max_length=5000)
+    language: str
+    reference_path: str
+    target_seconds: float | None = Field(None, ge=.4, le=35)
+    style: Literal['neutral', 'conversational'] = 'neutral'
+    takes: list[Take] = Field(min_length=1, max_length=8)
+
+    @field_validator('text')
+    @classmethod
+    def plain_text(cls, value):
+        if not value.strip() or '<|' in value or '|>' in value:
+            raise ValueError('Provide plain nonempty speech text')
+        return value.strip()
+
+    @field_validator('language')
+    @classmethod
+    def supported(cls, value):
+        if value not in LANGUAGES:
+            raise ValueError('Unsupported MOSS language')
+        return value
+
+
 def checked(value, exists=True):
     root = Path(os.environ.get('JOB_ARTIFACTS_DIR', '/jobs')).resolve()
     path = Path(value).resolve()
@@ -73,6 +104,24 @@ def synthesize(req: Request):
         with _lock:
             report = _engine.render(req)
         return {'status':'ok', 'output_path':str(output), 'report':report}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(500, f'{type(exc).__name__}: {exc}') from exc
+
+
+@app.post('/synthesize-batch')
+def synthesize_batch(req: BatchRequest):
+    reference = checked(req.reference_path)
+    outputs = [checked(take.output_path, False) for take in req.takes]
+    if reference in outputs or len(set(outputs)) != len(outputs) or any(path.suffix != '.wav' for path in outputs):
+        raise HTTPException(400, 'Use separate WAV output paths')
+    if _engine is None:
+        raise HTTPException(503, 'CUDA models are loading')
+    try:
+        with _lock:
+            reports = _engine.render_many(req, [(take.seed, take.output_path) for take in req.takes])
+        return {'status':'ok', 'output_paths':[str(path) for path in outputs], 'reports':reports}
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except Exception as exc:

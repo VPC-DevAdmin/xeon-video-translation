@@ -324,6 +324,7 @@ services:
     container_name: polyglot-tts-moss-3
     restart: unless-stopped
     volumes:
+      - ./services/tts-moss/app:/app/app:ro
       - jobs:/jobs
       - models:/models:ro
     environment:
@@ -342,6 +343,7 @@ services:
     container_name: polyglot-tts-moss-4
     restart: unless-stopped
     volumes:
+      - ./services/tts-moss/app:/app/app:ro
       - jobs:/jobs
       - models:/models:ro
     environment:
@@ -362,6 +364,7 @@ services:
     container_name: polyglot-tts-moss-0
     restart: unless-stopped
     volumes:
+      - ./services/tts-moss/app:/app/app:ro
       - jobs:/jobs
       - models:/models:ro
     environment:
@@ -380,6 +383,7 @@ services:
     container_name: polyglot-tts-moss-2
     restart: unless-stopped
     volumes:
+      - ./services/tts-moss/app:/app/app:ro
       - jobs:/jobs
       - models:/models:ro
     environment:
@@ -398,6 +402,7 @@ services:
     container_name: polyglot-tts-moss-5
     restart: unless-stopped
     volumes:
+      - ./services/tts-moss/app:/app/app:ro
       - jobs:/jobs
       - models:/models:ro
     environment:
@@ -416,6 +421,7 @@ services:
     container_name: polyglot-tts-moss-7
     restart: unless-stopped
     volumes:
+      - ./services/tts-moss/app:/app/app:ro
       - jobs:/jobs
       - models:/models:ro
     environment:
@@ -429,8 +435,14 @@ services:
             - driver: nvidia
               device_ids: ["7"]
               capabilities: [gpu]
+  # The first voice replica runs the same code as the others.
+  tts-moss:
+    volumes:
+      - ./services/tts-moss/app:/app/app:ro
   backend:
     environment:
+      # A line's takes in one pass on one replica; extra attempts start early.
+      TTS_MOSS_BATCH_TAKES: ${TTS_MOSS_BATCH_TAKES:-false}
       TTS_MOSS_URLS: http://tts-moss:8000,http://tts-moss-3:8000,http://tts-moss-4:8000,http://tts-moss-0:8000,http://tts-moss-2:8000,http://tts-moss-5:8000,http://tts-moss-7:8000
       TBDUB_SERVICE_URLS: http://lipsync-tbdub:8000,http://lipsync-tbdub-4:8000,http://lipsync-tbdub-5:8000,http://lipsync-tbdub-0:8000,http://lipsync-tbdub-2:8000,http://lipsync-tbdub-7:8000,http://lipsync-tbdub-6:8000
       # A span of four or more windows no longer waits for the first three to finish.
