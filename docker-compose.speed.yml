@@ -341,9 +341,83 @@ services:
             - driver: nvidia
               device_ids: ["4"]
               capabilities: [gpu]
+  # Four more, on GPUs whose renderers are idle while speech is generated, so
+  # several lines are spoken at once.
+  tts-moss-0:
+    image: polyglot-demo/tts-moss:gpu
+    container_name: polyglot-tts-moss-0
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["0"]
+              capabilities: [gpu]
+  tts-moss-2:
+    image: polyglot-demo/tts-moss:gpu
+    container_name: polyglot-tts-moss-2
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["2"]
+              capabilities: [gpu]
+  tts-moss-5:
+    image: polyglot-demo/tts-moss:gpu
+    container_name: polyglot-tts-moss-5
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["5"]
+              capabilities: [gpu]
+  tts-moss-7:
+    image: polyglot-demo/tts-moss:gpu
+    container_name: polyglot-tts-moss-7
+    restart: unless-stopped
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["7"]
+              capabilities: [gpu]
   backend:
     environment:
-      TTS_MOSS_URLS: http://tts-moss:8000,http://tts-moss-3:8000,http://tts-moss-4:8000
+      TTS_MOSS_URLS: http://tts-moss:8000,http://tts-moss-3:8000,http://tts-moss-4:8000,http://tts-moss-0:8000,http://tts-moss-2:8000,http://tts-moss-5:8000,http://tts-moss-7:8000
       TBDUB_SERVICE_URLS: http://lipsync-tbdub:8000,http://lipsync-tbdub-4:8000,http://lipsync-tbdub-5:8000,http://lipsync-tbdub-0:8000,http://lipsync-tbdub-2:8000,http://lipsync-tbdub-7:8000,http://lipsync-tbdub-6:8000
       # A span of four or more windows no longer waits for the first three to finish.
       TBDUB_MAX_PARALLEL_WINDOWS: ${TBDUB_MAX_PARALLEL_WINDOWS:-6}

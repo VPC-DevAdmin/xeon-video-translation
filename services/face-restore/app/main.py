@@ -3,6 +3,7 @@
 Frames travel as .npy files on the shared job volume (no video codec in between).
 The caller decides how much of the result to use; this service only restores.
 """
+import json
 import os
 import sys
 import threading
@@ -11,7 +12,8 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 ROOT = Path(os.environ.get("FLASHVSR_ROOT", "/opt/flashvsr_plus"))
@@ -66,13 +68,11 @@ def _inside_jobs(value):
     return path
 
 
-@app.post("/restore")
-def restore(req: RestoreRequest):
+def _restore(frames, size):
+    """Restore uint8 (frames, 3, H, W) RGB to (frames, 3, size, size); returns frames and a report."""
     from inference.request import InferenceRequest
-    source, target = _inside_jobs(req.input_path), _inside_jobs(req.output_path)
-    if req.size % 128 or not 256 <= req.size <= 2048:
+    if size % 128 or not 256 <= size <= 2048:
         raise HTTPException(400, "size must be a multiple of 128 between 256 and 2048")
-    frames = np.load(source)
     if frames.ndim != 4 or frames.shape[1] != 3 or frames.dtype != np.uint8:
         raise HTTPException(400, "expected uint8 frames shaped (frames, 3, H, W)")
     count = len(frames)
@@ -80,7 +80,7 @@ def restore(req: RestoreRequest):
     started = time.perf_counter()
     with _lock, torch.inference_mode():
         torch.cuda.reset_peak_memory_stats()
-        result = pipeline().infer(InferenceRequest(lq_video=clip, height=req.size, width=req.size, fps=25.0),
+        result = pipeline().infer(InferenceRequest(lq_video=clip, height=size, width=size, fps=25.0),
                                   progress=lambda message: None)
         torch.cuda.synchronize()
         peak = torch.cuda.max_memory_allocated()
@@ -96,12 +96,36 @@ def restore(req: RestoreRequest):
         # The streaming model can end a few frames short; hold the last frame so
         # the caller's timeline is intact (it blends detail only, so this is benign).
         out = np.concatenate([out, np.repeat(out[-1:], count - len(out), axis=0)])
-    out = out[:count]
+    out = np.ascontiguousarray(out[:count])
+    seconds = time.perf_counter() - started
+    return out, {"frames": count, "model_frames": int(video.shape[0]), "size": size, "seconds": seconds,
+                 "frames_per_second": count / seconds, "peak_torch_bytes": int(peak), "model": "flashvsr-plus",
+                 "mode": MODE, "temporal_compression": TEMPORAL_COMPRESSION, "device": "cuda"}
+
+
+@app.post("/restore")
+def restore(req: RestoreRequest):
+    source, target = _inside_jobs(req.input_path), _inside_jobs(req.output_path)
+    out, report = _restore(np.load(source), req.size)
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix(".partial.npy")
     np.save(temporary, out)
     os.replace(temporary, target)
-    seconds = time.perf_counter() - started
-    return {"frames": count, "model_frames": int(video.shape[0]), "size": req.size, "seconds": seconds,
-            "frames_per_second": count / seconds, "peak_torch_bytes": int(peak), "model": "flashvsr-plus", "mode": MODE,
-            "temporal_compression": TEMPORAL_COMPRESSION, "device": "cuda"}
+    return report
+
+
+@app.post("/restore-frames")
+async def restore_frames(request: Request, frames: int, height: int, width: int, size: int = 1024):
+    """The same restoration with the frames in the request and response bodies.
+
+    Raw uint8 (frames, 3, H, W) in, raw uint8 (frames, 3, size, size) out, with the
+    report in the X-Restore-Report header. Writing the restored clip to the job
+    volume and reading it back took about as long as the restoration itself.
+    """
+    body = await request.body()
+    if not 1 <= frames <= 2000 or len(body) != frames * 3 * height * width:
+        raise HTTPException(400, "body must be frames*3*height*width bytes")
+    clip = np.frombuffer(body, np.uint8).reshape(frames, 3, height, width)
+    out, report = await run_in_threadpool(_restore, clip, size)
+    return Response(content=out.tobytes(), media_type="application/octet-stream",
+                    headers={"X-Restore-Report": json.dumps(report)})

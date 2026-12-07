@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from functools import lru_cache
 from fractions import Fraction
@@ -273,20 +274,40 @@ class Engine:
         from .tensors import add_restored_detail, mouth_interior_mask
         started=time.perf_counter()
         source=output.with_suffix('.restore-in.npy'); target=output.with_suffix('.restore-out.npy')
+        url=os.environ['FACE_RESTORE_URL'].rstrip('/'); size=int(os.environ.get('FACE_RESTORE_SIZE','1024'))
+        timeout=float(os.environ.get('FACE_RESTORE_TIMEOUT','300'))
         try:
-            np.save(source,generated.cpu().numpy())
-            request=urllib.request.Request(os.environ['FACE_RESTORE_URL'].rstrip('/')+'/restore',
-                data=json.dumps({'input_path':str(source),'output_path':str(target),'size':int(os.environ.get('FACE_RESTORE_SIZE','1024'))}).encode(),
-                headers={'Content-Type':'application/json'})
-            with urllib.request.urlopen(request,timeout=float(os.environ.get('FACE_RESTORE_TIMEOUT','300'))) as response:
-                service=json.load(response)
-            restored=torch.from_numpy(np.load(target)).to(generated.device)
+            restored=None
+            if os.environ.get('FACE_RESTORE_TRANSFER','direct')=='direct' and os.environ.get('FACE_RESTORE_KEEP')!='1':
+                # The frames travel in the request and response: the same bytes as the
+                # files on the job volume, without the time it takes to write and read them.
+                count,_,height,width=generated.shape
+                request=urllib.request.Request(f'{url}/restore-frames?frames={count}&height={height}&width={width}&size={size}',
+                    data=generated.cpu().numpy().tobytes(),headers={'Content-Type':'application/octet-stream'})
+                try:
+                    with urllib.request.urlopen(request,timeout=timeout) as response:
+                        service=json.loads(response.headers['X-Restore-Report'])
+                        body=bytearray(response.read())
+                    if len(body)!=count*3*size*size: raise RuntimeError('restoration returned a different timeline')
+                    restored=torch.frombuffer(body,dtype=torch.uint8).view(count,3,size,size).to(generated.device)
+                    service['transfer']='direct'
+                except urllib.error.HTTPError as error:
+                    if error.code not in (404,405): raise  # an older restorer: use the files
+            if restored is None:
+                np.save(source,generated.cpu().numpy())
+                request=urllib.request.Request(url+'/restore',
+                    data=json.dumps({'input_path':str(source),'output_path':str(target),'size':size}).encode(),
+                    headers={'Content-Type':'application/json'})
+                with urllib.request.urlopen(request,timeout=timeout) as response:
+                    service=json.load(response)
+                restored=torch.from_numpy(np.load(target)).to(generated.device)
+                service['transfer']='files'
             if restored.shape[0]!=generated.shape[0] or restored.shape[1]!=3:
                 raise RuntimeError('restoration returned a different timeline')
             strength=float(os.environ.get('FACE_RESTORE_STRENGTH','1.0'))
             protect=lambda i: mouth_interior_mask(generated[i:i+8],self.lower_face[i:i+8],roi) if os.environ.get('FACE_RESTORE_PROTECT_MOUTH','1')=='1' else None
             painted=torch.cat([add_restored_detail(generated[i:i+8],restored[i:i+8],strength,protect=protect(i)) for i in range(0,len(generated),8)])
-            return painted,{'applied':True,'strength':strength,'detail_only':True,'mouth_interior':'kept as rendered' if os.environ.get('FACE_RESTORE_PROTECT_MOUTH','1')=='1' else 'restored','seconds':time.perf_counter()-started,**service}
+            return painted,{'applied':True,'strength':strength,'detail_only':True,'mouth_interior':'kept as rendered' if os.environ.get('FACE_RESTORE_PROTECT_MOUTH','1')=='1' else 'restored',**service,'restorer_seconds':service.get('seconds'),'seconds':time.perf_counter()-started}
         except Exception as error:
             return generated,{'applied':False,'error':f'{type(error).__name__}: {error}','seconds':time.perf_counter()-started}
         finally:

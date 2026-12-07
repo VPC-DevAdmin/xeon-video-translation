@@ -11,6 +11,7 @@ import math
 from pathlib import Path
 import re
 import shutil
+import threading
 import unicodedata
 import urllib.request
 
@@ -184,6 +185,19 @@ def select(root, key, output, text, language, reference, generate, score, *, qua
     """
     root = Path(root) / key
     root.mkdir(parents=True, exist_ok=True)
+    # Two lines with the same words and slot share one set of takes: the second
+    # waits and then reads what the first saved.
+    with _bank_locks_guard:
+        bank_lock = _bank_locks.setdefault(str(root), threading.Lock())
+    with bank_lock:
+        return _select(root, key, output, text, language, reference, generate, score, quality, review, evaluate, parallel)
+
+
+_bank_locks = {}
+_bank_locks_guard = threading.Lock()
+
+
+def _select(root, key, output, text, language, reference, generate, score, quality, review, evaluate, parallel):
     desired = settings.tts_quality_candidates if quality else 1
     budget = desired + settings.tts_candidate_retry_budget
     review = review or {}

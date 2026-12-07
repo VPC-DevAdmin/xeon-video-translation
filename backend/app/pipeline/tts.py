@@ -1243,7 +1243,16 @@ def _synthesize_per_segment(
         paths = []
         speaker_embeddings = {}
         retakes = []  # per segment: (re-speak at a given XTTS speed, speed of the kept take)
-        for i, segment in enumerate(translation_segments):
+        import threading
+        setup = threading.Lock()
+
+        def measure_activity(path):
+            return duration_gate.activity(cache/'speech-activity', path)
+
+        def speak_line(i, segment):
+            # One line of speech, start to finish. Lines do not depend on one another
+            # until the timeline is planned below, so several are spoken at once.
+            paths, retakes, timings = [], [], []
             text = str(segment.get("text", "")).strip()
             if not text:
                 raise TTSError(f"segment {i + 1} has no translation")
@@ -1290,50 +1299,51 @@ def _synthesize_per_segment(
             ).hexdigest()
             if voice and backend != "xtts":
                 raise TTSError("Bundled voice selection requires the XTTS backend")
-            speaker_segments = [
-                s
-                for s in reference_segments
-                if not segment.get("speaker") or s.get("speaker") == segment.get("speaker")
-            ]
-            speaker_work = work / ("speaker-" + hashlib.sha256(str(segment.get("speaker")).encode()).hexdigest()[:16])
-            speaker_work.mkdir(exist_ok=True)
-            selected = (
-                _select_reference(reference_audio, speaker_segments, speaker_work)
-                if backend == "xtts" and segment.get("speaker") and not voice
-                else None
-            )
-            segment_ref = selected[0] if selected else ref
-            if backend in {"cosyvoice3", "moss"}:
-                # One content-addressed reference per source speaker, shared by
-                # all utterances and span workers. Never mix two speakers.
-                profile_key = hashlib.sha256(json.dumps([reference_hash, speaker_segments], sort_keys=True).encode()).hexdigest()
-                profile = cache / "speaker-profiles" / profile_key
-                profile.mkdir(parents=True, exist_ok=True)
-                profile_record = profile / "profile.json"
-                picked = None
-                try:
-                    record = json.loads(profile_record.read_text())
-                    profile_audio = profile / "reference.wav"
-                    if record["sha256"] == digest(profile_audio):
-                        picked = (profile_audio, record["text"])
-                except (OSError, ValueError, KeyError):
-                    pass
-                if picked is None:
-                    picked = _select_f5_reference(reference_audio, speaker_segments, speaker_work)
-                    if picked is not None:
-                        import shutil
-                        shutil.copyfile(picked[0], profile / "reference.wav")
-                        picked = (profile / "reference.wav", picked[1])
-                        profile_record.write_text(json.dumps({"sha256": digest(picked[0]), "text": picked[1],
-                            "source_sha256": reference_hash, "speaker": segment.get("speaker")}))
-                if picked is None:
-                    raise TTSError(f"{backend} needs at least 3 seconds of aligned clean speaker reference")
-                segment_ref, segment_ref_text = picked
-            speaker_embedding = None
-            if quality_profile and backend in {"xtts", "cosyvoice3", "moss"} and not voice and settings.resolved_device == "cuda":
-                if segment_ref not in speaker_embeddings:
-                    speaker_embeddings[segment_ref] = _speaker_embedding(segment_ref)
-                speaker_embedding = speaker_embeddings[segment_ref]
+            with setup:  # the speaker reference and embedding are shared between lines
+                speaker_segments = [
+                    s
+                    for s in reference_segments
+                    if not segment.get("speaker") or s.get("speaker") == segment.get("speaker")
+                ]
+                speaker_work = work / ("speaker-" + hashlib.sha256(str(segment.get("speaker")).encode()).hexdigest()[:16])
+                speaker_work.mkdir(exist_ok=True)
+                selected = (
+                    _select_reference(reference_audio, speaker_segments, speaker_work)
+                    if backend == "xtts" and segment.get("speaker") and not voice
+                    else None
+                )
+                segment_ref = selected[0] if selected else ref
+                if backend in {"cosyvoice3", "moss"}:
+                    # One content-addressed reference per source speaker, shared by
+                    # all utterances and span workers. Never mix two speakers.
+                    profile_key = hashlib.sha256(json.dumps([reference_hash, speaker_segments], sort_keys=True).encode()).hexdigest()
+                    profile = cache / "speaker-profiles" / profile_key
+                    profile.mkdir(parents=True, exist_ok=True)
+                    profile_record = profile / "profile.json"
+                    picked = None
+                    try:
+                        record = json.loads(profile_record.read_text())
+                        profile_audio = profile / "reference.wav"
+                        if record["sha256"] == digest(profile_audio):
+                            picked = (profile_audio, record["text"])
+                    except (OSError, ValueError, KeyError):
+                        pass
+                    if picked is None:
+                        picked = _select_f5_reference(reference_audio, speaker_segments, speaker_work)
+                        if picked is not None:
+                            import shutil
+                            shutil.copyfile(picked[0], profile / "reference.wav")
+                            picked = (profile / "reference.wav", picked[1])
+                            profile_record.write_text(json.dumps({"sha256": digest(picked[0]), "text": picked[1],
+                                "source_sha256": reference_hash, "speaker": segment.get("speaker")}))
+                    if picked is None:
+                        raise TTSError(f"{backend} needs at least 3 seconds of aligned clean speaker reference")
+                    segment_ref, segment_ref_text = picked
+                speaker_embedding = None
+                if quality_profile and backend in {"xtts", "cosyvoice3", "moss"} and not voice and settings.resolved_device == "cuda":
+                    if segment_ref not in speaker_embeddings:
+                        speaker_embeddings[segment_ref] = _speaker_embedding(segment_ref)
+                    speaker_embedding = speaker_embeddings[segment_ref]
 
             source_activity = None
             source_quality = None
@@ -1738,6 +1748,22 @@ def _synthesize_per_segment(
                     **({'source_quality':source_quality,'source_activity':source_activity} if automatic_quality else {}),
                 }
             )
+            return paths[0], retakes[0], timings[0]
+
+        # Every line draws its takes from the same voice replicas; with one replica,
+        # or another voice engine, lines are spoken one after another as before.
+        lines = list(enumerate(translation_segments))
+        at_once = min(len(lines), _parallel_lines(bank_enabled))
+        if at_once > 1:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(at_once, thread_name_prefix="speech-line") as pool:
+                spoken = list(pool.map(lambda line: speak_line(*line), lines))
+        else:
+            spoken = [speak_line(*line) for line in lines]
+        for kept, retake, timing in spoken:
+            paths.append(kept)
+            retakes.append(retake)
+            timings.append(timing)
         # A take can pass in isolation and still finish late after an earlier
         # line borrows its slot. Give the planner the same measured deadline;
         # following silence is no longer an unlimited timing allowance.
@@ -1922,18 +1948,33 @@ def _match_short_take(path, text, source, language, target, seconds, generate, g
     return text, seconds, native, audit
 
 
+_speaker_encoder_lock = Lock()
+
+
+def _parallel_lines(bank_enabled: bool) -> int:
+    """How many lines to speak at once: one per voice replica, unless configured."""
+    if not bank_enabled:
+        return 1
+    if settings.tts_parallel_lines:
+        return settings.tts_parallel_lines
+    from .tts_moss import urls
+    return len(urls())
+
+
 def _speaker_embedding(path: Path):
     """Reuse XTTS's resident CUDA speaker encoder; never load a CPU model."""
     import torch
     import soundfile as sf
 
-    model = _get_xtts().synthesizer.tts_model
-    if model.device.type != "cuda":
-        raise TTSError("Quality voice ranking requires the resident CUDA speaker encoder")
     data, rate = sf.read(path, dtype="float32", always_2d=True)
-    audio = torch.from_numpy(data.mean(1)).to(model.device).unsqueeze(0)
-    with torch.inference_mode():
-        return model.get_speaker_embedding(audio, rate).flatten()
+    # One model shared by every line being spoken: one caller at a time.
+    with _speaker_encoder_lock:
+        model = _get_xtts().synthesizer.tts_model
+        if model.device.type != "cuda":
+            raise TTSError("Quality voice ranking requires the resident CUDA speaker encoder")
+        audio = torch.from_numpy(data.mean(1)).to(model.device).unsqueeze(0)
+        with torch.inference_mode():
+            return model.get_speaker_embedding(audio, rate).flatten()
 
 
 def _speaker_similarity(path: Path, reference) -> float:
