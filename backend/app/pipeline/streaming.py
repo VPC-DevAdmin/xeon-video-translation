@@ -591,7 +591,8 @@ class StreamJob:
         workers = max(1, worker_count())
         frames = round(span.seconds * FPS)
         for passes in range(1, 7):
-            limit = 77 + 72 * (passes - 1)
+            # The Student renders 72 frames in every pass.
+            limit = 72 * passes if settings.tbdub_variant == 'student' else 77 + 72 * (passes - 1)
             for count in range(1, workers + 1):
                 window = math.ceil(frames / count) / FPS
                 if window > self.window or (count > 1 and window < settings.stream_window_floor_seconds):
