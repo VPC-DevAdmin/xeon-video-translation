@@ -452,3 +452,7 @@ services:
       STREAM_WINDOW_FIT_RENDERERS: ${STREAM_WINDOW_FIT_RENDERERS:-true}
       TBDUB_SPAN_PASTE_MODE: ${TBDUB_SPAN_PASTE_MODE:-true}
       TBDUB_SPLIT_SEAM: ${TBDUB_SPLIT_SEAM:-false}
+      # Frames over which one window cross-fades into the next, and the context
+      # rendered either side of a window (which must cover those frames).
+      TBDUB_SEAM_BLEND_FRAMES: ${TBDUB_SEAM_BLEND_FRAMES:-8}
+      WINDOW_OVERLAP_SECONDS: ${WINDOW_OVERLAP_SECONDS:-0.4}
