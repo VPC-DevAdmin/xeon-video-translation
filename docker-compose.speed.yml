@@ -450,3 +450,4 @@ services:
       # One render per window, in windows short enough to use every renderer at once.
       TBDUB_AUTOMATIC_RETAKES: ${TBDUB_AUTOMATIC_RETAKES:-0}
       STREAM_WINDOW_FIT_RENDERERS: ${STREAM_WINDOW_FIT_RENDERERS:-true}
+      TBDUB_SPAN_PASTE_MODE: ${TBDUB_SPAN_PASTE_MODE:-true}

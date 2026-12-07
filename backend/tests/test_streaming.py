@@ -156,18 +156,21 @@ def test_tail_that_ends_the_video_is_layered_without_a_fade(tmp_path,monkeypatch
     assert seen=={'frames':18,'fade':False}
 
 
-def test_windows_shrink_to_use_every_renderer_at_once(monkeypatch):
+def test_windows_fit_the_renderers_in_the_fewest_passes_and_joins(monkeypatch):
     from types import SimpleNamespace
     from app.pipeline import streaming
     from app.pipeline._lipsync import tbdub_client
     monkeypatch.setattr(tbdub_client, "worker_count", lambda: 7)
     monkeypatch.setattr(streaming.settings, "stream_window_floor_seconds", 3.0)
     job = SimpleNamespace(backend="tbdub", window=8.0, overlap=0.4)
-    span = Span(0, 0.6, 25.0, [0])
+    span = Span(0, 0.36, 24.0, [0])
     monkeypatch.setattr(streaming.settings, "stream_window_fit_renderers", False)
     assert streaming.StreamJob._window(job, span) == 8.0
     monkeypatch.setattr(streaming.settings, "stream_window_fit_renderers", True)
-    window = streaming.StreamJob._window(job, span)
-    assert 3.0 <= window < 4.0 and len(render_windows(span, window, 0.4, "tbdub")) == 7
-    assert streaming.StreamJob._window(job, Span(1, 0.0, 6.0, [0])) == 3.0      # never below the floor
-    assert streaming.StreamJob._window(job, Span(2, 0.0, 60.0, [0])) == 8.0     # too long to fit: unchanged
+    window = streaming.StreamJob._window(job, span, 24.6)
+    windows = render_windows(span, window, 0.4, "tbdub")
+    windows[-1] = (*windows[-1][:3], 24.6)
+    # Two passes (149 frames) per window, and no more windows than that needs.
+    assert len(windows) == 5 and max(round((right - left) * 25) for _, _, left, right in windows) <= 149
+    assert streaming.StreamJob._window(job, Span(1, 0.0, 2.8, [0])) == 2.8       # one pass renders it whole
+    assert streaming.StreamJob._window(job, Span(2, 0.0, 60.0, [0])) == 8.0      # too long to fit: unchanged

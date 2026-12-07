@@ -567,19 +567,29 @@ class StreamJob:
         self._layer_tail(clip,start,end)
         self._publish(Piece(index, start, end, "gap", clip, sound))
 
-    def _window(self, span: Span) -> float:
-        """The window length for this span: the configured one, or the shortest that
-        still renders the whole span at once, one window to a renderer."""
+    def _window(self, span: Span, settle_end: float | None = None) -> float:
+        """The window length for this span: the configured one, or one that renders
+        the whole span at once, one window to a renderer, in the fewest model passes.
+
+        The Teacher renders 77 frames in its first pass and 72 in each later one, and
+        a window's time is set by its number of passes. Among layouts with the fewest
+        passes, the one with the fewest windows has the fewest joins."""
         if self.backend != 'tbdub' or not settings.stream_window_fit_renderers:
             return self.window
         from ._lipsync.tbdub_client import worker_count
         workers = max(1, worker_count())
-        for count in range(workers, 0, -1):
-            window = max(settings.stream_window_floor_seconds, math.ceil(span.seconds / count * FPS) / FPS)
-            if window >= self.window:
-                break
-            if len(render_windows(span, window, self.overlap, self.backend)) <= workers:
-                return window
+        frames = round(span.seconds * FPS)
+        for passes in range(1, 7):
+            limit = 77 + 72 * (passes - 1)
+            for count in range(1, workers + 1):
+                window = math.ceil(frames / count) / FPS
+                if window > self.window or (count > 1 and window < settings.stream_window_floor_seconds):
+                    continue
+                windows = render_windows(span, window, self.overlap, self.backend)
+                if settle_end is not None and settle_end > span.end:
+                    windows[-1] = (*windows[-1][:3], settle_end)
+                if len(windows) <= workers and max(round((right - left) * FPS) for _, _, left, right in windows) <= limit:
+                    return window
         return self.window
 
     def _render_span(self, span: Span, span_audio: Path, next_index: int, settle_end: float | None = None) -> int:
@@ -587,7 +597,7 @@ class StreamJob:
         context on both sides; publish each window's core as soon as it exists."""
         from .lipsync import prepare as prepare_window
 
-        windows = render_windows(span, self._window(span), self.overlap, self.backend)
+        windows = render_windows(span, self._window(span, settle_end), self.overlap, self.backend)
         if self.backend == 'tbdub' and settle_end is not None and settle_end > span.end:
             # Render the last window through the settling frames (its core still ends with the speech).
             s, e, left, _ = windows[-1]
@@ -597,6 +607,11 @@ class StreamJob:
             merged: dict[str, Any] = {**self.quality_overrides, "preserve_texture": True, "face_track_source": str(self.input), "face_track_offset_frames": int(round(left * FPS))}
             if span.speaker in self.faces:
                 merged["face_track_identity"] = self.faces[span.speaker]
+            if self.backend == 'tbdub' and settings.tbdub_span_paste_mode:
+                # Every window of the span composites the same way: decided on the
+                # speaker's movement over the whole span, not over each window.
+                merged["paste_decision_offset_frames"] = int(round(windows[0][2] * FPS))
+                merged["paste_decision_frames"] = int(round((windows[-1][3] - windows[0][2]) * FPS))
             if self.steps is not None:
                 merged["num_inference_steps"] = self.steps
             return merged
@@ -894,7 +909,7 @@ class StreamJob:
                             settle_end = min(settle_end,later.start)
                             break
                     # Stay within the renderer's limit, including history.
-                    left = render_windows(span,self._window(span),self.overlap,self.backend)[-1][2]
+                    left = render_windows(span,self._window(span,settle_end),self.overlap,self.backend)[-1][2]
                     settle_end = min(settle_end,left+450/FPS)
                     self.hold_tail = hold and settle_end >= video_end
                 index = self._render_span(span, span_audio, index, settle_end)

@@ -181,6 +181,9 @@ class Settings(BaseSettings):
     # Shorten a span's windows, down to the floor, until it uses every renderer at
     # once. Only sensible with no retakes, which otherwise need the spare renderers.
     stream_window_fit_renderers: bool = False
+    # Choose between pasting the whole crop and pasting mouth-and-jaw with restoration
+    # once per span rather than per window, so the look does not switch at a join.
+    tbdub_span_paste_mode: bool = False
     stream_window_floor_seconds: float = Field(3.0, ge=2, le=30)
     tbdub_realtime_factor: float = Field(4.0, gt=0)
     tbdub_render_revision: str = "tbdub-student-gpu-v3"

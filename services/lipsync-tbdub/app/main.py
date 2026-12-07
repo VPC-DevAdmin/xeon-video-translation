@@ -29,6 +29,9 @@ class RenderRequest(BaseModel):
     output_path:str
     face_track_source:str|None=None
     face_track_offset_frames:int=Field(0,ge=0)
+    # Frames of the face track (the whole speech span) on which to decide how the render is pasted.
+    paste_decision_offset_frames:int|None=Field(None,ge=0)
+    paste_decision_frames:int|None=Field(None,ge=1)
     face_track_identity:int|None=Field(None,ge=0,le=15)
     output_start_frame:int=Field(0,ge=0)
     output_end_frame:int|None=Field(None,gt=0)
