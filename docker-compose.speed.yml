@@ -446,4 +446,7 @@ services:
       TTS_MOSS_URLS: http://tts-moss:8000,http://tts-moss-3:8000,http://tts-moss-4:8000,http://tts-moss-0:8000,http://tts-moss-2:8000,http://tts-moss-5:8000,http://tts-moss-7:8000
       TBDUB_SERVICE_URLS: http://lipsync-tbdub:8000,http://lipsync-tbdub-4:8000,http://lipsync-tbdub-5:8000,http://lipsync-tbdub-0:8000,http://lipsync-tbdub-2:8000,http://lipsync-tbdub-7:8000,http://lipsync-tbdub-6:8000
       # A span of four or more windows no longer waits for the first three to finish.
-      TBDUB_MAX_PARALLEL_WINDOWS: ${TBDUB_MAX_PARALLEL_WINDOWS:-6}
+      TBDUB_MAX_PARALLEL_WINDOWS: ${TBDUB_MAX_PARALLEL_WINDOWS:-7}
+      # One render per window, in windows short enough to use every renderer at once.
+      TBDUB_AUTOMATIC_RETAKES: ${TBDUB_AUTOMATIC_RETAKES:-0}
+      STREAM_WINDOW_FIT_RENDERERS: ${STREAM_WINDOW_FIT_RENDERERS:-true}

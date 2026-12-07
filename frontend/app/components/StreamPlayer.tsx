@@ -56,7 +56,7 @@ export function StreamPlayer({ jobId, progress, ended }: { jobId: string; progre
   if (!progress) return null;
   const ready = progress.ready_seconds, total = progress.total_seconds;
   const remaining = Math.max(0, total - ready);
-  const needed = Math.max(0, remaining * (1 - Math.min(progress.rate, 1)) + 2);
+  const needed = progress.rate >= 1 ? 2 : progress.rate > 0 ? remaining * (1 / progress.rate - 1) + 2 : Infinity;
   return <section className="mt-8">
     <h2 className="text-sm uppercase tracking-wide text-ink-400 mb-3">Translated video, live</h2>
     <div className="border border-ink-600 rounded-lg bg-ink-800 p-4">
@@ -66,7 +66,7 @@ export function StreamPlayer({ jobId, progress, ended }: { jobId: string; progre
       </div>
       <p className="mt-2 text-sm text-ink-400">
         {ready.toFixed(1)} of {total.toFixed(1)} s ready · producing {progress.rate.toFixed(2)} s per second ·{" "}
-        {started ? "playing" : ended ? "complete" : progress.can_play ? "can play without stalling" : `waiting for ${needed.toFixed(0)} s of buffer so playback never stalls`}
+        {started ? "playing" : ended ? "complete" : progress.can_play ? "can play without stalling" : (needed < total ? `waiting for ${needed.toFixed(0)} s of buffer so playback never stalls` : "waiting for the whole video, which is being made slower than it plays")}
         {!started && !ended && <button className="ml-3 underline text-accent-soft" onClick={() => { setStarted(true); void video.current?.play().catch(() => undefined); }}>play now anyway</button>}
       </p>
     </div>

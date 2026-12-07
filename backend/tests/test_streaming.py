@@ -16,8 +16,10 @@ def test_speech_spans_merge_short_pauses_pad_and_snap_to_frames():
 
 def test_head_start_rule_matches_the_assistant():
     assert head_start_ready(ready=5.0, remaining=20.0, rate=1.2)            # faster than real time: only the margin matters
-    assert not head_start_ready(ready=5.0, remaining=20.0, rate=0.5)        # needs 10 s + margin
-    assert head_start_ready(ready=12.5, remaining=20.0, rate=0.5)
+    # At half speed the last 20 s take 40 s to make: 20 s must be in hand, plus the margin.
+    assert not head_start_ready(ready=12.5, remaining=20.0, rate=0.5)
+    assert head_start_ready(ready=22.0, remaining=20.0, rate=0.5)
+    assert not head_start_ready(ready=30.0, remaining=20.0, rate=0.0)
     assert head_start_ready(ready=0.0, remaining=0.0, rate=0.0)
 
 
@@ -152,3 +154,20 @@ def test_tail_that_ends_the_video_is_layered_without_a_fade(tmp_path,monkeypatch
     monkeypatch.setattr(tbdub_client,'apply_face_tail',apply)
     job._layer_tail(gap,24.,24.705)
     assert seen=={'frames':18,'fade':False}
+
+
+def test_windows_shrink_to_use_every_renderer_at_once(monkeypatch):
+    from types import SimpleNamespace
+    from app.pipeline import streaming
+    from app.pipeline._lipsync import tbdub_client
+    monkeypatch.setattr(tbdub_client, "worker_count", lambda: 7)
+    monkeypatch.setattr(streaming.settings, "stream_window_floor_seconds", 3.0)
+    job = SimpleNamespace(backend="tbdub", window=8.0, overlap=0.4)
+    span = Span(0, 0.6, 25.0, [0])
+    monkeypatch.setattr(streaming.settings, "stream_window_fit_renderers", False)
+    assert streaming.StreamJob._window(job, span) == 8.0
+    monkeypatch.setattr(streaming.settings, "stream_window_fit_renderers", True)
+    window = streaming.StreamJob._window(job, span)
+    assert 3.0 <= window < 4.0 and len(render_windows(span, window, 0.4, "tbdub")) == 7
+    assert streaming.StreamJob._window(job, Span(1, 0.0, 6.0, [0])) == 3.0      # never below the floor
+    assert streaming.StreamJob._window(job, Span(2, 0.0, 60.0, [0])) == 8.0     # too long to fit: unchanged

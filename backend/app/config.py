@@ -175,6 +175,13 @@ class Settings(BaseSettings):
     tbdub_service_urls: str = ""
     tbdub_max_parallel_windows: int = Field(3, ge=1, le=8)
     tbdub_timeout_seconds: int = Field(1800, ge=60)
+    # A window with several discontinuity flags is rendered once more with another
+    # seed and the less-flagged render kept. 0 renders every window exactly once.
+    tbdub_automatic_retakes: int = Field(1, ge=0, le=1)
+    # Shorten a span's windows, down to the floor, until it uses every renderer at
+    # once. Only sensible with no retakes, which otherwise need the spare renderers.
+    stream_window_fit_renderers: bool = False
+    stream_window_floor_seconds: float = Field(3.0, ge=2, le=30)
     tbdub_realtime_factor: float = Field(4.0, gt=0)
     tbdub_render_revision: str = "tbdub-student-gpu-v3"
     # student: fast 2-step model. teacher: the full model, truer lips and teeth, several times slower.

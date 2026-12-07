@@ -21,7 +21,7 @@ are assembled at the end so the usual mux stage produces the final file.
 
 Head start, as in the video assistant: with media produced at `rate` seconds per
 wall second and `remaining` seconds still to come, playback from the start cannot
-stall once `ready >= (1 - rate) * remaining + margin`. Every `stream_segment`
+stall once `ready >= (1/rate - 1) * remaining + margin`. Every `stream_segment`
 event carries the numbers so the player can decide when to start.
 """
 
@@ -113,8 +113,13 @@ def head_start_ready(ready: float, remaining: float, rate: float, margin: float 
     production rate to keep ahead of real time for the rest of the clip."""
     if remaining <= 0:
         return True
-    deficit = max(0.0, remaining * (1.0 - min(rate, 1.0)))
-    return ready >= deficit + margin
+    if rate >= 1.0:
+        return ready >= margin
+    if rate <= 0:
+        return False
+    # The rest takes remaining/rate seconds to make and remaining seconds to play;
+    # the difference has to be in hand before playback starts.
+    return ready >= remaining * (1.0 / rate - 1.0) + margin
 
 
 def render_windows(span: Span, window: float, overlap: float, backend: str):
@@ -562,12 +567,27 @@ class StreamJob:
         self._layer_tail(clip,start,end)
         self._publish(Piece(index, start, end, "gap", clip, sound))
 
+    def _window(self, span: Span) -> float:
+        """The window length for this span: the configured one, or the shortest that
+        still renders the whole span at once, one window to a renderer."""
+        if self.backend != 'tbdub' or not settings.stream_window_fit_renderers:
+            return self.window
+        from ._lipsync.tbdub_client import worker_count
+        workers = max(1, worker_count())
+        for count in range(workers, 0, -1):
+            window = max(settings.stream_window_floor_seconds, math.ceil(span.seconds / count * FPS) / FPS)
+            if window >= self.window:
+                break
+            if len(render_windows(span, window, self.overlap, self.backend)) <= workers:
+                return window
+        return self.window
+
     def _render_span(self, span: Span, span_audio: Path, next_index: int, settle_end: float | None = None) -> int:
         """Render the span in windows of `self.window` seconds with `self.overlap`
         context on both sides; publish each window's core as soon as it exists."""
         from .lipsync import prepare as prepare_window
 
-        windows = render_windows(span, self.window, self.overlap, self.backend)
+        windows = render_windows(span, self._window(span), self.overlap, self.backend)
         if self.backend == 'tbdub' and settle_end is not None and settle_end > span.end:
             # Render the last window through the settling frames (its core still ends with the speech).
             s, e, left, _ = windows[-1]
@@ -661,7 +681,7 @@ class StreamJob:
                         request_overrides["fade_in_frames"] = settings.tbdub_fade_in_frames
                     from . import render_review
                     audit = render_review.render(lipsync.run, self.backend, source, sound, rendered,
-                        request_overrides, quality=self.options.get("translation_profile") == "quality")
+                        request_overrides, quality=self.options.get("translation_profile") == "quality", retries=settings.tbdub_automatic_retakes)
                     render_seconds = time.perf_counter() - started
                     audit_path = rendered.with_suffix(".quality.json")
                     audit = json.loads(audit_path.read_text()) if audit_path.exists() else None
@@ -731,7 +751,8 @@ class StreamJob:
             output = self.root / f'rendered-{span.index:03d}-{i:03d}.mp4'
             with renderer_session(leased=lambda: settle(i)):
                 audit = render_review.render(lipsync.run, 'tbdub', source, sound, output, opts,
-                    quality=self.options.get('translation_profile') == 'quality', spare=spare_renderer_session)
+                    quality=self.options.get('translation_profile') == 'quality', retries=settings.tbdub_automatic_retakes,
+                    spare=spare_renderer_session if settings.tbdub_automatic_retakes else None)
             return audit, time.perf_counter()-prepared, prepared-began
 
         def assemble_one(i, render, before):
@@ -873,7 +894,7 @@ class StreamJob:
                             settle_end = min(settle_end,later.start)
                             break
                     # Stay within the renderer's limit, including history.
-                    left = render_windows(span,self.window,self.overlap,self.backend)[-1][2]
+                    left = render_windows(span,self._window(span),self.overlap,self.backend)[-1][2]
                     settle_end = min(settle_end,left+450/FPS)
                     self.hold_tail = hold and settle_end >= video_end
                 index = self._render_span(span, span_audio, index, settle_end)
