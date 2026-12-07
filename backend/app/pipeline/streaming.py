@@ -146,6 +146,63 @@ def render_windows(span: Span, window: float, overlap: float, backend: str):
     return [(s, e, max(span.start, s-pad), min(span.end, e+pad)) for s, e in cores]
 
 
+def pause_cuts(levels, frames: int, workers: int, limit: int, pad: int, settle: int, blend: int, shortest: int = 50):
+    """Where to join a span's render windows so the joins fall in pauses.
+
+    At a join the skin fades from one window's render to the next over `blend`
+    frames, but the mouth has to switch whole part-way through, and two renders of
+    a mouth in mid-word rarely agree. In a pause both mouths are at rest. `levels`
+    is the speech level per frame; a window may take in at most `limit` frames with
+    its context (`pad` either side, `settle` after the last). Returns the frame of
+    each join for the fewest windows whose joins are all quiet, else for the layout
+    with the fewest joins in speech; None when the span fits no layout.
+    """
+    levels = [float(v) for v in levels[:frames]] + [0.0] * max(0, frames - len(levels))
+    spoken = sorted(v for v in levels if v > 0)
+    quiet = .1 * spoken[len(spoken) // 2] if spoken else 0.0
+    def cost(cut):
+        # The mouth switches at the middle of the blend; the rest of the fade matters less.
+        fade = levels[cut:cut + blend] or [0.0]
+        middle = levels[cut + blend // 2 - 2:cut + blend // 2 + 2] or fade
+        return max(middle) + .25 * sum(fade) / len(fade)
+    def fits(start, end):
+        return (end - start >= shortest or (start == 0 and end == frames)) and \
+            end - start + (pad if start else 0) + (pad if end < frames else settle) <= limit
+    best = None
+    for count in range(1, workers + 1):
+        # reach[k][end]: (joins in speech, sum of join levels, joins) over layouts of k windows ending at `end`.
+        reach = [{0: (0, 0.0, ())}]
+        for k in range(1, count + 1):
+            row = {}
+            for start, (worst, total, cuts) in reach[-1].items():
+                for end in ([frames] if k == count else range(start + shortest, min(frames - shortest, start + limit) + 1)):
+                    if end <= start or not fits(start, end):
+                        continue
+                    joined = cost(end) if end < frames else 0.0
+                    value = (worst + (joined > quiet), total + joined, cuts + ((end,) if end < frames else ()))
+                    if end not in row or value[:2] < row[end][:2]:
+                        row[end] = value
+            reach.append(row)
+        found = reach[-1].get(frames)
+        if found is None:
+            continue
+        if best is None or found[:2] < best[:2]:
+            best = found
+        if found[0] == 0:
+            break
+    return None if best is None else list(best[2])
+
+
+def speech_levels(audio: Path) -> list[float]:
+    """Root-mean-square level of each 25 fps frame of a sound file."""
+    import array
+    raw = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(audio), "-ac", "1", "-ar", "24000", "-f", "s16le", "-"],
+                         capture_output=True, timeout=120, check=True).stdout
+    samples = array.array("h"); samples.frombytes(raw[:len(raw) // 2 * 2])
+    step = 24000 // FPS
+    return [math.sqrt(sum(v * v for v in samples[i:i + step]) / step) for i in range(0, len(samples) - step + 1, step)]
+
+
 class Playlist:
     """An HLS EVENT playlist that grows one segment at a time (atomic rewrite)."""
 
@@ -604,12 +661,39 @@ class StreamJob:
                     return window
         return self.window
 
+    def _pause_windows(self, span: Span, span_audio: Path, settle_end: float | None):
+        """The span's windows with their joins moved into pauses in the new speech,
+        in the same number of model passes as the evenly spaced layout."""
+        from ._lipsync.tbdub_client import worker_count
+        frames, pad = round(span.seconds * FPS), round(self.overlap * FPS)
+        settle = max(0, round(((settle_end or span.end) - span.end) * FPS))
+        even = render_windows(span, self._window(span, settle_end), self.overlap, self.backend)
+        longest = max(round((right - left) * FPS) for _, _, left, right in even[:-1] + [(*even[-1][:3], max(even[-1][3], settle_end or 0))])
+        student = settings.tbdub_variant == 'student'
+        passes = -(-longest // 72) if student else 1 + max(0, -(-(longest - 77) // 72))
+        limit = min(450, 72 * passes if student else 77 + 72 * (passes - 1))
+        try:
+            cuts = pause_cuts(speech_levels(span_audio), frames, max(1, worker_count()), limit, pad, settle, settings.tbdub_seam_blend_frames)
+        except Exception as exc:
+            log.warning("span %d: joins not moved to pauses: %s", span.index, str(exc)[-200:])
+            return None
+        if cuts is None:
+            return None
+        edges = [0, *cuts, frames]
+        windows = []
+        for a, b in zip(edges, edges[1:]):
+            s, e = span.start + a / FPS, (span.end if b == frames else span.start + b / FPS)
+            windows.append((s, e, max(span.start, s - pad / FPS), min(span.end, e + pad / FPS)))
+        return windows
+
     def _render_span(self, span: Span, span_audio: Path, next_index: int, settle_end: float | None = None) -> int:
         """Render the span in windows of `self.window` seconds with `self.overlap`
         context on both sides; publish each window's core as soon as it exists."""
         from .lipsync import prepare as prepare_window
 
         windows = render_windows(span, self._window(span, settle_end), self.overlap, self.backend)
+        if self.backend == 'tbdub' and settings.stream_window_fit_renderers and settings.stream_join_at_pauses:
+            windows = self._pause_windows(span, span_audio, settle_end) or windows
         if self.backend == 'tbdub' and settle_end is not None and settle_end > span.end:
             # Render the last window through the settling frames (its core still ends with the speech).
             s, e, left, _ = windows[-1]

@@ -183,6 +183,9 @@ class Settings(BaseSettings):
     stream_window_fit_renderers: bool = False
     # Choose between pasting the whole crop and pasting mouth-and-jaw with restoration
     # once per span rather than per window, so the look does not switch at a join.
+    # Move the joins between a span's render windows into pauses in the new speech,
+    # where the two renders' mouths are both at rest.
+    stream_join_at_pauses: bool = False
     tbdub_span_paste_mode: bool = False
     # Render each later window's first frames as a file of their own, blend the join
     # into those and stream-copy the rest, instead of re-encoding the whole window.

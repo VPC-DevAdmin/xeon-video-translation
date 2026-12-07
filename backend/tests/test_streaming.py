@@ -174,3 +174,21 @@ def test_windows_fit_the_renderers_in_the_fewest_passes_and_joins(monkeypatch):
     assert len(windows) == 5 and max(round((right - left) * 25) for _, _, left, right in windows) <= 149
     assert streaming.StreamJob._window(job, Span(1, 0.0, 2.8, [0])) == 2.8       # one pass renders it whole
     assert streaming.StreamJob._window(job, Span(2, 0.0, 60.0, [0])) == 8.0      # too long to fit: unchanged
+
+
+def test_joins_move_into_pauses_within_the_frame_limit():
+    from app.pipeline.streaming import pause_cuts
+    pauses = (100, 215, 330, 445, 540)
+    levels = [3000.0] * 600
+    for pause in pauses:
+        for frame in range(pause, pause + 12):
+            levels[frame] = 50.0
+    cuts = pause_cuts(levels, 600, workers=7, limit=144, pad=10, settle=15, blend=8)
+    edges = [0, *cuts, 600]
+    # A sixth window is worth it when it puts every join in a pause.
+    assert len(cuts) == 5 and all(any(p <= cut and cut + 8 <= p + 12 for p in pauses) for cut in cuts)
+    assert all(b - a + (10 if a else 0) + (10 if b < 600 else 15) <= 144 for a, b in zip(edges, edges[1:]))
+    # With no pause anywhere the span is covered in the fewest windows.
+    flat = pause_cuts([3000.0] * 600, 600, workers=7, limit=144, pad=10, settle=15, blend=8)
+    assert flat is not None and len(flat) == 4
+    assert pause_cuts([3000.0] * 2000, 2000, workers=7, limit=144, pad=10, settle=15, blend=8) is None
