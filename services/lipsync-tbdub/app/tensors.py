@@ -265,6 +265,31 @@ def add_restored_detail(generated, restored, strength=1.0, coarse=8, protect=Non
     return (base+amount*(mixed-base)).round().clamp(0,255).byte()
 
 
+def mouth_weights(discs, height, width, device):
+    """1 over the lips of each frame's mouth-and-jaw disc, feathered to 0 (N x 1 x H x W)."""
+    import torch
+    values = torch.as_tensor(discs, dtype=torch.float32, device=device).view(-1, 3)
+    face = (values[:, 2]/1.1).view(-1, 1, 1, 1).clamp_min(1)
+    cx = values[:, 0].view(-1, 1, 1, 1)
+    cy = values[:, 1].view(-1, 1, 1, 1) - .3*face
+    xs = torch.arange(width, device=device, dtype=torch.float32)+.5
+    ys = torch.arange(height, device=device, dtype=torch.float32)+.5
+    distance = (((xs[None, None, None, :]-cx)/(.55*face))**2+((ys[None, None, :, None]-cy)/(.4*face))**2).sqrt()  # lips only, not cheeks
+    t = ((1.3-distance)/.3).clamp(0, 1)
+    return t*t*(3-2*t)*(values[:, 2] > 0).view(-1, 1, 1, 1)
+
+
+def mouth_difference(first, second, discs):
+    """Mean absolute difference between two renderings inside the mouth, one value per frame (0..255)."""
+    import torch
+    values = []
+    for i in range(0, len(first), 4):
+        mask = mouth_weights(discs[i:i+4], first.shape[-2], first.shape[-1], first.device)
+        gap = (first[i:i+4].float()-second[i:i+4].float()).abs().mean(1, keepdim=True)
+        values.append((gap*mask).sum((1, 2, 3))/mask.sum((1, 2, 3)).clamp_min(1))
+    return torch.cat(values)
+
+
 def blend_weights(weight, discs, height, width, device, quick_mouth=False):
     """Per-pixel weights for fading one rendering of a face into another.
 
@@ -276,15 +301,7 @@ def blend_weights(weight, discs, height, width, device, quick_mouth=False):
     """
     import torch
     weight = weight.to(device=device, dtype=torch.float32).view(-1, 1, 1, 1)
-    values = torch.as_tensor(discs, dtype=torch.float32, device=device).view(-1, 3)
-    face = (values[:, 2]/1.1).view(-1, 1, 1, 1).clamp_min(1)
-    cx = values[:, 0].view(-1, 1, 1, 1)
-    cy = values[:, 1].view(-1, 1, 1, 1) - .3*face
-    xs = torch.arange(width, device=device, dtype=torch.float32)+.5
-    ys = torch.arange(height, device=device, dtype=torch.float32)+.5
-    distance = (((xs[None, None, None, :]-cx)/(.55*face))**2+((ys[None, None, :, None]-cy)/(.4*face))**2).sqrt()  # lips only, not cheeks
-    t = ((1.3-distance)/.3).clamp(0, 1)
-    mouth = t*t*(3-2*t)*(values[:, 2] > 0).view(-1, 1, 1, 1)
+    mouth = mouth_weights(discs, height, width, device)
     # `quick_mouth` (a join in a pause, both mouths near rest): the mouth moves from
     # one render to the other over the middle few frames of the fade. A whole switch
     # there shows as a snap, and fading it for as long as the skin shows as ghosted teeth.

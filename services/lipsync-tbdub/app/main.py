@@ -86,6 +86,7 @@ class PatchRequest(BaseModel):
     frames:int=Field(ge=1,le=38)
     fade:bool=True  # False: show the patch at full strength throughout (the video ends on it)
     blend_mouth:bool=False  # True: the mouth fades with the skin instead of switching whole (a join in a pause)
+    blend_frames:int|None=Field(None,ge=2,le=38)  # fade over this many frames, placed where the two mouths agree best within `frames`
 
 
 @app.post('/face-tail')

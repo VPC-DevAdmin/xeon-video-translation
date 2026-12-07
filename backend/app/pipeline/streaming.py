@@ -146,31 +146,54 @@ def render_windows(span: Span, window: float, overlap: float, backend: str):
     return [(s, e, max(span.start, s-pad), min(span.end, e+pad)) for s, e in cores]
 
 
-def pause_cuts(levels, frames: int, workers: int, limit: int, pad: int, settle: int, blend: int, shortest: int = 50, lead: int | None = None):
-    """Where to join a span's render windows so the joins fall in pauses.
+def join_cover(levels, frames: int) -> list[float]:
+    """How poorly each frame of the new speech would hide a join: 0 well, about 1 badly.
 
-    At a join the skin fades from one window's render to the next over `blend`
-    frames, but the mouth has to switch whole part-way through, and two renders of
-    a mouth in mid-word rarely agree. In a pause both mouths are at rest. `levels`
-    is the speech level per frame; a window may take in at most `limit` frames with
-    its context (`lead` before, default `pad`; `pad` after; `settle` after the last). Returns the frame of
-    each join for the fewest windows whose joins are all quiet, else for the layout
-    with the fewest joins in speech; None when the span fits no layout.
+    Two renders of the same moment never match exactly, so a join shows least where the
+    mouth is moving a little: a brief dip between words, or the edge of a pause. Loud
+    speech is poor (wide open mouths that differ), and so is the inside of a held pause:
+    the face is still, each render holds the resting mouth its own way, and nothing
+    covers the change. Both are scored from the speech alone, relative to its own level.
     """
     levels = [float(v) for v in levels[:frames]] + [0.0] * max(0, frames - len(levels))
     spoken = sorted(v for v in levels if v > 0)
-    quiet = .1 * spoken[len(spoken) // 2] if spoken else 0.0
+    median = spoken[len(spoken) // 2] if spoken else 0.0
+    silent = [0]
+    for v in levels:
+        silent.append(silent[-1] + (v <= .1 * median))
+    cover = []
+    for f, v in enumerate(levels):
+        a, b = max(0, f - 10), min(frames, f + 11)
+        still = (silent[b] - silent[a]) / (b - a)        # share of the surrounding 0.8 s that is silent
+        cover.append((min(1.0, v / median) if median else 0.0) + 2 * max(0.0, still - .5))
+    return cover
+
+
+def pause_cuts(levels, frames: int, workers: int, limit: int, pad: int, settle: int, blend: int, shortest: int = 50,
+               lead: int | None = None, search: int = 0):
+    """Where to join a span's render windows so the joins are hidden by the speech.
+
+    At a join the skin fades from one window's render to the next over `blend` frames
+    and the mouth changes over part-way through. `levels` is the speech level per
+    frame; each frame is scored by `join_cover`. With `search` above `blend` the
+    renderer chooses the change-over frame itself, anywhere in the `search` frames
+    after the join, so a join is scored by the best frame it could use. A window may
+    take in at most `limit` frames with its context (`lead` before, default `pad`;
+    the longer of `pad` and `search` after; `settle` after the last). Returns the
+    frame of each join for the fewest windows whose joins are all well hidden, else
+    for the layout with the fewest poorly hidden joins; None when the span fits no layout.
+    """
+    cover = join_cover(levels, frames)
+    reach_ahead, after = max(blend, search), max(pad, search)
     def cost(cut):
-        # The mouth switches at the middle of the blend; the rest of the fade matters less.
-        fade = levels[cut:cut + blend] or [0.0]
-        middle = levels[cut + blend // 2 - 2:cut + blend // 2 + 2] or fade
-        return max(middle) + .25 * sum(fade) / len(fade)
+        centres = range(cut + blend // 2, max(cut + blend // 2, cut + reach_ahead - blend // 2) + 1)
+        return min((sum(cover[c - 1:c + 2]) / len(cover[c - 1:c + 2]) for c in centres if 0 < c < frames), default=1.0)
     def fits(start, end):
         return (end - start >= shortest or (start == 0 and end == frames)) and \
-            end - start + ((pad if lead is None else lead) if start else 0) + (pad if end < frames else settle) <= limit
+            end - start + ((pad if lead is None else lead) if start else 0) + (after if end < frames else settle) <= limit
     best = None
     for count in range(1, workers + 1):
-        # reach[k][end]: (joins in speech, sum of join levels, joins) over layouts of k windows ending at `end`.
+        # reach[k][end]: (poorly hidden joins, sum of join scores, joins) over layouts of k windows ending at `end`.
         reach = [{0: (0, 0.0, ())}]
         for k in range(1, count + 1):
             row = {}
@@ -179,7 +202,7 @@ def pause_cuts(levels, frames: int, workers: int, limit: int, pad: int, settle: 
                     if end <= start or not fits(start, end):
                         continue
                     joined = cost(end) if end < frames else 0.0
-                    value = (worst + (joined > quiet), total + joined, cuts + ((end,) if end < frames else ()))
+                    value = (worst + (joined > .25), total + joined, cuts + ((end,) if end < frames else ()))
                     if end not in row or value[:2] < row[end][:2]:
                         row[end] = value
             reach.append(row)
@@ -560,8 +583,10 @@ class StreamJob:
             return None
         from ._lipsync.tbdub_client import apply_face_tail
         output = part.with_name(part.stem+'-blended.mp4')
+        # A trail longer than the fade lets the renderer put the change-over where the two renders agree best.
         report = apply_face_tail(part, trail, output, previous_roi, 0, 0, frames, None,
-            blend_mouth=(span_index, window) in self.quiet_joins)
+            blend_mouth=(span_index, window) in self.quiet_joins,
+            blend_frames=settings.tbdub_seam_blend_frames if frames > settings.tbdub_seam_blend_frames > 0 else None)
         output.replace(part)
         return report
 
@@ -678,9 +703,10 @@ class StreamJob:
             levels = speech_levels(span_audio)
             # Room for each window to start back in the speech before its pause.
             lead = max(pad, settings.stream_join_lead_frames)
-            cuts = pause_cuts(levels, frames, max(1, worker_count()), limit, pad, settle, settings.tbdub_seam_blend_frames, lead=lead)
+            blend, search = settings.tbdub_seam_blend_frames, settings.tbdub_seam_search_frames
+            cuts = pause_cuts(levels, frames, max(1, worker_count()), limit, pad, settle, blend, lead=lead, search=search)
             if cuts is None:
-                cuts = pause_cuts(levels, frames, max(1, worker_count()), limit, pad, settle, settings.tbdub_seam_blend_frames)
+                cuts = pause_cuts(levels, frames, max(1, worker_count()), limit, pad, settle, blend, search=search)
         except Exception as exc:
             log.warning("span %d: joins not moved to pauses: %s", span.index, str(exc)[-200:])
             return None
@@ -689,8 +715,9 @@ class StreamJob:
         edges = [0, *cuts, frames]
         spoken = sorted(v for v in levels[:frames] if v > 0)
         quiet = .1 * spoken[len(spoken) // 2] if spoken else 0.0
+        after = max(pad, search)
         for i, cut in enumerate(cuts, start=1):
-            if max(levels[cut:cut + settings.tbdub_seam_blend_frames] or [0.0]) <= quiet:
+            if max(levels[cut:cut + max(blend, search)] or [0.0]) <= quiet:
                 self.quiet_joins.add((span.index, i))
         windows = []
         for a, b in zip(edges, edges[1:]):
@@ -703,7 +730,7 @@ class StreamJob:
                 loud = next((f for f in range(a - 1, max(-1, a - 61), -1) if levels[f] > quiet), None)
                 room = limit - (b - a) - (pad if b < frames else settle)
                 before = max(pad, min(a, room, lead, pad if loud is None else a - loud + 12))
-            windows.append((s, e, max(span.start, s - before / FPS), min(span.end, e + pad / FPS)))
+            windows.append((s, e, max(span.start, s - before / FPS), min(span.end, e + after / FPS)))
         return windows
 
     def _render_span(self, span: Span, span_audio: Path, next_index: int, settle_end: float | None = None) -> int:
@@ -878,7 +905,7 @@ class StreamJob:
             # Frames past the core: the next window cross-fades from them; after the last
             # window they are the face settling back to the original.
             trail = round((right-e)*FPS)
-            opts['trail_frames'] = max(0, min(settings.tbdub_seam_blend_frames, trail) if i+1 < len(windows) else trail)
+            opts['trail_frames'] = max(0, min(max(settings.tbdub_seam_blend_frames, settings.tbdub_seam_search_frames), trail) if i+1 < len(windows) else trail)
             if i and settings.tbdub_split_seam and not settings.tbdub_automatic_retakes:
                 opts['head_frames'] = settings.tbdub_seam_blend_frames
             output = self.root / f'rendered-{span.index:03d}-{i:03d}.mp4'

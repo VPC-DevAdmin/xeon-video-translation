@@ -6,7 +6,7 @@ from fractions import Fraction
 from .decoder import SequentialCudaDecoder
 from .engine import probe
 import json
-from .tensors import copy_face_patch, fade_weights, blend_weights
+from .tensors import copy_face_patch, fade_weights, blend_weights, mouth_difference
 
 
 class _Preloaded:
@@ -32,6 +32,32 @@ class _Preloaded:
 
     def audit(self):
         return self._audit
+
+
+class _ReadAhead:
+    """A decoder whose first frames were already read: serves them again, then the rest."""
+    def __init__(self, head, decoder):
+        self.head, self.decoder, self.position = head, decoder, 0
+
+    def read(self, count):
+        import torch
+        held = self.head[self.position:self.position+count]
+        self.position += count
+        if len(held) == count:
+            return held
+        rest = self.decoder.read(count-len(held))
+        return torch.cat([held, rest]) if len(held) else rest
+
+    def audit(self):
+        return self.decoder.audit()
+
+
+def switch_frame(differences, blend):
+    """The frame at which the mouth should change from one render to the other: where
+    the two differ least on both sides of the change, leaving room for the fade around it."""
+    half = blend//2
+    centres = range(max(1, half), max(1, half, len(differences)-(blend-half))+1)
+    return min((c for c in centres if c < len(differences)), key=lambda c: differences[c-1]+differences[c])
 
 
 def apply_patch(req):
@@ -62,11 +88,22 @@ def apply_patch(req):
     sidecar = Path(req.patch_path).with_suffix('.discs.json')
     discs = json.loads(sidecar.read_text()) if sidecar.is_file() else None
     fades = getattr(req, 'fade', True) and os.environ.get('TBDUB_SETTLE_FADE','1') == '1'
+    # A patch longer than the fade: the fade is placed around the frame where the two
+    # renders' mouths agree best, the outgoing render showing whole until then.
+    blend, switch, differences = getattr(req, 'blend_frames', None), None, None
+    if (fades and blend and discs is not None and blend < req.frames <= len(discs)
+            and req.start_frame == 0 and req.patch_start_frame == 0):
+        with torch.inference_mode():
+            head = torch.cat([source.read(min(4, req.frames-i)) for i in range(0, req.frames, 4)])
+            differences = [round(float(v), 2) for v in mouth_difference(head, patch.frames[:req.frames], discs[:req.frames])]
+        source = _ReadAhead(head, source)
+        switch = switch_frame(differences, blend)
     def fade(position, n):
         if not fades:
             return None
         begin = req.patch_start_frame+position-req.start_frame
-        weights = fade_weights(begin, n, tail_frames, rising=False)
+        weights = fade_weights(begin, n, tail_frames, rising=False) if switch is None else \
+            fade_weights(begin-(switch-blend//2), n, blend, rising=False)
         if discs is None or len(discs) < begin+n:
             return weights
         # The mouth switches whole; only skin and beard fade (two blended mouths ghost).
@@ -97,7 +134,7 @@ def apply_patch(req):
                     position += n
             writer.finish(count)
             return {'policy':'tbdub-face-settle-v1','fade_out':fades,'mouth_switches_whole':fades and discs is not None and not getattr(req,'blend_mouth',False),'frames':count,'patched_frames':req.frames,
-                'start_frame':req.start_frame,'roi':req.roi,'cpu_offload':False,
+                'start_frame':req.start_frame,'switch_frame':switch,'mouth_differences':differences,'roi':req.roi,'cpu_offload':False,
                 'encoder':'PyNvVideoCodec CUDA input','raw_frame_host_transfer_bytes':0,
                 'source_decoder':source.audit(),'patch_decoder':patch.audit()}
         finally:
@@ -129,7 +166,7 @@ def apply_patch(req):
                 raise RuntimeError('Face-tail layering changed the frame count')
             os.replace(tmp,output)
             return {'policy':'tbdub-face-settle-v1','fade_out':fades,'mouth_switches_whole':fades and discs is not None and not getattr(req,'blend_mouth',False),'frames':count,'patched_frames':req.frames,
-                'start_frame':req.start_frame,'roi':req.roi,'cpu_offload':False,
+                'start_frame':req.start_frame,'switch_frame':switch,'mouth_differences':differences,'roi':req.roi,'cpu_offload':False,
                 'source_decoder':source.audit(),'patch_decoder':patch.audit()}
         finally:
             if process.poll() is None:

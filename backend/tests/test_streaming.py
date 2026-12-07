@@ -185,10 +185,28 @@ def test_joins_move_into_pauses_within_the_frame_limit():
             levels[frame] = 50.0
     cuts = pause_cuts(levels, 600, workers=7, limit=144, pad=10, settle=15, blend=8)
     edges = [0, *cuts, 600]
-    # A sixth window is worth it when it puts every join in a pause.
-    assert len(cuts) == 5 and all(any(p <= cut and cut + 8 <= p + 12 for p in pauses) for cut in cuts)
+    # A sixth window is worth it when it puts every change-over (the middle of the fade) in a pause.
+    assert len(cuts) == 5 and all(any(p < cut + 4 < p + 11 for p in pauses) for cut in cuts)
     assert all(b - a + (10 if a else 0) + (10 if b < 600 else 15) <= 144 for a, b in zip(edges, edges[1:]))
     # With no pause anywhere the span is covered in the fewest windows.
     flat = pause_cuts([3000.0] * 600, 600, workers=7, limit=144, pad=10, settle=15, blend=8)
     assert flat is not None and len(flat) == 4
     assert pause_cuts([3000.0] * 2000, 2000, workers=7, limit=144, pad=10, settle=15, blend=8) is None
+
+
+def test_joins_avoid_the_inside_of_a_held_pause():
+    from app.pipeline.streaming import join_cover, pause_cuts
+    levels = [3000.0] * 400
+    for frame in range(200, 240):      # a held pause: the face is still and nothing hides a change
+        levels[frame] = 0.0
+    for frame in range(150, 153):      # a brief dip between words
+        levels[frame] = 100.0
+    cover = join_cover(levels, 400)
+    assert cover[151] < .1 and cover[220] >= 1 and cover[100] >= 1 and cover[237] < .3
+    # One join in the middle would do for length, but it would sit inside the held pause.
+    cuts = pause_cuts(levels, 400, workers=7, limit=216, pad=10, settle=15, blend=8)
+    assert cuts and all(not 203 <= cut + 4 <= 235 for cut in cuts)
+    assert any(150 <= cut + 4 <= 152 for cut in cuts)
+    # Given frames to search, a join only needs one well hidden frame within them.
+    searched = pause_cuts(levels, 400, workers=7, limit=216, pad=10, settle=15, blend=8, search=24)
+    assert searched and all(any(cover[c] < .25 for c in range(cut + 4, cut + 21)) for cut in searched)

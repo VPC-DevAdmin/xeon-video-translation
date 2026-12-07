@@ -456,4 +456,5 @@ services:
       # Frames over which one window cross-fades into the next, and the context
       # rendered either side of a window (which must cover those frames).
       TBDUB_SEAM_BLEND_FRAMES: ${TBDUB_SEAM_BLEND_FRAMES:-8}
+      TBDUB_SEAM_SEARCH_FRAMES: ${TBDUB_SEAM_SEARCH_FRAMES:-0}
       WINDOW_OVERLAP_SECONDS: ${WINDOW_OVERLAP_SECONDS:-0.4}

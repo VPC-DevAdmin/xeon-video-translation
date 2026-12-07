@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     tbdub_fade_in_frames: int = Field(6, ge=0, le=25)
     # Consecutive render windows of one speaker cross-fade over this many frames.
     tbdub_seam_blend_frames: int = Field(8, ge=0, le=25)
+    # Above the blend length: each window renders this many frames past its join, and the
+    # change-over is put where the two renders' mouths agree best within them.
+    tbdub_seam_search_frames: int = Field(0, ge=0, le=38)
     tbdub_continuity_gap_seconds: float = Field(3.0, ge=0, le=5)
     enable_diarization: bool = False
     # Per-speaker voices and faces (pipeline/speakers.py): runs after
