@@ -186,6 +186,8 @@ class Settings(BaseSettings):
     # Move the joins between a span's render windows into pauses in the new speech,
     # where the two renders' mouths are both at rest.
     stream_join_at_pauses: bool = False
+    # How far before a join in a pause a window may start, to take in the speech before it.
+    stream_join_lead_frames: int = Field(20, ge=0, le=60)
     tbdub_span_paste_mode: bool = False
     # Render each later window's first frames as a file of their own, blend the join
     # into those and stream-copy the rest, instead of re-encoding the whole window.

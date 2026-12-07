@@ -265,7 +265,7 @@ def add_restored_detail(generated, restored, strength=1.0, coarse=8, protect=Non
     return (base+amount*(mixed-base)).round().clamp(0,255).byte()
 
 
-def blend_weights(weight, discs, height, width, device):
+def blend_weights(weight, discs, height, width, device, quick_mouth=False):
     """Per-pixel weights for fading one rendering of a face into another.
 
     Skin and beard fade with `weight` (one 0..1 value per frame). The mouth does not:
@@ -285,4 +285,8 @@ def blend_weights(weight, discs, height, width, device):
     distance = (((xs[None, None, None, :]-cx)/(.55*face))**2+((ys[None, None, :, None]-cy)/(.4*face))**2).sqrt()  # lips only, not cheeks
     t = ((1.3-distance)/.3).clamp(0, 1)
     mouth = t*t*(3-2*t)*(values[:, 2] > 0).view(-1, 1, 1, 1)
-    return weight*(1-mouth)+(weight > .5).float()*mouth
+    # `quick_mouth` (a join in a pause, both mouths near rest): the mouth moves from
+    # one render to the other over the middle few frames of the fade. A whole switch
+    # there shows as a snap, and fading it for as long as the skin shows as ghosted teeth.
+    switch = ((weight-.5)*3+.5).clamp(0, 1) if quick_mouth else (weight > .5).float()
+    return weight*(1-mouth)+switch*mouth

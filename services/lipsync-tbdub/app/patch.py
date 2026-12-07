@@ -67,13 +67,12 @@ def apply_patch(req):
             return None
         begin = req.patch_start_frame+position-req.start_frame
         weights = fade_weights(begin, n, tail_frames, rising=False)
-        # In a pause the two mouths are both near rest and differ only in how far they
-        # are closed: fading between them reads as the mouth closing, where a whole
-        # switch shows as a snap.
-        if discs is None or len(discs) < begin+n or getattr(req, 'blend_mouth', False):
+        if discs is None or len(discs) < begin+n:
             return weights
         # The mouth switches whole; only skin and beard fade (two blended mouths ghost).
-        return blend_weights(weights, discs[begin:begin+n], info['height'], info['width'], 'cuda')
+        # At a join in a pause it moves across over a few frames instead.
+        return blend_weights(weights, discs[begin:begin+n], info['height'], info['width'], 'cuda',
+                             quick_mouth=bool(getattr(req, 'blend_mouth', False)))
     skipped = 0
     while skipped < req.patch_start_frame:
         n = min(4, req.patch_start_frame-skipped)

@@ -146,14 +146,14 @@ def render_windows(span: Span, window: float, overlap: float, backend: str):
     return [(s, e, max(span.start, s-pad), min(span.end, e+pad)) for s, e in cores]
 
 
-def pause_cuts(levels, frames: int, workers: int, limit: int, pad: int, settle: int, blend: int, shortest: int = 50):
+def pause_cuts(levels, frames: int, workers: int, limit: int, pad: int, settle: int, blend: int, shortest: int = 50, lead: int | None = None):
     """Where to join a span's render windows so the joins fall in pauses.
 
     At a join the skin fades from one window's render to the next over `blend`
     frames, but the mouth has to switch whole part-way through, and two renders of
     a mouth in mid-word rarely agree. In a pause both mouths are at rest. `levels`
     is the speech level per frame; a window may take in at most `limit` frames with
-    its context (`pad` either side, `settle` after the last). Returns the frame of
+    its context (`lead` before, default `pad`; `pad` after; `settle` after the last). Returns the frame of
     each join for the fewest windows whose joins are all quiet, else for the layout
     with the fewest joins in speech; None when the span fits no layout.
     """
@@ -167,7 +167,7 @@ def pause_cuts(levels, frames: int, workers: int, limit: int, pad: int, settle: 
         return max(middle) + .25 * sum(fade) / len(fade)
     def fits(start, end):
         return (end - start >= shortest or (start == 0 and end == frames)) and \
-            end - start + (pad if start else 0) + (pad if end < frames else settle) <= limit
+            end - start + ((pad if lead is None else lead) if start else 0) + (pad if end < frames else settle) <= limit
     best = None
     for count in range(1, workers + 1):
         # reach[k][end]: (joins in speech, sum of join levels, joins) over layouts of k windows ending at `end`.
@@ -676,7 +676,11 @@ class StreamJob:
         limit = min(450, 72 * passes if student else 77 + 72 * (passes - 1))
         try:
             levels = speech_levels(span_audio)
-            cuts = pause_cuts(levels, frames, max(1, worker_count()), limit, pad, settle, settings.tbdub_seam_blend_frames)
+            # Room for each window to start back in the speech before its pause.
+            lead = max(pad, settings.stream_join_lead_frames)
+            cuts = pause_cuts(levels, frames, max(1, worker_count()), limit, pad, settle, settings.tbdub_seam_blend_frames, lead=lead)
+            if cuts is None:
+                cuts = pause_cuts(levels, frames, max(1, worker_count()), limit, pad, settle, settings.tbdub_seam_blend_frames)
         except Exception as exc:
             log.warning("span %d: joins not moved to pauses: %s", span.index, str(exc)[-200:])
             return None
@@ -691,7 +695,15 @@ class StreamJob:
         windows = []
         for a, b in zip(edges, edges[1:]):
             s, e = span.start + a / FPS, (span.end if b == frames else span.start + b / FPS)
-            windows.append((s, e, max(span.start, s - pad / FPS), min(span.end, e + pad / FPS)))
+            # A window that starts inside a pause renders a closed mouth there, while the
+            # window before it, coming out of speech, holds the mouth slightly open. Starting
+            # back in the speech before the pause brings both to the pause the same way.
+            before = pad
+            if a:
+                loud = next((f for f in range(a - 1, max(-1, a - 61), -1) if levels[f] > quiet), None)
+                room = limit - (b - a) - (pad if b < frames else settle)
+                before = max(pad, min(a, room, lead, pad if loud is None else a - loud + 12))
+            windows.append((s, e, max(span.start, s - before / FPS), min(span.end, e + pad / FPS)))
         return windows
 
     def _render_span(self, span: Span, span_audio: Path, next_index: int, settle_end: float | None = None) -> int:
