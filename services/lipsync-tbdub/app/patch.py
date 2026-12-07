@@ -67,7 +67,10 @@ def apply_patch(req):
             return None
         begin = req.patch_start_frame+position-req.start_frame
         weights = fade_weights(begin, n, tail_frames, rising=False)
-        if discs is None or len(discs) < begin+n:
+        # In a pause the two mouths are both near rest and differ only in how far they
+        # are closed: fading between them reads as the mouth closing, where a whole
+        # switch shows as a snap.
+        if discs is None or len(discs) < begin+n or getattr(req, 'blend_mouth', False):
             return weights
         # The mouth switches whole; only skin and beard fade (two blended mouths ghost).
         return blend_weights(weights, discs[begin:begin+n], info['height'], info['width'], 'cuda')
@@ -94,7 +97,7 @@ def apply_patch(req):
                     writer.write(frames)
                     position += n
             writer.finish(count)
-            return {'policy':'tbdub-face-settle-v1','fade_out':fades,'mouth_switches_whole':fades and discs is not None,'frames':count,'patched_frames':req.frames,
+            return {'policy':'tbdub-face-settle-v1','fade_out':fades,'mouth_switches_whole':fades and discs is not None and not getattr(req,'blend_mouth',False),'frames':count,'patched_frames':req.frames,
                 'start_frame':req.start_frame,'roi':req.roi,'cpu_offload':False,
                 'encoder':'PyNvVideoCodec CUDA input','raw_frame_host_transfer_bytes':0,
                 'source_decoder':source.audit(),'patch_decoder':patch.audit()}
@@ -126,7 +129,7 @@ def apply_patch(req):
             if actual != count:
                 raise RuntimeError('Face-tail layering changed the frame count')
             os.replace(tmp,output)
-            return {'policy':'tbdub-face-settle-v1','fade_out':fades,'mouth_switches_whole':fades and discs is not None,'frames':count,'patched_frames':req.frames,
+            return {'policy':'tbdub-face-settle-v1','fade_out':fades,'mouth_switches_whole':fades and discs is not None and not getattr(req,'blend_mouth',False),'frames':count,'patched_frames':req.frames,
                 'start_frame':req.start_frame,'roi':req.roi,'cpu_offload':False,
                 'source_decoder':source.audit(),'patch_decoder':patch.audit()}
         finally:

@@ -460,6 +460,7 @@ class StreamJob:
         self.quality_overrides = quality_overrides or {}
         self.audit_windows: list[dict] = []
         self.gaps_ahead: dict = {}
+        self.quiet_joins: set = set()   # (span, window): the join before this window falls in a pause
         self.emit = emit
         self.cancel = cancel
         self.window = float(window_seconds or settings.stream_window_seconds)
@@ -559,7 +560,8 @@ class StreamJob:
             return None
         from ._lipsync.tbdub_client import apply_face_tail
         output = part.with_name(part.stem+'-blended.mp4')
-        report = apply_face_tail(part, trail, output, previous_roi, 0, 0, frames, None)
+        report = apply_face_tail(part, trail, output, previous_roi, 0, 0, frames, None,
+            blend_mouth=(span_index, window) in self.quiet_joins)
         output.replace(part)
         return report
 
@@ -673,13 +675,19 @@ class StreamJob:
         passes = -(-longest // 72) if student else 1 + max(0, -(-(longest - 77) // 72))
         limit = min(450, 72 * passes if student else 77 + 72 * (passes - 1))
         try:
-            cuts = pause_cuts(speech_levels(span_audio), frames, max(1, worker_count()), limit, pad, settle, settings.tbdub_seam_blend_frames)
+            levels = speech_levels(span_audio)
+            cuts = pause_cuts(levels, frames, max(1, worker_count()), limit, pad, settle, settings.tbdub_seam_blend_frames)
         except Exception as exc:
             log.warning("span %d: joins not moved to pauses: %s", span.index, str(exc)[-200:])
             return None
         if cuts is None:
             return None
         edges = [0, *cuts, frames]
+        spoken = sorted(v for v in levels[:frames] if v > 0)
+        quiet = .1 * spoken[len(spoken) // 2] if spoken else 0.0
+        for i, cut in enumerate(cuts, start=1):
+            if max(levels[cut:cut + settings.tbdub_seam_blend_frames] or [0.0]) <= quiet:
+                self.quiet_joins.add((span.index, i))
         windows = []
         for a, b in zip(edges, edges[1:]):
             s, e = span.start + a / FPS, (span.end if b == frames else span.start + b / FPS)

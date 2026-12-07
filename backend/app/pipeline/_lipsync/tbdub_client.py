@@ -202,15 +202,15 @@ def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
     return LipsyncResult(backend='tbdub',output_path=output_path.name,passthrough=False)
 
 
-def apply_face_tail(video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi=None, fade=True):
+def apply_face_tail(video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi=None, fade=True, blend_mouth=False):
     with renderer_session() as url:
-        return _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade)
+        return _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade, blend_mouth)
 
 
-def _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade=True):
+def _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade=True, blend_mouth=False):
     payload={'video_path':str(video),'patch_path':str(patch),'output_path':str(output),
         'roi':roi,'primary_roi':primary_roi,'start_frame':start_frame,
-        'patch_start_frame':patch_start_frame,'frames':frames,'fade':bool(fade)}
+        'patch_start_frame':patch_start_frame,'frames':frames,'fade':bool(fade),**({'blend_mouth':True} if blend_mouth else {})}
     req=urllib.request.Request(url+'/face-tail',
         data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
     try:
