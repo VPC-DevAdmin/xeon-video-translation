@@ -1390,7 +1390,7 @@ def _synthesize_per_segment(
                                   style=speech_style,
                                   conditioning=options.get("voice_conditioning", "cross_lingual"), reference_text=segment_ref_text)
                 elif backend == "moss":
-                    from .tts_moss import synthesize as generate_moss
+                    from .tts_moss import synthesize as generate_moss, urls as moss_urls
                     if bank_enabled:
                         target = None if natural_duration else _moss_duration_target(segment, spoken, match_timing, pace_floor=pace["floor"])
                         key = hashlib.sha256(json.dumps([cache_key, spoken, target, speech_candidates.ASR_REVISION,
@@ -1404,7 +1404,8 @@ def _synthesize_per_segment(
                         try:
                             report = speech_candidates.select(cache / "speech-candidates", key, destination, spoken, target_language,
                                 segment_ref, candidate, lambda p: score_take(p, _probe_duration(p), available, 1.), quality=quality_profile, review=review,
-                                evaluate=evaluate_quality if automatic_quality else None)
+                                evaluate=evaluate_quality if automatic_quality else None,
+                                parallel=len(moss_urls()))
                         except RuntimeError as exc:
                             raise TTSError(str(exc)) from exc
                         bank_reports[digest(destination)] = report

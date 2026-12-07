@@ -75,14 +75,46 @@ def wait_for_workers(timeout=60):
     return reports
 
 
+_owed = 0
+_owed_lock = threading.Lock()
+
+
 @contextmanager
-def renderer_session():
+def first_takes(indices):
+    """Hold a replica back for each window that has yet to start its first take.
+
+    Yields `settle(index)`, to call once that window has its replica (or will not
+    need one). Until then a second take is not given the replica the window is
+    about to ask for: a first take waiting behind someone's optional second take
+    would cost that window a whole render.
+    """
+    global _owed
+    owed = set(indices)
+    with _owed_lock:
+        _owed += len(owed)
+    def settle(index):
+        global _owed
+        with _owed_lock:
+            if index in owed:
+                owed.discard(index)
+                _owed -= 1
+    try:
+        yield settle
+    finally:
+        for index in list(owed):
+            settle(index)
+
+
+@contextmanager
+def renderer_session(leased=None):
     """Lease one replica across the initial pass and all quality retakes.
 
     Separate processes isolate RNG and conditioning caches. A process-wide
     lease queue also bounds concurrent jobs; each GPU keeps one warm engine.
+    `leased` is called as soon as the replica is held.
     """
     if getattr(_local, 'url', None):
+        if leased: leased()
         yield _local.url
         return
     available = _workers(endpoints())
@@ -93,6 +125,7 @@ def renderer_session():
         raise LipsyncError('TBDub worker queue timed out') from exc
     _local.url = url
     _local.queue_seconds = time.perf_counter() - began
+    if leased: leased()
     try:
         with urllib.request.urlopen(url+'/ready', timeout=30) as response:
             ready = json.load(response)
@@ -109,12 +142,16 @@ def spare_renderer_session():
     """A second replica for a render that runs alongside this job's leased one.
 
     Call it in the thread that will do that render. Yields None when every replica
-    is busy: the caller then does the work afterwards on its own lease, so a job
-    never waits here while holding a replica another job needs.
+    is busy or spoken for by a window's first take: the caller then does the work
+    afterwards on its own lease, so a job never waits here while holding a replica
+    another job needs.
     """
     available = _workers(endpoints())
     try:
-        url = available.get_nowait()
+        with _owed_lock:
+            if available.qsize() <= _owed:
+                raise queue.Empty
+            url = available.get_nowait()
     except queue.Empty:
         yield None
         return

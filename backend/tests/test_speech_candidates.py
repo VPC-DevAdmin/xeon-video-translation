@@ -64,6 +64,61 @@ def test_three_candidates_cache_seed_and_regenerate_corruption(tmp_path,monkeypa
     assert json.loads((tmp_path/'bank/key/selection.json').read_text())['reference_sha256']==bank.sha256(ref)
 
 
+def test_initial_takes_made_at_once_give_the_same_takes_and_choice(tmp_path,monkeypatch):
+    import threading, time
+    from app.pipeline import tts_moss
+    ref=tmp_path/'ref.wav';wave(ref)
+    busy=[];peak=[];guard=threading.Lock()
+    # Only take 2 passes its content check.
+    monkeypatch.setattr(bank,'verify',lambda path,*a:{'policy':bank.VERIFICATION_POLICY,
+        'passed':'take-02' in str(path),
+        'review_required':False})
+    def run(name,parallel):
+        calls=[]
+        def generate(text,path,seed,**kwargs):
+            with guard:busy.append(1);peak.append(len(busy))
+            time.sleep(.05);wave(path)
+            with guard:busy.pop();calls.append((kwargs['index'],seed))
+            return {'seed':seed}
+        scores={'take-00':3.,'take-01':1.,'take-02':2.}
+        report=bank.select(tmp_path/name,'key',tmp_path/f'{name}.wav','Soy Maria.','es',ref,generate,
+            lambda path:scores[path.stem],quality=True,parallel=parallel)
+        return report,calls
+    peak.clear();one,calls_one=run('one',1);assert max(peak)==1
+    peak.clear();three,calls_three=run('three',3);assert max(peak)==3
+    assert sorted(calls_one)==sorted(calls_three) and [c[0] for c in calls_one]==[0,1,2]
+    strip=lambda r:[(c['candidate'],c['seed'],c['file'],c['score'],c['verification']['passed']) for c in r['candidates']]
+    assert strip(one)==strip(three) and one['selected']==three['selected']==2
+    # A second run reads the saved takes; nothing is generated again.
+    again,calls=run('three',3);assert calls==[] and again['selected']==2
+    # Extra attempts start together but are taken up in order: the first that
+    # passes ends the line, and those after it are never candidates.
+    monkeypatch.setattr(bank,'verify',lambda path,*a:{'policy':bank.VERIFICATION_POLICY,
+        'passed':path.stem in {'take-04','take-05'},'review_required':False})
+    def retry(name,parallel):
+        calls=[]
+        def generate(text,path,seed,**kwargs):
+            time.sleep(.05 if kwargs['index']!=4 else .01);wave(path);calls.append((kwargs['index'],seed));return {'seed':seed}
+        report=bank.select(tmp_path/name,'key',tmp_path/f'{name}.wav','Soy Maria.','es',ref,generate,
+            lambda path:1.,quality=True,parallel=parallel)
+        return report,calls
+    slow,calls_slow=retry('slow',1);fast,calls_fast=retry('fast',3)
+    assert [c[0] for c in calls_slow]==[0,1,2,3,4] and strip(slow)==strip(fast) and fast['selected']==4
+    assert [c['candidate'] for c in fast['candidates']]==[0,1,2,3,4]
+    assert dict(calls_slow)==dict(c for c in calls_fast if c[0]<5)
+    time.sleep(.3);assert not (tmp_path/'fast/key/take-05.wav').exists() and (tmp_path/'fast/key/take-04.wav').exists()
+    # One request per replica at a time, whatever the number of callers.
+    monkeypatch.setattr(settings,'tts_moss_urls','http://a:8000, http://b:8000')
+    assert tts_moss.urls()==['http://a:8000','http://b:8000']
+    held=[]
+    with tts_moss._replica() as first, tts_moss._replica() as second:
+        held=[first,second]
+        waiter=threading.Thread(target=lambda:tts_moss._replica().__enter__(),daemon=True);waiter.start()
+        waiter.join(.1);assert waiter.is_alive()
+    waiter.join(1);assert not waiter.is_alive() and sorted(held)==tts_moss.urls()
+    monkeypatch.setattr(settings,'tts_moss_urls','');assert tts_moss.urls()==[settings.tts_moss_url.rstrip('/')]
+
+
 def test_fast_retries_only_failed_content_and_has_hard_budget(tmp_path,monkeypatch):
     ref=tmp_path/'ref.wav';wave(ref)
     generated=[]

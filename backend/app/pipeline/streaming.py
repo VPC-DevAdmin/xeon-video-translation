@@ -708,7 +708,7 @@ class StreamJob:
         """
         from concurrent.futures import ThreadPoolExecutor
         from . import render_review
-        from ._lipsync.tbdub_client import renderer_session, spare_renderer_session, worker_count
+        from ._lipsync.tbdub_client import first_takes, renderer_session, spare_renderer_session, worker_count
         workers = max(1, worker_count())
 
         def render_one(i):
@@ -729,7 +729,7 @@ class StreamJob:
             trail = round((right-e)*FPS)
             opts['trail_frames'] = max(0, min(settings.tbdub_seam_blend_frames, trail) if i+1 < len(windows) else trail)
             output = self.root / f'rendered-{span.index:03d}-{i:03d}.mp4'
-            with renderer_session():
+            with renderer_session(leased=lambda: settle(i)):
                 audit = render_review.render(lipsync.run, 'tbdub', source, sound, output, opts,
                     quality=self.options.get('translation_profile') == 'quality', spare=spare_renderer_session)
             return audit, time.perf_counter()-prepared, prepared-began
@@ -737,7 +737,10 @@ class StreamJob:
         futures = {}
         previous_roi = None
         wall_started = time.perf_counter()
-        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix='tbdub-window') as pool:
+        # Every window gets the replica for its first take before any window is
+        # given a second one for its automatic retake.
+        with first_takes(i for i in range(len(windows)) if cached[i] is None) as settle, \
+                ThreadPoolExecutor(max_workers=workers, thread_name_prefix='tbdub-window') as pool:
             try:
                 for i in range(min(workers, len(windows))):
                     futures[i] = pool.submit(render_one, i)

@@ -28,6 +28,40 @@ def test_renderer_lease_reuses_worker_for_retake_and_releases_on_failure(monkeyp
     assert client._workers(client.endpoints()).qsize() == 2
 
 
+def test_second_takes_leave_a_replica_for_every_window_yet_to_start(monkeypatch):
+    monkeypatch.setattr(client.settings, 'tbdub_service_urls', 'http://one,http://two,http://three')
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def read(self):
+            variant,steps,checkpoint=client.expected_model()
+            return json.dumps({'source_revision':client.SOURCE_REVISION,'checkpoint_sha256':checkpoint,
+                'variant':variant,'steps':steps,'cpu_offload':False}).encode()
+    monkeypatch.setattr(client.urllib.request, 'urlopen', lambda *a,**kw:Response())
+    client._workers.cache_clear()
+    def spare():
+        # A second take runs in its own thread, as in render_review.
+        got=[]
+        def take():
+            with client.spare_renderer_session() as url: got.append(url)
+        thread=threading.Thread(target=take);thread.start();thread.join();return got[0]
+    with client.first_takes([0,1]) as settle:
+        with client.renderer_session(leased=lambda:settle(0)):
+            # Two replicas are free, but window 1 has not started: one is its own.
+            assert spare() is not None
+            held=[]
+            def hold():
+                with client.spare_renderer_session() as url:
+                    held.append(url);release.wait(2)
+            release=threading.Event();thread=threading.Thread(target=hold);thread.start()
+            while not held: time.sleep(.01)
+            assert held[0] is not None and spare() is None
+            release.set();thread.join()
+        # Window 1 never ran (a failure, say): leaving the block frees its claim.
+    assert client._owed==0 and spare() is not None
+    assert client._workers(client.endpoints()).qsize()==3
+
+
 def test_incompatible_worker_is_rejected_before_render(monkeypatch):
     monkeypatch.setattr(client.settings,'tbdub_service_urls','http://wrong')
     class Response:
@@ -65,7 +99,7 @@ def make_job(tmp_path, monkeypatch, failing=False):
     job.emit=lambda *a:None
     calls=[];published=[];active=0;peak=0;lock=threading.Lock()
     @contextmanager
-    def session(): yield 'fake-worker'
+    def session(leased=None): yield 'fake-worker'
     monkeypatch.setattr(client,'renderer_session',session)
     monkeypatch.setattr(client,'worker_count',lambda:2)
     def cut(i):

@@ -211,6 +211,9 @@ class Settings(BaseSettings):
     tts_cosyvoice_timeout_seconds: int = Field(600, ge=30)
     tts_cosyvoice_revision: str = "29e01c4e8d000f4bcd70751be16fa94bf3d85a18"
     tts_moss_url: str = "http://tts-moss:8000"
+    # Comma-separated identical replicas. Empty retains the single service.
+    # A line's initial takes are generated at once, one per replica.
+    tts_moss_urls: str = ""
     # Opt in only on hosts with the separately deployed CUDA verifier.
     tts_speech_qc_enabled: bool = False
     tts_automatic_quality_enabled: bool = False

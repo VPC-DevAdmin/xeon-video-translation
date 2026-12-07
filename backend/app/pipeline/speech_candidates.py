@@ -5,6 +5,7 @@ recognized words; it cannot prove a prompted word was spoken. Scores are
 diagnostics, not perceptual MOS ratings.
 """
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 from pathlib import Path
@@ -169,12 +170,17 @@ def choose(rows):
     return min(valid, key=lambda row: (row["score"], row["candidate"]))
 
 
-def select(root, key, output, text, language, reference, generate, score, *, quality, review=None, evaluate=None):
+def select(root, key, output, text, language, reference, generate, score, *, quality, review=None, evaluate=None,
+           parallel=1):
     """Cache complete takes plus seeds, model identity, checksums and evidence.
 
     Quality tests three initial candidates; fast stops after one passing take.
     A failed gate grants bounded extra attempts. Cache corruption regenerates
     that take; unavailable verification fails closed without a CPU fallback.
+
+    The initial takes do not depend on one another, so with `parallel` > 1 they
+    are generated and content-checked at once. Their seeds, their scoring order
+    and the choice are those of making them one after another.
     """
     root = Path(root) / key
     root.mkdir(parents=True, exist_ok=True)
@@ -188,38 +194,88 @@ def select(root, key, output, text, language, reference, generate, score, *, qua
                 and (not evaluate or row.get('automatic_quality',{}).get('assessment',{}).get('passed') is True)
                 and row["sha256"] not in rejected
                 and (not preferred or row["sha256"] == preferred))
-    rows = []
-    for index in range(budget):
-        repair_delivery = bool(evaluate and index >= desired and any(
-            r['verification']['passed'] and r.get('automatic_quality',{}).get('assessment',{}).get('retry_recommended')
-            for r in rows))
+    def slot(index, repair_delivery):
         # Delivery repairs keep the target duration and conversational style.
         # Content repairs retain their original seeds/punctuation/native pace.
         path = root / f"{'delivery' if repair_delivery else 'take'}-{index:02d}.wav"
-        evidence = path.with_suffix(".evidence.json")
         # A global reproducible retry sequence, shared by every speaker and
         # utterance. These are not clip-specific saved audio takes.
         seed = ([19,123,42][(index-desired)%3] if index>=desired else
                 int(hashlib.sha256(f"{POLICY}:{key}:{index}".encode()).hexdigest()[:8], 16) % (2**31))
-        row = None
+        return path, seed
+    def cached(index, repair_delivery):
+        path, seed = slot(index, repair_delivery)
         try:
-            saved = json.loads(evidence.read_text())
+            saved = json.loads(path.with_suffix(".evidence.json").read_text())
             if (saved["policy"] == POLICY and saved["sha256"] == sha256(path)
                 and saved["text"] == text and saved["seed"] == seed
                 and saved["reference_sha256"] == sha256(reference)
                 and saved.get('repair_delivery',False) == repair_delivery
                 and saved["qc_revisions"] == [ASR_REVISION, ALIGN_REVISION]):
-                row = saved
+                return saved
         except (OSError, ValueError, KeyError, TypeError):
             pass
+        return None
+    def make(index, repair_delivery):
+        path, seed = slot(index, repair_delivery)
+        path.unlink(missing_ok=True)
+        kwargs = {'index':index}
+        if repair_delivery: kwargs['repair_delivery']=True
+        model = generate(text, path, seed, **kwargs)
+        trim_zero_edges(path)
+        # Service errors are infrastructure errors, not bad candidates.
+        return model, verify(path, language, text)
+    pool = ThreadPoolExecutor(parallel, thread_name_prefix="speech-take") if parallel > 1 else None
+    def ahead(indices, repair_delivery):
+        # Takes whose inputs are already known, started before their turn.
+        if not pool:
+            return {}
+        missing = [index for index in indices if cached(index, repair_delivery) is None]
+        return {index: (repair_delivery, pool.submit(make, index, repair_delivery)) for index in missing}
+    def discard(index, started):
+        # A take started ahead that its turn never reached, or reached with
+        # different inputs. It was never a candidate; leave no trace of it.
+        repair_delivery, future = started
+        def remove(_):
+            path = slot(index, repair_delivery)[0]
+            for extra in (path, path.with_suffix(".model.json"), path.with_suffix(".pending.wav")):
+                extra.unlink(missing_ok=True)
+        if not future.cancel():
+            future.add_done_callback(remove)
+    early = ahead(range(desired), False)
+    try:
+        rows = _takes(root, text, language, reference, budget, desired, evaluate, eligible, slot, cached, make,
+                      early, ahead, discard, score)
+    finally:
+        for index, started in early.items():
+            discard(index, started)
+        if pool:
+            pool.shutdown(wait=False)
+    return _decide(root, rows, output, text, language, review, evaluate, eligible, score)
+
+
+def _takes(root, text, language, reference, budget, desired, evaluate, eligible, slot, cached, make,
+           early, ahead, discard, score):
+    rows = []
+    for index in range(budget):
+        repair_delivery = bool(evaluate and index >= desired and any(
+            r['verification']['passed'] and r.get('automatic_quality',{}).get('assessment',{}).get('retry_recommended')
+            for r in rows))
+        path, seed = slot(index, repair_delivery)
+        evidence = path.with_suffix(".evidence.json")
+        if index >= desired:
+            # The initial takes left the gate open. The extra attempts differ only
+            # in their fixed seeds, so start those left together. They are still
+            # taken up in order, and one the order never reaches is discarded,
+            # as are those whose kind of repair an earlier attempt has changed.
+            if any(kind != repair_delivery for kind, _ in early.values()):
+                for late in list(early):
+                    discard(late, early.pop(late))
+            if not early:
+                early.update(ahead(range(index, budget), repair_delivery))
+        row = None if index in early else cached(index, repair_delivery)
         if row is None:
-            path.unlink(missing_ok=True)
-            kwargs = {'index':index}
-            if repair_delivery: kwargs['repair_delivery']=True
-            model = generate(text, path, seed, **kwargs)
-            trim_zero_edges(path)
-            # Service errors are infrastructure errors, not bad candidates.
-            verification = verify(path, language, text)
+            model, verification = early.pop(index)[1].result() if index in early else make(index, repair_delivery)
             row = {"policy": POLICY, "candidate": index, "seed": seed, "text": text,
                    "file": path.name, "sha256": sha256(path), "model": model,
                    "reference_sha256": sha256(reference), "verification": verification,
@@ -239,6 +295,10 @@ def select(root, key, output, text, language, reference, generate, score, *, qua
         if index + 1 >= desired and any(eligible(r) and (not evaluate or
             r['automatic_quality'].get('timing_passed') is True) for r in rows):
             break
+    return rows
+
+
+def _decide(root, rows, output, text, language, review, evaluate, eligible, score):
     if rows and not any(r["verification"]["passed"] for r in rows):
         # Every take was heard as something other than the exact script. Names
         # the recognizer spells by ear ("Xeon" as "Cion") cause this on correct
