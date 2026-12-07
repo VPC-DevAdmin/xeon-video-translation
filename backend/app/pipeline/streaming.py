@@ -734,16 +734,43 @@ class StreamJob:
                     quality=self.options.get('translation_profile') == 'quality', spare=spare_renderer_session)
             return audit, time.perf_counter()-prepared, prepared-began
 
+        def assemble_one(i, render, before):
+            # A window's core with the incoming face tail and the seam from the
+            # window before it. It reads only its own render and the previous
+            # window's continuation and face region, never the previous window's
+            # assembled core, so windows are assembled side by side.
+            audit = render.result()[0]
+            previous = (before.result()[0] or {}).get('roi') if before is not None else None
+            if cached[i] is not None:
+                return None, None
+            self._check_cancel()
+            s, e, _, _ = windows[i]
+            part = parts[i]
+            rendered = self.root / f'rendered-{span.index:03d}-{i:03d}.mp4'
+            run_ffmpeg(['-i', rendered, '-an', '-c:v', 'copy', '-movflags', '+faststart', part])
+            if abs(duration(part)-(e-s)) > .5/FPS:
+                raise RuntimeError('Renderer did not export the requested core frames')
+            tail_report = self._layer_tail(part, s, e, (audit or {}).get('roi'))
+            seam_report = self._blend_seam(part, span.index, i, previous)
+            return tail_report, seam_report
+
         futures = {}
+        rendering = {}
+        assembling = {}
         previous_roi = None
         wall_started = time.perf_counter()
+
+        def start(i):
+            futures[i] = rendering[i] = pool.submit(render_one, i)
+            assembling[i] = assembly.submit(assemble_one, i, rendering[i], rendering.get(i-1))
         # Every window gets the replica for its first take before any window is
         # given a second one for its automatic retake.
         with first_takes(i for i in range(len(windows)) if cached[i] is None) as settle, \
-                ThreadPoolExecutor(max_workers=workers, thread_name_prefix='tbdub-window') as pool:
+                ThreadPoolExecutor(max_workers=workers, thread_name_prefix='tbdub-window') as pool, \
+                ThreadPoolExecutor(max_workers=len(windows), thread_name_prefix='tbdub-assemble') as assembly:
             try:
                 for i in range(min(workers, len(windows))):
-                    futures[i] = pool.submit(render_one, i)
+                    start(i)
                 for i, (s, e, left, right) in enumerate(windows):
                     self._check_cancel()
                     audit, render_seconds, prepare_seconds = futures.pop(i).result()
@@ -751,16 +778,12 @@ class StreamJob:
                     # preparation and GPU work overlap CPU/container export.
                     following = i+workers
                     if following < len(windows):
-                        futures[following] = pool.submit(render_one, following)
+                        start(following)
                     assembly_started = time.perf_counter()
                     part = parts[i]
                     rendered = self.root / f'rendered-{span.index:03d}-{i:03d}.mp4'
+                    tail_report, seam_report = assembling.pop(i).result()
                     if cached[i] is None:
-                        run_ffmpeg(['-i', rendered, '-an', '-c:v', 'copy', '-movflags', '+faststart', part])
-                        if abs(duration(part)-(e-s)) > .5/FPS:
-                            raise RuntimeError('Renderer did not export the requested core frames')
-                        tail_report = self._layer_tail(part, s, e, (audit or {}).get('roi'))
-                        seam_report = self._blend_seam(part, span.index, i, previous_roi)
                         _record_output(part, fingerprints[i], {'audit':audit, 'incoming_face_tail':tail_report, 'seam_blend':seam_report})
                     previous_roi = (audit or {}).get('roi')
                     if audit is not None:
@@ -783,7 +806,7 @@ class StreamJob:
                                     self.root/f'audio-{span.index:03d}-{i:03d}.wav'):
                         scratch.unlink(missing_ok=True)
             except BaseException:
-                for future in futures.values():
+                for future in (*futures.values(), *assembling.values()):
                     future.cancel()
                 # Executor waits for running requests before returning. Failed
                 # jobs never publish later windows or mark their cache complete.

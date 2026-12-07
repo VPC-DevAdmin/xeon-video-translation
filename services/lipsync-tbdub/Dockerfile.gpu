@@ -1,7 +1,7 @@
 # Independent pinned environment: does not mutate LatentSync's dependencies.
 FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1 DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg git ca-certificates libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg git ca-certificates libgl1 libglib2.0-0 gcc g++ libc6-dev && rm -rf /var/lib/apt/lists/*
 ARG TBDUB_REVISION=19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3
 RUN git init /opt/TBDub && cd /opt/TBDub && git remote add origin https://github.com/TaoLiveAIGC/TBDub.git && git fetch --depth=1 origin ${TBDUB_REVISION} && git checkout --detach FETCH_HEAD && test "$(git rev-parse HEAD)" = "${TBDUB_REVISION}" && printf '%s' "${TBDUB_REVISION}" > SOURCE_REVISION
 # GPU identity tracking is provided by the existing InsightFace service.

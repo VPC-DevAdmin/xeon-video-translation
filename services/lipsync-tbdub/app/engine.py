@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import time
@@ -19,6 +20,7 @@ SOURCE_REVISION = '19e18e4ba8e2a19e6716cb38110ee2de1dae9bb3'
 VARIANT = os.environ.get('TBDUB_VARIANT', 'student')
 if VARIANT not in ('student', 'teacher'):
     raise ValueError('TBDUB_VARIANT must be student or teacher')
+COMPILED = os.environ.get('TBDUB_COMPILE', '0') == '1'
 STEPS = 2 if VARIANT == 'student' else int(os.environ.get('TBDUB_TEACHER_STEPS', '16'))
 if not 1 <= STEPS <= 60:
     raise ValueError('TBDUB_TEACHER_STEPS must be between 1 and 60')
@@ -104,6 +106,11 @@ class Engine:
         self.args=inference.parse_args(['--video','/jobs/placeholder.mp4','--audio','/jobs/placeholder.wav',
             '--checkpoint-dir',str(root),'--inference-mode',VARIANT,'--cropped-input','--no-cpu-offload','--motion-from-latents','--seed','42'])
         self.pipeline,self.embedding=inference.build_pipeline(self.args)
+        if COMPILED:
+            # Each transformer block as one compiled graph: the same weights and sampling, about 15% less model time.
+            # The arithmetic is fused differently, so pixels differ from the plain model by rounding (under 1 level of 255 on average).
+            if not (shutil.which('cc') or shutil.which('gcc')): raise RuntimeError('TBDUB_COMPILE=1 needs a C compiler in the image')
+            for block in self.pipeline.dit.blocks: block.module=torch.compile(block.module)
         self.pipeline.preprocess_video = preprocess_video
         from .cache import ConditioningCache, install_conditioning_cache
         self.conditioning = ConditioningCache(int(os.environ.get('TBDUB_CACHE_MB','512')) * 1024**2)
@@ -252,7 +259,7 @@ class Engine:
             'tracking_tail_padding_frames':max(0,req.face_track_offset_frames+count-tracks['frames']),
             'frames':last-first,'fade_in_frames':self.fade_in,'trail_frames':max(0,trail),'input_frames':count,'output_start_frame':first,'output_end_frame':last,'fallback_ranges':[],
             'preprocessing':'NVDEC + batched CUDA crop, resize and model normalization; no PIL round trip','color_matching':'CUDA Lab; upstream statistical match' if self.lower_face is None or os.environ.get('TBDUB_FACE_TONE','1')!='1' else 'CUDA Lab; jaw and cheek region matched to the source frame','encoding':'full-scene NVENC; no intermediate face encode',
-            'attention':'PyTorch CUDA SDPA','cpu_offload':False,'devices':devices,'gpu':self.gpu,
+            'attention':'PyTorch CUDA SDPA','compiled':COMPILED,'cpu_offload':False,'devices':devices,'gpu':self.gpu,
             'prepare_seconds':prepared-started,'inference_seconds':inferred-prepared,'wall_seconds':time.perf_counter()-started,
             'encode_seconds':time.perf_counter()-inferred,
             'generated_sha256':generated_sha256,'conditioning_cache':self.conditioning.audit(),
@@ -287,8 +294,15 @@ class Engine:
                 try:
                     with urllib.request.urlopen(request,timeout=timeout) as response:
                         service=json.loads(response.headers['X-Restore-Report'])
-                        body=bytearray(response.read())
-                    if len(body)!=count*3*size*size: raise RuntimeError('restoration returned a different timeline')
+                        # Straight into one buffer: reading the 600 MB reply in pieces and
+                        # joining them copied it twice more.
+                        if int(response.headers.get('Content-Length') or -1)!=count*3*size*size: raise RuntimeError('restoration returned a different timeline')
+                        body=bytearray(count*3*size*size); view=memoryview(body); got=0
+                        while got<len(body):
+                            read=response.readinto(view[got:])
+                            if not read: break
+                            got+=read
+                    if got!=len(body): raise RuntimeError('restoration returned a different timeline')
                     restored=torch.frombuffer(body,dtype=torch.uint8).view(count,3,size,size).to(generated.device)
                     service['transfer']='direct'
                 except urllib.error.HTTPError as error:
@@ -347,6 +361,9 @@ class Engine:
                 while count<last:
                     n=min(4,last-count)
                     source=decoder.read(n)
+                    if count+n<=first:  # wholly before the export: decoded, never composited
+                        count+=n
+                        continue
                     refs=crops[count:count+n].float()/255
                     corrected=self._tone(generated[count:count+n],refs,count,roi)
                     full=composite(source,corrected,roi,lower_face=None if self.lower_face is None else self.lower_face[count:count+n],limit=None if self.upper_limit is None else self.upper_limit[count:count+n])
@@ -372,6 +389,11 @@ class Engine:
             while count < last:
                 n = min(4,last-count)
                 source = decoder.read(n)
+                if count+n <= first:
+                    # Wholly before the export (the seam frames follow the core):
+                    # decoded to keep the decoder in step, never composited.
+                    count += n
+                    continue
                 refs = crops[count:count+n].float()/255
                 corrected = self._tone(generated[count:count+n],refs,count,roi)
                 full = composite(source,corrected,roi,lower_face=None if self.lower_face is None else self.lower_face[count:count+n],limit=None if self.upper_limit is None else self.upper_limit[count:count+n])

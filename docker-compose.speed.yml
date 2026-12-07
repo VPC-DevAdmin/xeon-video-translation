@@ -21,6 +21,8 @@ services:
       TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
       TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
       TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/0  # one per renderer: a shared folder crashed a renderer loading while another wrote
       FACE_RESTORE_URL: http://face-restore-0:8000
       FACE_RESTORE_KEEP: ${FACE_RESTORE_KEEP:-0}
       FACE_RESTORE_STRENGTH: ${FACE_RESTORE_STRENGTH:-1.0}
@@ -54,6 +56,8 @@ services:
       TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
       TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
       TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/2  # one per renderer: a shared folder crashed a renderer loading while another wrote
       FACE_RESTORE_URL: http://face-restore:8000
       FACE_RESTORE_KEEP: ${FACE_RESTORE_KEEP:-0}
       FACE_RESTORE_STRENGTH: ${FACE_RESTORE_STRENGTH:-1.0}
@@ -87,6 +91,8 @@ services:
       TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
       TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
       TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/7  # one per renderer: a shared folder crashed a renderer loading while another wrote
       FACE_RESTORE_URL: http://face-restore-7:8000
       FACE_RESTORE_KEEP: ${FACE_RESTORE_KEEP:-0}
       FACE_RESTORE_STRENGTH: ${FACE_RESTORE_STRENGTH:-1.0}
@@ -236,12 +242,18 @@ services:
   lipsync-tbdub:
     environment:
       FACE_RESTORE_URL: http://face-restore-3:8000
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/3  # one per renderer: a shared folder crashed a renderer loading while another wrote
   lipsync-tbdub-4:
     environment:
       FACE_RESTORE_URL: http://face-restore-4:8000
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/4  # one per renderer: a shared folder crashed a renderer loading while another wrote
   lipsync-tbdub-5:
     environment:
       FACE_RESTORE_URL: http://face-restore-5:8000
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/5  # one per renderer: a shared folder crashed a renderer loading while another wrote
   # A seventh renderer and restorer beside the first voice model, which is idle
   # while windows render: one more second take can run alongside its first.
   lipsync-tbdub-6:
@@ -261,6 +273,8 @@ services:
       TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
       TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
       TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
+      TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
+      TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/6  # one per renderer: a shared folder crashed a renderer loading while another wrote
       FACE_RESTORE_URL: http://face-restore-6:8000
       FACE_RESTORE_KEEP: ${FACE_RESTORE_KEEP:-0}
       FACE_RESTORE_STRENGTH: ${FACE_RESTORE_STRENGTH:-1.0}
