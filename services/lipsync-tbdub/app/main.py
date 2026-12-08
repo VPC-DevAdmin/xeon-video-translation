@@ -29,11 +29,15 @@ class RenderRequest(BaseModel):
     output_path:str
     face_track_source:str|None=None
     face_track_offset_frames:int=Field(0,ge=0)
+    # Frames of the face track (the whole speech span) on which to decide how the render is pasted.
+    paste_decision_offset_frames:int|None=Field(None,ge=0)
+    paste_decision_frames:int|None=Field(None,ge=1)
     face_track_identity:int|None=Field(None,ge=0,le=15)
     output_start_frame:int=Field(0,ge=0)
     output_end_frame:int|None=Field(None,gt=0)
     seed:int=Field(42,ge=0,le=2**31-1)
     fade_in_frames:int=Field(0,ge=0,le=25)  # ease from the original face into the render
+    head_frames:int=Field(0,ge=0,le=38)     # export this many frames at the start of the core as <output>.head.mp4
     trail_frames:int=Field(0,ge=0,le=38)    # also export this many frames past the core, for a cross-fade into the next window
     verify_pixels:bool=False  # Internal acceptance replay; no effect on sampling.
 
@@ -81,6 +85,8 @@ class PatchRequest(BaseModel):
     patch_start_frame:int=Field(0,ge=0)
     frames:int=Field(ge=1,le=38)
     fade:bool=True  # False: show the patch at full strength throughout (the video ends on it)
+    blend_mouth:bool=False  # True: the mouth fades with the skin instead of switching whole (a join in a pause)
+    blend_frames:int|None=Field(None,ge=2,le=38)  # fade over this many frames, placed where the two mouths agree best within `frames`
 
 
 @app.post('/face-tail')

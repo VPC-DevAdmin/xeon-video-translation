@@ -62,6 +62,10 @@ NLLB_LANG_CODES: dict[str, str] = {
     "pa": "pan_Guru",  # Punjabi (Gurmukhi script)
     "or": "ory_Orya",  # Odia
     "as": "asm_Beng",  # Assamese
+    # The rest of the languages the MOSS voice speaks.
+    "yue": "yue_Hant", "cs": "ces_Latn", "da": "dan_Latn", "fi": "fin_Latn", "el": "ell_Grek",
+    "he": "heb_Hebr", "hu": "hun_Latn", "mk": "mkd_Cyrl", "ms": "zsm_Latn", "fa": "pes_Arab",
+    "ro": "ron_Latn", "sw": "swh_Latn", "sv": "swe_Latn", "tl": "tgl_Latn", "th": "tha_Thai",
 }
 
 # Human-readable names for prompt templating (LLM backend).
@@ -75,7 +79,7 @@ LANG_NAMES: dict[str, str] = {
     "nl": "Dutch",
     "ru": "Russian",
     "ja": "Japanese",
-    "zh": "Mandarin Chinese",
+    "zh": "Mandarin Chinese (Simplified characters)",
     "hi": "Hindi",
     "ar": "Arabic",
     "ko": "Korean",
@@ -93,6 +97,9 @@ LANG_NAMES: dict[str, str] = {
     "pa": "Punjabi",
     "or": "Odia",
     "as": "Assamese",
+    "yue": "Cantonese (written Cantonese in Traditional characters)", "cs": "Czech", "da": "Danish",
+    "fi": "Finnish", "el": "Greek", "he": "Hebrew", "hu": "Hungarian", "mk": "Macedonian", "ms": "Malay",
+    "fa": "Persian", "ro": "Romanian", "sw": "Swahili", "sv": "Swedish", "tl": "Tagalog", "th": "Thai",
 }
 
 
@@ -202,6 +209,78 @@ _LLM_SYSTEM = (
     "notes or explanations. Output only the translation."
 )
 
+# Languages written in another script. Left alone, the model spells a brand or a
+# model code out in that script ("डेल", "एक्सई7740"); the voice then mangles it and the
+# recognizers, which write such names in Latin letters, can never match the script.
+_OTHER_SCRIPTS = {"zh", "yue", "ja", "ko", "ru", "ar", "el", "he", "hi", "mk", "fa", "th",
+                  "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "or", "as"}
+_KEEP_NAMES = (
+    " Write brand names, product names, acronyms and model codes exactly as they are in the "
+    "source, in Latin letters and digits; do not transliterate or translate them."
+)
+
+
+def _system(src: str, tgt: str) -> str:
+    return _LLM_SYSTEM.format(src_name=LANG_NAMES.get(src, src), tgt_name=LANG_NAMES.get(tgt, tgt)) + (
+        _KEEP_NAMES if tgt in _OTHER_SCRIPTS else "")
+
+
+def _source_names(text: str) -> list[str]:
+    """Brand names, product names, acronyms and model codes in `text`, as written."""
+    import re
+    try:
+        raw = llm.chat(
+            [{"role": "system", "content": "List every brand name, company name, product name, acronym and model code "
+              "in the user's text, each exactly as written there. Leave out ordinary words, people's titles, days and "
+              "places. Reply with a JSON array of strings only."},
+             {"role": "user", "content": text}],
+            temperature=0.0, max_tokens=400).strip()
+        listed = json.loads(raw[raw.index("["):raw.rindex("]") + 1])
+    except (llm.LLMError, ValueError):
+        return []
+    names = []
+    for name in listed:
+        if not isinstance(name, str):
+            continue
+        name = re.sub(r"^([A-Z]{2,})s$", r"\1", name.strip())      # "GPUs" -> "GPU"
+        if 2 <= len(name) <= 40 and re.search(r"[A-Za-z]", name) and name.casefold() in text.casefold() and name not in names:
+            names.append(name)
+    return names
+
+
+def _own_script(text: str) -> int:
+    """How many letters of `text` are not Latin: a correction that answers in the
+    source language instead of the translation has lost them."""
+    import unicodedata
+    return sum(c.isalpha() and "LATIN" not in unicodedata.name(c, "") for c in text)
+
+
+def _keep_names(translated: str, source: str, tgt: str, glossary: dict | None) -> str:
+    """Put back, in Latin letters, the names the translation spelled out in its own script."""
+    def missing(text):
+        return [v for k, v in (glossary or {}).items() if k.casefold() in source.casefold() and v.casefold() not in text.casefold()]
+    from .quality import issues, stray_script
+    best = translated
+    # One name at a time: asked for several at once the model fixes some and leaves the rest.
+    for name in missing(best):
+        try:
+            candidate = llm.chat(
+                [{"role": "system", "content": f"You correct a {LANG_NAMES.get(tgt, tgt)} translation. The name \"{name}\" from "
+                  "the source was transliterated or translated in it. Rewrite the translation with that name written "
+                  f"exactly as \"{name}\", in Latin letters and digits, in place of its transliteration. Change nothing else. "
+                  "Output only the corrected translation."},
+                 {"role": "user", "content": f"Source: {source}\nTranslation: {best}"}],
+                temperature=0.0, max_tokens=max(64, min(1024, 4 * len(source)))).strip().strip('"')
+        except llm.LLMError:
+            break
+        if candidate and name.casefold() in candidate.casefold() and len(missing(candidate)) < len(missing(best)) \
+                and _own_script(candidate) >= .7 * _own_script(best) \
+                and not stray_script(candidate, tgt) and len(candidate) <= 1.5 * len(best) + 20 \
+                and "numbers differ; review translation" not in issues(source, candidate):
+            best = candidate
+    return best
+
+
 # Dubbing adaptation: the translation has to be spoken in the time the
 # original took. Fast talkers leave no slack (the 7 Oct 2026 two-presenter
 # video needed ~1.7x its time for a literal Spanish rendering), so when a
@@ -240,8 +319,7 @@ def _enforce_budget(text: str, source: str, src: str, tgt: str, budget: int | No
         try:
             candidate = llm.chat(
                 [
-                    {"role": "system", "content": _LLM_SYSTEM.format(src_name=LANG_NAMES.get(src, src),
-                                                                      tgt_name=LANG_NAMES.get(tgt, tgt)) + _ADAPTATION},
+                    {"role": "system", "content": _system(src, tgt) + _ADAPTATION},
                     {"role": "user", "content": (
                         f"Source: {source}\nDraft translation ({len(best)} characters): {best}\n"
                         f"The limit is {budget} characters. Rewrite the draft in {LANG_NAMES.get(tgt, tgt)} "
@@ -291,23 +369,35 @@ def _translate_segment_llm(
         user += f"\nCharacter budget: at most {budget} characters."
     if glossary:
         user += f"\nRequired terminology: {json.dumps(glossary, ensure_ascii=False)}"
-    try:
+    from .quality import stray_script
+
+    def ask(temperature, note=""):
         return (
             llm.chat(
                 [
                     {
                         "role": "system",
-                        "content": _LLM_SYSTEM.format(src_name=src_name, tgt_name=tgt_name)
-                        + (_ADAPTATION if budget else ""),
+                        "content": _system(src, tgt) + (_ADAPTATION if budget else ""),
                     },
-                    {"role": "user", "content": user},
+                    {"role": "user", "content": user + note},
                 ],
-                temperature=0.2,
+                temperature=temperature,
                 max_tokens=max(64, min(1024, 4 * len(text))),
             )
             .strip()
             .strip('"')
         )
+
+    try:
+        translated = ask(0.2)
+        # The model sometimes drops Chinese characters into another language's sentence.
+        for _ in range(2):
+            if not stray_script(translated, tgt):
+                break
+            translated = ask(0.0, f"\nWrite every word in {tgt_name}; use no Chinese characters.")
+        if stray_script(translated, tgt):
+            raise TranslationError(f"translation into {tgt_name} kept characters of another language")
+        return translated
     except llm.LLMError as e:
         raise TranslationError(str(e)) from e
 
@@ -407,7 +497,7 @@ def _review_translation(source, draft, src, tgt, context, glossary, max_characte
 
 def _translate_segments(
     segments, src, tgt, backend, translate_fn, glossary, quality_review,
-    out_segments, review_audit, unresolved_review_segments,
+    out_segments, review_audit, unresolved_review_segments, names=None,
 ):
     """Per-segment translation plus optional same-model review."""
     for index, seg in enumerate(segments):
@@ -429,7 +519,7 @@ def _translate_segments(
             context = ("" if len(source_text.split()) <= 3
                        else " ".join(s["text"] for s in segments[max(0, index - 2) : index]))
             translated = _translate_segment_llm(
-                source_text, src, tgt, context, slot, glossary
+                source_text, src, tgt, context, slot, {**(names or {}), **(glossary or {})} or None
             ).strip()
             if budget and len(translated) > 2 * budget and context:
                 translated = _translate_segment_llm(source_text, src, tgt, "", slot, glossary).strip()
@@ -469,6 +559,9 @@ def _translate_segments(
                 review_audit[-1]["kept_draft"] = "review exceeded the character budget"
             else:
                 translated = decision["translation"]
+
+        if backend == "llm" and tgt in _OTHER_SCRIPTS and src != tgt:
+            translated = _keep_names(translated, source_text, tgt, {**(names or {}), **(glossary or {})})
 
         out_segments.append(
             TranslatedSegment(
@@ -515,6 +608,14 @@ def translate(
     else:
         raise TranslationError(f"unknown translate backend: {backend!r}")
 
+    kept_names: dict = {}
+    if backend == "llm" and tgt in _OTHER_SCRIPTS and src not in _OTHER_SCRIPTS:
+        # Names stay as the source writes them. This is a preference the translation is
+        # corrected towards, not required terminology: a name left in the other script
+        # does not fail the job the way a missing glossary term does.
+        names = _source_names(" ".join(seg.get("text", "") for seg in transcript.get("segments", [])))
+        kept_names = {name: name for name in names if name not in (glossary or {})}
+
     out_segments: list[TranslatedSegment] = []
     review_audit = []
     unresolved_review_segments = []
@@ -539,7 +640,7 @@ def translate(
     try:
         _translate_segments(
             segments, src, tgt, backend, translate_fn, glossary, quality_review,
-            out_segments, review_audit, unresolved_review_segments,
+            out_segments, review_audit, unresolved_review_segments, names=kept_names,
         )
     finally:
         # One audit write per job (partial audit kept if a review call fails)

@@ -89,8 +89,10 @@ class GpuEncoder:
         self.muxer = None
         if self.frames != expected or self.packets != expected:
             raise RuntimeError('GPU encoder lost frames or packets')
+        # One packet per frame was muxed: count what the file holds without decoding
+        # it (counting decoded frames took longer than encoding them).
         actual = int(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0',
-            '-count_frames','-show_entries','stream=nb_read_frames','-of','csv=p=0',str(self.tmp)],text=True).strip())
+            '-count_packets','-show_entries','stream=nb_read_packets','-of','csv=p=0',str(self.tmp)],text=True).strip())
         if actual != expected:
             raise RuntimeError('GPU encoder output has the wrong frame count')
         # The pinned 2.2.3 ABGR path with explicit colorspace produces full-range

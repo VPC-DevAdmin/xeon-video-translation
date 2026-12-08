@@ -36,6 +36,8 @@ dependencies = [
   # Coqui's original TTS library. Pulls in XTTS-v2 on first use (~1.8 GB).
   # License: CPML — see docs/models.md. Demo use only.
   "coqui-tts>=0.24",
+  # Romanises Indian scripts so the speech check can compare a loanword written in either script.
+  "anyascii>=0.3",
 
   # IndicF5 (PR #74) loads its inference code via HuggingFace
   # `trust_remote_code=True`. The custom code is forked from F5-TTS.

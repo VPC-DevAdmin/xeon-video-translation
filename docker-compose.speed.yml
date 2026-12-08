@@ -19,7 +19,7 @@ services:
       TRANSFORMERS_OFFLINE: "1"
       TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
       TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
-      TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+      TBDUB_VARIANT: ${TBDUB_VARIANT:-student}
       TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
       TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
       TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/0  # one per renderer: a shared folder crashed a renderer loading while another wrote
@@ -54,7 +54,7 @@ services:
       TRANSFORMERS_OFFLINE: "1"
       TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
       TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
-      TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+      TBDUB_VARIANT: ${TBDUB_VARIANT:-student}
       TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
       TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
       TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/2  # one per renderer: a shared folder crashed a renderer loading while another wrote
@@ -89,7 +89,7 @@ services:
       TRANSFORMERS_OFFLINE: "1"
       TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
       TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
-      TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+      TBDUB_VARIANT: ${TBDUB_VARIANT:-student}
       TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
       TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
       TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/7  # one per renderer: a shared folder crashed a renderer loading while another wrote
@@ -271,7 +271,7 @@ services:
       TRANSFORMERS_OFFLINE: "1"
       TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
       TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
-      TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+      TBDUB_VARIANT: ${TBDUB_VARIANT:-student}
       TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
       TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
       TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/6  # one per renderer: a shared folder crashed a renderer loading while another wrote
@@ -324,6 +324,7 @@ services:
     container_name: polyglot-tts-moss-3
     restart: unless-stopped
     volumes:
+      - ./services/tts-moss/app:/app/app:ro
       - jobs:/jobs
       - models:/models:ro
     environment:
@@ -342,6 +343,7 @@ services:
     container_name: polyglot-tts-moss-4
     restart: unless-stopped
     volumes:
+      - ./services/tts-moss/app:/app/app:ro
       - jobs:/jobs
       - models:/models:ro
     environment:
@@ -362,6 +364,7 @@ services:
     container_name: polyglot-tts-moss-0
     restart: unless-stopped
     volumes:
+      - ./services/tts-moss/app:/app/app:ro
       - jobs:/jobs
       - models:/models:ro
     environment:
@@ -380,6 +383,7 @@ services:
     container_name: polyglot-tts-moss-2
     restart: unless-stopped
     volumes:
+      - ./services/tts-moss/app:/app/app:ro
       - jobs:/jobs
       - models:/models:ro
     environment:
@@ -398,6 +402,7 @@ services:
     container_name: polyglot-tts-moss-5
     restart: unless-stopped
     volumes:
+      - ./services/tts-moss/app:/app/app:ro
       - jobs:/jobs
       - models:/models:ro
     environment:
@@ -416,6 +421,7 @@ services:
     container_name: polyglot-tts-moss-7
     restart: unless-stopped
     volumes:
+      - ./services/tts-moss/app:/app/app:ro
       - jobs:/jobs
       - models:/models:ro
     environment:
@@ -429,9 +435,56 @@ services:
             - driver: nvidia
               device_ids: ["7"]
               capabilities: [gpu]
+  # The voice for Indian languages (maya2-native, Apache-2.0). One engine serves every job:
+  # it batches concurrent lines, speaks a sentence in under a second and holds about 9 GB.
+  tts-maya:
+    build:
+      context: ./services/tts-maya
+      dockerfile: Dockerfile.gpu
+    image: polyglot-demo/tts-maya:gpu
+    container_name: polyglot-tts-maya
+    restart: unless-stopped
+    volumes:
+      - ./services/tts-maya/app:/app/app:ro
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["6"]
+              capabilities: [gpu]
+  # The first voice replica runs the same code as the others.
+  tts-moss:
+    volumes:
+      - ./services/tts-moss/app:/app/app:ro
   backend:
     environment:
-      TTS_MOSS_URLS: http://tts-moss:8000,http://tts-moss-3:8000,http://tts-moss-4:8000,http://tts-moss-0:8000,http://tts-moss-2:8000,http://tts-moss-5:8000,http://tts-moss-7:8000
+      # A line's takes in one pass on one replica; extra attempts start early.
+      TTS_MOSS_BATCH_TAKES: ${TTS_MOSS_BATCH_TAKES:-false}
+      # Listed so that with STREAM_GPU_SET_SIZE=2 each pair of renderers and each pair of voices share two GPUs.
+      TTS_MOSS_URLS: http://tts-moss-3:8000,http://tts-moss-4:8000,http://tts-moss-5:8000,http://tts-moss-0:8000,http://tts-moss-2:8000,http://tts-moss-7:8000,http://tts-moss:8000
       TBDUB_SERVICE_URLS: http://lipsync-tbdub:8000,http://lipsync-tbdub-4:8000,http://lipsync-tbdub-5:8000,http://lipsync-tbdub-0:8000,http://lipsync-tbdub-2:8000,http://lipsync-tbdub-7:8000,http://lipsync-tbdub-6:8000
+      STREAM_GPU_SET_SIZE: ${STREAM_GPU_SET_SIZE:-2}
+      # Languages spoken by the maya2 voice. Hindi stays with the MOSS voice unless listed here
+      # (it clones the voice more closely). Punjabi is left out: two of three jobs failed the speech check.
+      TTS_MAYA_LANGUAGES: ${TTS_MAYA_LANGUAGES:-bn,ta,te,mr,gu,kn}
+      TTS_MAYA_URL: http://tts-maya:8000
       # A span of four or more windows no longer waits for the first three to finish.
-      TBDUB_MAX_PARALLEL_WINDOWS: ${TBDUB_MAX_PARALLEL_WINDOWS:-6}
+      TBDUB_MAX_PARALLEL_WINDOWS: ${TBDUB_MAX_PARALLEL_WINDOWS:-7}
+      # One render per window, in windows short enough to use every renderer at once.
+      TBDUB_AUTOMATIC_RETAKES: ${TBDUB_AUTOMATIC_RETAKES:-0}
+      STREAM_WINDOW_FIT_RENDERERS: ${STREAM_WINDOW_FIT_RENDERERS:-true}
+      TBDUB_SPAN_PASTE_MODE: ${TBDUB_SPAN_PASTE_MODE:-true}
+      TBDUB_SPLIT_SEAM: ${TBDUB_SPLIT_SEAM:-false}
+      STREAM_JOIN_AT_PAUSES: ${STREAM_JOIN_AT_PAUSES:-true}
+      # Frames over which one window cross-fades into the next, and the context
+      # rendered either side of a window (which must cover those frames).
+      TBDUB_SEAM_BLEND_FRAMES: ${TBDUB_SEAM_BLEND_FRAMES:-8}
+      TBDUB_SEAM_SEARCH_FRAMES: ${TBDUB_SEAM_SEARCH_FRAMES:-24}
+      WINDOW_OVERLAP_SECONDS: ${WINDOW_OVERLAP_SECONDS:-0.4}

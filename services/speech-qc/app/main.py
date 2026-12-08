@@ -127,11 +127,21 @@ def warm():
     return health()
 
 
+# The recognizer's languages that the MOSS voice also speaks, and the ones among them
+# the aligner can time word by word (the rest return text with no word times).
+LANGUAGES = {"en": "English", "es": "Spanish", "fr": "French", "de": "German", "it": "Italian", "pt": "Portuguese",
+             "zh": "Chinese", "yue": "Cantonese", "ja": "Japanese", "ko": "Korean", "ru": "Russian", "ar": "Arabic",
+             "cs": "Czech", "da": "Danish", "nl": "Dutch", "fi": "Finnish", "el": "Greek", "hi": "Hindi",
+             "hu": "Hungarian", "mk": "Macedonian", "ms": "Malay", "fa": "Persian", "pl": "Polish", "ro": "Romanian",
+             "sv": "Swedish", "tl": "Filipino", "th": "Thai", "tr": "Turkish", "vi": "Vietnamese"}
+ALIGNED = {"zh", "en", "yue", "fr", "de", "it", "ja", "ko", "pt", "ru", "es"}
+
+
 @app.post("/recognize")
 def recognize(request: Request):
     try:
         path = checked_path(request.audio_path)
-        language = {"en": "English", "es": "Spanish"}[request.language]
+        language = LANGUAGES[request.language]
         import soundfile as sf
         import torch
         import torchaudio.functional as audio_ops
@@ -151,7 +161,7 @@ def recognize(request: Request):
                        "duration_seconds": len(data)/rate}
             # The package accepts numpy audio; log-mel extraction is routed to CUDA above.
             result = loaded.transcribe(audio=(samples.cpu().numpy(), 16000),
-                                       context="", language=language, return_time_stamps=True)[0]
+                                       context="", language=language, return_time_stamps=request.language in ALIGNED)[0]
             words = [{"text": item.text, "start": float(item.start_time), "end": float(item.end_time)}
                      for item in (result.time_stamps.items if result.time_stamps is not None else [])]
         return {"policy": POLICY, "text": result.text, "language": result.language,

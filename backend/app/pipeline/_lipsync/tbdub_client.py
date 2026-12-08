@@ -1,6 +1,7 @@
 """Shared-volume client for the CUDA-only TBDub Student renderer."""
 import json
 import urllib.error
+import http.client
 import urllib.request
 from contextlib import contextmanager
 from functools import lru_cache
@@ -23,6 +24,10 @@ _local = threading.local()
 
 
 def endpoints():
+    from ... import gpu_sets
+    held = gpu_sets.current()
+    if held is not None:
+        return held[0]
     configured = settings.tbdub_service_urls or settings.tbdub_service_url
     urls = tuple(dict.fromkeys(url.strip().rstrip('/') for url in configured.split(',') if url.strip()))
     if not urls:
@@ -168,6 +173,20 @@ def spare_renderer_session():
         available.put(url)
 
 
+def _await_worker(url, seconds=180):
+    """True once a renderer that dropped a request answers as the frozen model again."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        time.sleep(5)
+        try:
+            with urllib.request.urlopen(url+'/ready', timeout=10) as response:
+                if _valid_worker(json.load(response)):
+                    return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
 def run(video_in,audio_in,output_path,progress=None,quality_overrides=None):
     with renderer_session() as url:
         return _run(url,video_in,audio_in,output_path,progress,quality_overrides)
@@ -175,19 +194,24 @@ def run(video_in,audio_in,output_path,progress=None,quality_overrides=None):
 
 def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
     payload={'video_path':str(video_in),'audio_path':str(audio_in),'output_path':str(output_path)}
-    for key in ('face_track_source','face_track_offset_frames','face_track_identity','output_start_frame','output_end_frame','seed','verify_pixels','fade_in_frames','trail_frames'):
+    for key in ('face_track_source','face_track_offset_frames','face_track_identity','output_start_frame','output_end_frame','seed','verify_pixels','fade_in_frames','trail_frames','head_frames','paste_decision_offset_frames','paste_decision_frames'):
         value=(quality_overrides or {}).get(key)
         if value is not None: payload[key]=value
     req=urllib.request.Request(url+'/lipsync',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
-    try:
-        with urllib.request.urlopen(req,timeout=settings.tbdub_timeout_seconds) as response:
-            result=json.load(response)
-    except urllib.error.HTTPError as exc:
-        try: detail=json.load(exc).get('detail')
-        except Exception: detail=exc.reason
-        raise LipsyncError(f'TBDub rejected render (HTTP {exc.code}): {detail}') from exc
-    except urllib.error.URLError as exc:
-        raise LipsyncError(f'TBDub GPU service unavailable: {exc.reason}') from exc
+    for attempt in (0, 1):
+        try:
+            with urllib.request.urlopen(req,timeout=settings.tbdub_timeout_seconds) as response:
+                result=json.load(response)
+            break
+        except urllib.error.HTTPError as exc:
+            try: detail=json.load(exc).get('detail')
+            except Exception: detail=exc.reason
+            raise LipsyncError(f'TBDub rejected render (HTTP {exc.code}): {detail}') from exc
+        except (urllib.error.URLError, http.client.HTTPException, ConnectionError) as exc:
+            # The renderer process died mid-render (seen: "double free or corruption" in
+            # native code). Its container restarts by itself; wait for it and render once more.
+            if attempt or isinstance(getattr(exc, 'reason', None), TimeoutError) or not _await_worker(url):
+                raise LipsyncError(f'TBDub GPU service unavailable: {getattr(exc, "reason", exc)}') from exc
     if result.get('status')!='ok' or not output_path.is_file() or output_path.stat().st_size==0:
         raise LipsyncError('TBDub did not produce a complete output file')
     report = result.get('report', {})
@@ -202,15 +226,24 @@ def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
     return LipsyncResult(backend='tbdub',output_path=output_path.name,passthrough=False)
 
 
-def apply_face_tail(video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi=None, fade=True):
+def apply_face_tail(video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi=None, fade=True, blend_mouth=False, blend_frames=None):
     with renderer_session() as url:
-        return _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade)
+        try:
+            return _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade, blend_mouth, blend_frames)
+        except LipsyncError as exc:
+            if 'layering failed' not in str(exc):
+                raise
+            # The renderer process died mid-request (seen once: a fault inside the GPU
+            # driver library). Its container restarts by itself; wait for it and try once more.
+            if not _await_worker(url):
+                raise
+            return _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade, blend_mouth, blend_frames)
 
 
-def _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade=True):
+def _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade=True, blend_mouth=False, blend_frames=None):
     payload={'video_path':str(video),'patch_path':str(patch),'output_path':str(output),
         'roi':roi,'primary_roi':primary_roi,'start_frame':start_frame,
-        'patch_start_frame':patch_start_frame,'frames':frames,'fade':bool(fade)}
+        'patch_start_frame':patch_start_frame,'frames':frames,'fade':bool(fade),**({'blend_mouth':True} if blend_mouth else {}),**({'blend_frames':int(blend_frames)} if blend_frames else {})}
     req=urllib.request.Request(url+'/face-tail',
         data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
     try:

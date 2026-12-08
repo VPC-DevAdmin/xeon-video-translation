@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     tbdub_fade_in_frames: int = Field(6, ge=0, le=25)
     # Consecutive render windows of one speaker cross-fade over this many frames.
     tbdub_seam_blend_frames: int = Field(8, ge=0, le=25)
+    # Above the blend length: each window renders this many frames past its join, and the
+    # change-over is put where the two renders' mouths agree best within them.
+    tbdub_seam_search_frames: int = Field(0, ge=0, le=38)
     tbdub_continuity_gap_seconds: float = Field(3.0, ge=0, le=5)
     enable_diarization: bool = False
     # Per-speaker voices and faces (pipeline/speakers.py): runs after
@@ -175,6 +178,24 @@ class Settings(BaseSettings):
     tbdub_service_urls: str = ""
     tbdub_max_parallel_windows: int = Field(3, ge=1, le=8)
     tbdub_timeout_seconds: int = Field(1800, ge=60)
+    # A window with several discontinuity flags is rendered once more with another
+    # seed and the less-flagged render kept. 0 renders every window exactly once.
+    tbdub_automatic_retakes: int = Field(1, ge=0, le=1)
+    # Shorten a span's windows, down to the floor, until it uses every renderer at
+    # once. Only sensible with no retakes, which otherwise need the spare renderers.
+    stream_window_fit_renderers: bool = False
+    # Choose between pasting the whole crop and pasting mouth-and-jaw with restoration
+    # once per span rather than per window, so the look does not switch at a join.
+    # Move the joins between a span's render windows into pauses in the new speech,
+    # where the two renders' mouths are both at rest.
+    stream_join_at_pauses: bool = False
+    # How far before a join in a pause a window may start, to take in the speech before it.
+    stream_join_lead_frames: int = Field(20, ge=0, le=60)
+    tbdub_span_paste_mode: bool = False
+    # Render each later window's first frames as a file of their own, blend the join
+    # into those and stream-copy the rest, instead of re-encoding the whole window.
+    tbdub_split_seam: bool = False
+    stream_window_floor_seconds: float = Field(3.0, ge=2, le=30)
     tbdub_realtime_factor: float = Field(4.0, gt=0)
     tbdub_render_revision: str = "tbdub-student-gpu-v3"
     # student: fast 2-step model. teacher: the full model, truer lips and teeth, several times slower.
@@ -211,9 +232,22 @@ class Settings(BaseSettings):
     tts_cosyvoice_timeout_seconds: int = Field(600, ge=30)
     tts_cosyvoice_revision: str = "29e01c4e8d000f4bcd70751be16fa94bf3d85a18"
     tts_moss_url: str = "http://tts-moss:8000"
+    # maya2-native speaks these languages on the quality voice path (see pipeline/tts_maya.py).
+    # Empty sends nothing there. Hindi can be listed too; unlisted, it stays with the MOSS voice.
+    tts_maya_languages: str = ""
+    tts_maya_url: str = "http://tts-maya:8000"
+    tts_maya_timeout_seconds: int = Field(300, ge=30)
+    tts_maya_revision: str = "87a83efdd6551e038246b6b37836a6264713eec3"
     # Comma-separated identical replicas. Empty retains the single service.
     # A line's initial takes are generated at once, one per replica.
     tts_moss_urls: str = ""
+    # Above zero: renderer and voice replicas are divided into sets of this many, one set
+    # per job, and as many jobs run at once as there are sets (see gpu_sets.py).
+    stream_gpu_set_size: int = Field(0, ge=0, le=8)
+    # Make a line's takes in one pass on one replica, and start its extra attempts
+    # before they are known to be needed. Takes made together are different draws
+    # from the same seeds made singly (the model rounds differently at a batch).
+    tts_moss_batch_takes: bool = False
     # Lines of one span spoken at once. 0: one per voice replica. 1: one after another.
     tts_parallel_lines: int = Field(0, ge=0, le=16)
     # Opt in only on hosts with the separately deployed CUDA verifier.
@@ -226,6 +260,10 @@ class Settings(BaseSettings):
     # When no take is heard exactly as scripted, accept the closest one at or above this
     # similarity (flagged for review) instead of failing the job. 1.0 disables it.
     tts_near_match_ratio: float = Field(0.9, ge=0.5, le=1.0)
+    # The same, for the Indian languages only Whisper hears (speech_candidates.ROMANIZED_LANGUAGES).
+    tts_near_match_ratio_single: float = Field(0.85, ge=0.5, le=1.0)
+    # Extra attempts for a line spoken by the maya2 voice (in place of tts_candidate_retry_budget).
+    tts_maya_retry_budget: int = Field(9, ge=0, le=20)
     # True: a delivered line outside the timing or screening tolerances fails the job.
     # False (default): the job completes and delivery_review.json records the lines to review.
     delivery_gate_strict: bool = False

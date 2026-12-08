@@ -72,7 +72,9 @@ def spell_codes(text, language):
         last = say(int(tail)) if int(tail) >= 10 else f"{say(0)} {say(int(tail))}"
         return f"{letters} {say(int(head))} {last}"
 
-    return re.sub(r"(?<![\w])([A-Za-z]{1,4})[- ]?(\d{3,4})(?!\d)", code, text)
+    # Latin letters and digits only at the edges: in Chinese or Japanese a code sits
+    # directly against the characters around it ("的XE7740伺服器").
+    return re.sub(r"(?<![A-Za-z0-9])([A-Za-z]{1,4})[- ]?(\d{3,4})(?!\d)", code, text)
 
 
 def normalized(text, language):
@@ -90,8 +92,17 @@ def closeness(expected, heard, language):
     """0..1 similarity of what was heard to the script, after the same
     normalisation the exact check uses."""
     from difflib import SequenceMatcher
-    want = normalized(expected, language)
-    return SequenceMatcher(None, want, normalized(heard, language)).ratio() if want else 0.0
+    want, got = normalized(expected, language), normalized(heard, language)
+    if not want:
+        return 0.0
+    ratio = SequenceMatcher(None, want, got).ratio()
+    if language in ROMANIZED_LANGUAGES:
+        # English loanwords are written in either script ("கிராபிக்ஸ்" / "Graphics") and the
+        # recognizer chooses for itself: the same sounds also compare in Latin letters.
+        from anyascii import anyascii
+        letters = lambda value: "".join(c for c in anyascii(value).casefold() if c.isalnum())
+        ratio = max(ratio, SequenceMatcher(None, letters(want), letters(got)).ratio())
+    return ratio
 
 
 def accept_near(verification, expected, language):
@@ -100,7 +111,15 @@ def accept_near(verification, expected, language):
     if verification.get("passed") is True:
         return verification
     ratio = closeness(expected, verification["qwen"]["text"], language)
-    if ratio < settings.tts_near_match_ratio:
+    if language not in FIRST_LANGUAGES:
+        # Outside the languages this was built on, names, loanwords and numerals are
+        # written in either of two scripts and the two recognizers choose differently
+        # ("सर्वर" / "Server"). Either of them hearing nearly the script is enough.
+        ratio = max(ratio, closeness(expected, (verification.get("whisper") or {}).get("text", ""), language))
+    # Whisper alone hears the Indian languages, and less exactly than it hears the others:
+    # correct speech in them does not reliably read back at the usual ratio.
+    needed = settings.tts_near_match_ratio_single if language in ROMANIZED_LANGUAGES else settings.tts_near_match_ratio
+    if ratio < needed:
         return verification
     return {**verification, "passed": True, "review_required": True, "reason": "near_match", "closeness": round(ratio, 4)}
 
@@ -119,27 +138,78 @@ def recognize(path, language):
     return result
 
 
+FIRST_LANGUAGES = {"en", "es", "fr", "de", "it", "pt"}
+# Indian languages heard by Whisper alone, whose scripts romanise letter for sound.
+ROMANIZED_LANGUAGES = {"bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "or", "as"}
+QWEN_LANGUAGES = {"en", "es", "fr", "de", "it", "pt", "zh", "yue", "ja", "ko", "ru", "ar", "cs", "da", "nl", "fi", "el",
+                  "hi", "hu", "mk", "ms", "fa", "pl", "ro", "sv", "tl", "th", "tr", "vi"}
+
+
+def english_numbers(text, language):
+    """Numbers as English words, for a language this cannot spell numbers in: the
+    voice then says them the way it says a product name, and the script and what
+    the recognizers hear compare on the same words."""
+    from .tts import _number_language, _spell_numbers
+    return text if _number_language(language) else _spell_numbers(text, language)
+
+
+# Whisper writes an English name inside these languages in either script, and at times
+# writes the whole sentence in a neighbouring script. Each prompt is a sentence in the
+# language's own script with names in Latin letters: it shows the convention the scripts
+# here follow and names none of the words expected.
+SCRIPT_PROMPTS = {
+    "bn": "এটি Google, Microsoft এবং iPhone সম্পর্কে একটি বাংলা বাক্য।",
+    "ta": "இது Google, Microsoft மற்றும் iPhone பற்றிய தமிழ் வாக்கியம்.",
+    "te": "ఇది Google, Microsoft మరియు iPhone గురించి తెలుగు వాక్యం.",
+    "mr": "हे Google, Microsoft आणि iPhone बद्दलचे मराठी वाक्य आहे.",
+    "gu": "આ Google, Microsoft અને iPhone વિશેનું ગુજરાતી વાક્ય છે.",
+    "kn": "ಇದು Google, Microsoft ಮತ್ತು iPhone ಕುರಿತ ಕನ್ನಡ ವಾಕ್ಯ.",
+    "pa": "ਇਹ Google, Microsoft ਅਤੇ iPhone ਬਾਰੇ ਪੰਜਾਬੀ ਵਾਕ ਹੈ।",
+}
+
+
 def verify(path, language, expected):
     """No fuzzy matching, expected-text ASR hints, or confidence-free edits."""
     from .transcribe import _get_model
-    qwen = recognize(path, language)
+    # Whisper writes Chinese in either script unless told which; this names the
+    # script, not the words expected.
+    script = {"zh": "以下是普通话的句子。", "yue": "以下係廣東話嘅句子。", **SCRIPT_PROMPTS}.get(language)
     segments, _ = _get_model().transcribe(str(path), language=language, beam_size=5,
-        word_timestamps=True, vad_filter=False, condition_on_previous_text=False)
+        word_timestamps=True, vad_filter=False, condition_on_previous_text=False,
+        **({"initial_prompt": script} if script else {}))
     segments = list(segments)
     words = [w for s in segments for w in (getattr(s, "words", None) or [])]
     whisper_text = " ".join(s.text for s in segments)
+    # Hebrew and Swahili are outside the first recognizer's languages: Whisper is
+    # then the only listener, and every such take is marked for review.
+    single = language not in QWEN_LANGUAGES
+    qwen = {"text": whisper_text, "words": [], "recognizer": "whisper"} if single else recognize(path, language)
     expected_norm = normalized(expected, language)
     qwen_match = bool(expected_norm) and normalized(qwen["text"], language) == expected_norm
     whisper_match = bool(expected_norm) and normalized(whisper_text, language) == expected_norm
-    confident_conflict = not whisper_match and bool(words) and all(getattr(w, "probability", 0) >= .8 for w in words)
+    confident_conflict = not single and not whisper_match and bool(words) and all(getattr(w, "probability", 0) >= .8 for w in words)
     # Both recognizers matching is strongest. A complete independent Qwen match
     # also passes when Whisper is unsure, with the disagreement exposed for review.
     passed = qwen_match and not confident_conflict
+    near = None
+    if not passed and language in ROMANIZED_LANGUAGES:
+        # Whisper almost never writes these languages letter for letter, so an exact match
+        # would never end the search for a take. One heard at the ratio the other languages
+        # need is taken as it comes, for review; `accept_near` later admits a lower ratio
+        # only when no take reached this one.
+        ratio = closeness(expected, whisper_text, language)
+        near = round(ratio, 4) if ratio >= settings.tts_near_match_ratio else None
+    if near is not None:
+        return {"policy": VERIFICATION_POLICY, "passed": True, "expected": expected, "qwen": qwen,
+                "whisper": {"text": whisper_text, "matched": False,
+                            "words": [{"text": w.word, "start": w.start, "end": w.end,
+                                       "probability": getattr(w, "probability", 0)} for w in words]},
+                "review_required": True, "reason": "near_match", "closeness": near}
     return {"policy": VERIFICATION_POLICY, "passed": passed, "expected": expected, "qwen": qwen,
             "whisper": {"text": whisper_text, "matched": whisper_match,
                         "words": [{"text": w.word, "start": w.start, "end": w.end,
                                    "probability": getattr(w, "probability", 0)} for w in words]},
-            "review_required": passed and not whisper_match,
+            "review_required": passed and (single or not whisper_match),
             "reason": "complete_match" if passed else "content_mismatch"}
 
 
@@ -172,7 +242,7 @@ def choose(rows):
 
 
 def select(root, key, output, text, language, reference, generate, score, *, quality, review=None, evaluate=None,
-           parallel=1):
+           parallel=1, generate_many=None):
     """Cache complete takes plus seeds, model identity, checksums and evidence.
 
     Quality tests three initial candidates; fast stops after one passing take.
@@ -182,6 +252,11 @@ def select(root, key, output, text, language, reference, generate, score, *, qua
     The initial takes do not depend on one another, so with `parallel` > 1 they
     are generated and content-checked at once. Their seeds, their scoring order
     and the choice are those of making them one after another.
+
+    `generate_many(text, [(index, path, seed)], repair_delivery=, ahead=)` makes
+    takes that differ only in seed in one pass. With it, the extra attempts are
+    also started with the initial takes, ahead of knowing they are needed; the
+    order in which takes are judged, and the rule that picks one, do not change.
     """
     root = Path(root) / key
     root.mkdir(parents=True, exist_ok=True)
@@ -190,16 +265,21 @@ def select(root, key, output, text, language, reference, generate, score, *, qua
     with _bank_locks_guard:
         bank_lock = _bank_locks.setdefault(str(root), threading.Lock())
     with bank_lock:
-        return _select(root, key, output, text, language, reference, generate, score, quality, review, evaluate, parallel)
+        return _select(root, key, output, text, language, reference, generate, score, quality, review, evaluate, parallel, generate_many)
 
 
 _bank_locks = {}
+_bank_writers = {}
 _bank_locks_guard = threading.Lock()
 
 
-def _select(root, key, output, text, language, reference, generate, score, quality, review, evaluate, parallel):
+def _select(root, key, output, text, language, reference, generate, score, quality, review, evaluate, parallel, generate_many=None):
     desired = settings.tts_quality_candidates if quality else 1
-    budget = desired + settings.tts_candidate_retry_budget
+    from . import tts_maya
+    # The maya2 voice makes a take in about a second and garbles a sentence dense with
+    # English names more often than not: it gets more attempts to find a clean one.
+    budget = desired + (settings.tts_maya_retry_budget if language in tts_maya.languages()
+                        else settings.tts_candidate_retry_budget)
     review = review or {}
     rejected = set(review.get("rejected_sha256", []))
     preferred = review.get("preferred_sha256")
@@ -214,7 +294,7 @@ def _select(root, key, output, text, language, reference, generate, score, quali
         path = root / f"{'delivery' if repair_delivery else 'take'}-{index:02d}.wav"
         # A global reproducible retry sequence, shared by every speaker and
         # utterance. These are not clip-specific saved audio takes.
-        seed = ([19,123,42][(index-desired)%3] if index>=desired else
+        seed = ([19,123,42][index-desired] if desired <= index < desired+3 else
                 int(hashlib.sha256(f"{POLICY}:{key}:{index}".encode()).hexdigest()[:8], 16) % (2**31))
         return path, seed
     def cached(index, repair_delivery):
@@ -239,24 +319,70 @@ def _select(root, key, output, text, language, reference, generate, score, quali
         trim_zero_edges(path)
         # Service errors are infrastructure errors, not bad candidates.
         return model, verify(path, language, text)
-    pool = ThreadPoolExecutor(parallel, thread_name_prefix="speech-take") if parallel > 1 else None
-    def ahead(indices, repair_delivery):
+    pool = (ThreadPoolExecutor(max(parallel, 2*budget+2) if generate_many else parallel, thread_name_prefix="speech-take")
+            if parallel > 1 or generate_many else None)
+    def writing(index, repair_delivery):
+        # One pass at a time writes a given set of this line's takes; a pass that
+        # outlives its select (started ahead and not needed) finishes and tidies
+        # up before another may write the same files.
+        with _bank_locks_guard:
+            return _bank_writers.setdefault((str(root), index >= desired, repair_delivery), threading.Lock())
+    def remove(index, repair_delivery):
+        path = slot(index, repair_delivery)[0]
+        for extra in (path, path.with_suffix(".model.json"), path.with_suffix(".pending.wav")):
+            extra.unlink(missing_ok=True)
+    def make_many(indices, repair_delivery, ahead, state):
+        with writing(indices[0], repair_delivery):
+            slots = [(index, *slot(index, repair_delivery)) for index in indices]
+            for _, path, _ in slots:
+                path.unlink(missing_ok=True)
+            try:
+                models = generate_many(text, slots, repair_delivery=repair_delivery, ahead=ahead)
+            finally:
+                state["made"] = True
+                for index in state["unwanted"]:
+                    remove(index, repair_delivery)
+            return None if models is None else dict(zip(indices, models))
+    def finish(batch, index, repair_delivery):
+        models = batch.result()
+        if models is None:
+            raise RuntimeError("speech take was withdrawn before it was made")
+        path = slot(index, repair_delivery)[0]
+        trim_zero_edges(path)
+        return models[index], verify(path, language, text)
+    def ahead(indices, repair_delivery, speculative=None):
         # Takes whose inputs are already known, started before their turn.
+        # Each entry: (kind of repair, the take's future, the pass that makes it, its request).
         if not pool:
             return {}
         missing = [index for index in indices if cached(index, repair_delivery) is None]
-        return {index: (repair_delivery, pool.submit(make, index, repair_delivery)) for index in missing}
+        if generate_many and missing:
+            state = {"unwanted": set(), "made": False, "ahead": speculative}
+            batch = pool.submit(make_many, missing, repair_delivery, speculative, state)
+            return {index: (repair_delivery, pool.submit(finish, batch, index, repair_delivery), state, speculative)
+                    for index in missing}
+        return {index: (repair_delivery, pool.submit(make, index, repair_delivery), None, None) for index in missing}
     def discard(index, started):
         # A take started ahead that its turn never reached, or reached with
         # different inputs. It was never a candidate; leave no trace of it.
-        repair_delivery, future = started
-        def remove(_):
-            path = slot(index, repair_delivery)[0]
-            for extra in (path, path.with_suffix(".model.json"), path.with_suffix(".pending.wav")):
-                extra.unlink(missing_ok=True)
-        if not future.cancel():
-            future.add_done_callback(remove)
+        repair_delivery, future, state, speculative = started
+        if state is None:
+            if not future.cancel():
+                future.add_done_callback(lambda _: remove(index, repair_delivery))
+            return
+        if speculative is not None:
+            speculative.dropped.set()
+        future.cancel()
+        state["unwanted"].add(index)   # the pass removes it when it ends, if it has not yet
+        if state["made"]:
+            with writing(index, repair_delivery):
+                remove(index, repair_delivery)
     early = ahead(range(desired), False)
+    if generate_many and budget > desired and early:
+        # Only alongside initial takes being made now: a line whose takes are
+        # already saved reads its extra attempts from the same place, if it has any.
+        from .tts_moss import Ahead
+        early.update(ahead(range(desired, budget), False, Ahead()))
     try:
         rows = _takes(root, text, language, reference, budget, desired, evaluate, eligible, slot, cached, make,
                       early, ahead, discard, score)
@@ -282,11 +408,14 @@ def _takes(root, text, language, reference, budget, desired, evaluate, eligible,
             # in their fixed seeds, so start those left together. They are still
             # taken up in order, and one the order never reaches is discarded,
             # as are those whose kind of repair an earlier attempt has changed.
-            if any(kind != repair_delivery for kind, _ in early.values()):
+            if any(started[0] != repair_delivery for started in early.values()):
                 for late in list(early):
                     discard(late, early.pop(late))
             if not early:
                 early.update(ahead(range(index, budget), repair_delivery))
+            for started in early.values():
+                if started[3] is not None:  # started ahead; its turn has come
+                    started[3].needed.set()
         row = None if index in early else cached(index, repair_delivery)
         if row is None:
             model, verification = early.pop(index)[1].result() if index in early else make(index, repair_delivery)

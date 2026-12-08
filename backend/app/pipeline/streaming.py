@@ -21,7 +21,7 @@ are assembled at the end so the usual mux stage produces the final file.
 
 Head start, as in the video assistant: with media produced at `rate` seconds per
 wall second and `remaining` seconds still to come, playback from the start cannot
-stall once `ready >= (1 - rate) * remaining + margin`. Every `stream_segment`
+stall once `ready >= (1/rate - 1) * remaining + margin`. Every `stream_segment`
 event carries the numbers so the player can decide when to start.
 """
 
@@ -113,8 +113,13 @@ def head_start_ready(ready: float, remaining: float, rate: float, margin: float 
     production rate to keep ahead of real time for the rest of the clip."""
     if remaining <= 0:
         return True
-    deficit = max(0.0, remaining * (1.0 - min(rate, 1.0)))
-    return ready >= deficit + margin
+    if rate >= 1.0:
+        return ready >= margin
+    if rate <= 0:
+        return False
+    # The rest takes remaining/rate seconds to make and remaining seconds to play;
+    # the difference has to be in hand before playback starts.
+    return ready >= remaining * (1.0 / rate - 1.0) + margin
 
 
 def render_windows(span: Span, window: float, overlap: float, backend: str):
@@ -139,6 +144,86 @@ def render_windows(span: Span, window: float, overlap: float, backend: str):
         cores.append((t, core_end))
         t = core_end
     return [(s, e, max(span.start, s-pad), min(span.end, e+pad)) for s, e in cores]
+
+
+def join_cover(levels, frames: int) -> list[float]:
+    """How poorly each frame of the new speech would hide a join: 0 well, about 1 badly.
+
+    Two renders of the same moment never match exactly, so a join shows least where the
+    mouth is moving a little: a brief dip between words, or the edge of a pause. Loud
+    speech is poor (wide open mouths that differ), and so is the inside of a held pause:
+    the face is still, each render holds the resting mouth its own way, and nothing
+    covers the change. Both are scored from the speech alone, relative to its own level.
+    """
+    levels = [float(v) for v in levels[:frames]] + [0.0] * max(0, frames - len(levels))
+    spoken = sorted(v for v in levels if v > 0)
+    median = spoken[len(spoken) // 2] if spoken else 0.0
+    silent = [0]
+    for v in levels:
+        silent.append(silent[-1] + (v <= .1 * median))
+    cover = []
+    for f, v in enumerate(levels):
+        a, b = max(0, f - 10), min(frames, f + 11)
+        still = (silent[b] - silent[a]) / (b - a)        # share of the surrounding 0.8 s that is silent
+        cover.append((min(1.0, v / median) if median else 0.0) + 2 * max(0.0, still - .5))
+    return cover
+
+
+def pause_cuts(levels, frames: int, workers: int, limit: int, pad: int, settle: int, blend: int, shortest: int = 50,
+               lead: int | None = None, search: int = 0):
+    """Where to join a span's render windows so the joins are hidden by the speech.
+
+    At a join the skin fades from one window's render to the next over `blend` frames
+    and the mouth changes over part-way through. `levels` is the speech level per
+    frame; each frame is scored by `join_cover`. With `search` above `blend` the
+    renderer chooses the change-over frame itself, anywhere in the `search` frames
+    after the join, so a join is scored by the best frame it could use. A window may
+    take in at most `limit` frames with its context (`lead` before, default `pad`;
+    the longer of `pad` and `search` after; `settle` after the last). Returns the
+    frame of each join for the fewest windows whose joins are all well hidden, else
+    for the layout with the fewest poorly hidden joins; None when the span fits no layout.
+    """
+    cover = join_cover(levels, frames)
+    reach_ahead, after = max(blend, search), max(pad, search)
+    def cost(cut):
+        centres = range(cut + blend // 2, max(cut + blend // 2, cut + reach_ahead - blend // 2) + 1)
+        return min((sum(cover[c - 1:c + 2]) / len(cover[c - 1:c + 2]) for c in centres if 0 < c < frames), default=1.0)
+    def fits(start, end):
+        return (end - start >= shortest or (start == 0 and end == frames)) and \
+            end - start + ((pad if lead is None else lead) if start else 0) + (after if end < frames else settle) <= limit
+    best = None
+    for count in range(1, workers + 1):
+        # reach[k][end]: (poorly hidden joins, sum of join scores, joins) over layouts of k windows ending at `end`.
+        reach = [{0: (0, 0.0, ())}]
+        for k in range(1, count + 1):
+            row = {}
+            for start, (worst, total, cuts) in reach[-1].items():
+                for end in ([frames] if k == count else range(start + shortest, min(frames - shortest, start + limit) + 1)):
+                    if end <= start or not fits(start, end):
+                        continue
+                    joined = cost(end) if end < frames else 0.0
+                    value = (worst + (joined > .25), total + joined, cuts + ((end,) if end < frames else ()))
+                    if end not in row or value[:2] < row[end][:2]:
+                        row[end] = value
+            reach.append(row)
+        found = reach[-1].get(frames)
+        if found is None:
+            continue
+        if best is None or found[:2] < best[:2]:
+            best = found
+        if found[0] == 0:
+            break
+    return None if best is None else list(best[2])
+
+
+def speech_levels(audio: Path) -> list[float]:
+    """Root-mean-square level of each 25 fps frame of a sound file."""
+    import array
+    raw = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(audio), "-ac", "1", "-ar", "24000", "-f", "s16le", "-"],
+                         capture_output=True, timeout=120, check=True).stdout
+    samples = array.array("h"); samples.frombytes(raw[:len(raw) // 2 * 2])
+    step = 24000 // FPS
+    return [math.sqrt(sum(v * v for v in samples[i:i + step]) / step) for i in range(0, len(samples) - step + 1, step)]
 
 
 class Playlist:
@@ -397,6 +482,8 @@ class StreamJob:
         self.options = options or {}
         self.quality_overrides = quality_overrides or {}
         self.audit_windows: list[dict] = []
+        self.gaps_ahead: dict = {}
+        self.quiet_joins: set = set()   # (span, window): the join before this window falls in a pause
         self.emit = emit
         self.cancel = cancel
         self.window = float(window_seconds or settings.stream_window_seconds)
@@ -496,7 +583,10 @@ class StreamJob:
             return None
         from ._lipsync.tbdub_client import apply_face_tail
         output = part.with_name(part.stem+'-blended.mp4')
-        report = apply_face_tail(part, trail, output, previous_roi, 0, 0, frames, None)
+        # A trail longer than the fade lets the renderer put the change-over where the two renders agree best.
+        report = apply_face_tail(part, trail, output, previous_roi, 0, 0, frames, None,
+            blend_mouth=(span_index, window) in self.quiet_joins,
+            blend_frames=settings.tbdub_seam_blend_frames if frames > settings.tbdub_seam_blend_frames > 0 else None)
         output.replace(part)
         return report
 
@@ -557,17 +647,100 @@ class StreamJob:
             return
         clip = self.root / f"gap-{index:05d}.mp4"
         sound = self.root / f"gap-{index:05d}.wav"
-        _cut_frames(self.input, start, end, self.total, clip)
-        _cut_audio(original_audio, start, end - start, sound, rate=48000)
+        ahead = self.gaps_ahead.pop((start, end), None)
+        try:
+            early_clip, early_sound = ahead.result() if ahead is not None else (None, None)
+        except Exception as exc:
+            log.warning("gap %.2f-%.2f cut ahead failed: %s", start, end, str(exc)[-200:])
+            early_clip = None
+        if early_clip is not None:
+            early_clip.replace(clip)
+            early_sound.replace(sound)
+        else:
+            _cut_frames(self.input, start, end, self.total, clip)
+            _cut_audio(original_audio, start, end - start, sound, rate=48000)
         self._layer_tail(clip,start,end)
         self._publish(Piece(index, start, end, "gap", clip, sound))
+
+    def _window(self, span: Span, settle_end: float | None = None) -> float:
+        """The window length for this span: the configured one, or one that renders
+        the whole span at once, one window to a renderer, in the fewest model passes.
+
+        The Teacher renders 77 frames in its first pass and 72 in each later one, and
+        a window's time is set by its number of passes. Among layouts with the fewest
+        passes, the one with the fewest windows has the fewest joins."""
+        if self.backend != 'tbdub' or not settings.stream_window_fit_renderers:
+            return self.window
+        from ._lipsync.tbdub_client import worker_count
+        workers = max(1, worker_count())
+        frames = round(span.seconds * FPS)
+        for passes in range(1, 7):
+            # The Student renders 72 frames in every pass.
+            limit = 72 * passes if settings.tbdub_variant == 'student' else 77 + 72 * (passes - 1)
+            for count in range(1, workers + 1):
+                window = math.ceil(frames / count) / FPS
+                if window > self.window or (count > 1 and window < settings.stream_window_floor_seconds):
+                    continue
+                windows = render_windows(span, window, self.overlap, self.backend)
+                if settle_end is not None and settle_end > span.end:
+                    windows[-1] = (*windows[-1][:3], settle_end)
+                if len(windows) <= workers and max(round((right - left) * FPS) for _, _, left, right in windows) <= limit:
+                    return window
+        return self.window
+
+    def _pause_windows(self, span: Span, span_audio: Path, settle_end: float | None):
+        """The span's windows with their joins moved into pauses in the new speech,
+        in the same number of model passes as the evenly spaced layout."""
+        from ._lipsync.tbdub_client import worker_count
+        frames, pad = round(span.seconds * FPS), round(self.overlap * FPS)
+        settle = max(0, round(((settle_end or span.end) - span.end) * FPS))
+        even = render_windows(span, self._window(span, settle_end), self.overlap, self.backend)
+        longest = max(round((right - left) * FPS) for _, _, left, right in even[:-1] + [(*even[-1][:3], max(even[-1][3], settle_end or 0))])
+        student = settings.tbdub_variant == 'student'
+        passes = -(-longest // 72) if student else 1 + max(0, -(-(longest - 77) // 72))
+        limit = min(450, 72 * passes if student else 77 + 72 * (passes - 1))
+        try:
+            levels = speech_levels(span_audio)
+            # Room for each window to start back in the speech before its pause.
+            lead = max(pad, settings.stream_join_lead_frames)
+            blend, search = settings.tbdub_seam_blend_frames, settings.tbdub_seam_search_frames
+            cuts = pause_cuts(levels, frames, max(1, worker_count(), len(even)), limit, pad, settle, blend, lead=lead, search=search)
+            if cuts is None:
+                cuts = pause_cuts(levels, frames, max(1, worker_count(), len(even)), limit, pad, settle, blend, search=search)
+        except Exception as exc:
+            log.warning("span %d: joins not moved to pauses: %s", span.index, str(exc)[-200:])
+            return None
+        if cuts is None:
+            return None
+        edges = [0, *cuts, frames]
+        spoken = sorted(v for v in levels[:frames] if v > 0)
+        quiet = .1 * spoken[len(spoken) // 2] if spoken else 0.0
+        after = max(pad, search)
+        for i, cut in enumerate(cuts, start=1):
+            if max(levels[cut:cut + max(blend, search)] or [0.0]) <= quiet:
+                self.quiet_joins.add((span.index, i))
+        windows = []
+        for a, b in zip(edges, edges[1:]):
+            s, e = span.start + a / FPS, (span.end if b == frames else span.start + b / FPS)
+            # A window that starts inside a pause renders a closed mouth there, while the
+            # window before it, coming out of speech, holds the mouth slightly open. Starting
+            # back in the speech before the pause brings both to the pause the same way.
+            before = pad
+            if a:
+                loud = next((f for f in range(a - 1, max(-1, a - 61), -1) if levels[f] > quiet), None)
+                room = limit - (b - a) - (pad if b < frames else settle)
+                before = max(pad, min(a, room, lead, pad if loud is None else a - loud + 12))
+            windows.append((s, e, max(span.start, s - before / FPS), min(span.end, e + after / FPS)))
+        return windows
 
     def _render_span(self, span: Span, span_audio: Path, next_index: int, settle_end: float | None = None) -> int:
         """Render the span in windows of `self.window` seconds with `self.overlap`
         context on both sides; publish each window's core as soon as it exists."""
         from .lipsync import prepare as prepare_window
 
-        windows = render_windows(span, self.window, self.overlap, self.backend)
+        windows = render_windows(span, self._window(span, settle_end), self.overlap, self.backend)
+        if self.backend == 'tbdub' and settings.stream_window_fit_renderers and settings.stream_join_at_pauses:
+            windows = self._pause_windows(span, span_audio, settle_end) or windows
         if self.backend == 'tbdub' and settle_end is not None and settle_end > span.end:
             # Render the last window through the settling frames (its core still ends with the speech).
             s, e, left, _ = windows[-1]
@@ -577,6 +750,11 @@ class StreamJob:
             merged: dict[str, Any] = {**self.quality_overrides, "preserve_texture": True, "face_track_source": str(self.input), "face_track_offset_frames": int(round(left * FPS))}
             if span.speaker in self.faces:
                 merged["face_track_identity"] = self.faces[span.speaker]
+            if self.backend == 'tbdub' and settings.tbdub_span_paste_mode:
+                # Every window of the span composites the same way: decided on the
+                # speaker's movement over the whole span, not over each window.
+                merged["paste_decision_offset_frames"] = int(round(windows[0][2] * FPS))
+                merged["paste_decision_frames"] = int(round((windows[-1][3] - windows[0][2]) * FPS))
             if self.steps is not None:
                 merged["num_inference_steps"] = self.steps
             return merged
@@ -615,7 +793,7 @@ class StreamJob:
         cached = [_cached_output(p, f) for p, f in zip(parts, fingerprints)]
         if self.backend == 'tbdub':
             span_started = time.perf_counter()
-            from concurrent.futures import ThreadPoolExecutor
+            from ..gpu_sets import JobPool as ThreadPoolExecutor
             from ._lipsync.tbdub_client import worker_count
             result = self._parallel_tbdub_windows(span, span_audio, next_index, windows,
                                                   parts, cached, fingerprints, cut, overrides)
@@ -661,7 +839,7 @@ class StreamJob:
                         request_overrides["fade_in_frames"] = settings.tbdub_fade_in_frames
                     from . import render_review
                     audit = render_review.render(lipsync.run, self.backend, source, sound, rendered,
-                        request_overrides, quality=self.options.get("translation_profile") == "quality")
+                        request_overrides, quality=self.options.get("translation_profile") == "quality", retries=settings.tbdub_automatic_retakes)
                     render_seconds = time.perf_counter() - started
                     audit_path = rendered.with_suffix(".quality.json")
                     audit = json.loads(audit_path.read_text()) if audit_path.exists() else None
@@ -706,7 +884,7 @@ class StreamJob:
         carry stays sequential inside that request. Face-tail dependencies and
         cache commits are handled only by this thread, in presentation order.
         """
-        from concurrent.futures import ThreadPoolExecutor
+        from ..gpu_sets import JobPool as ThreadPoolExecutor
         from . import render_review
         from ._lipsync.tbdub_client import first_takes, renderer_session, spare_renderer_session, worker_count
         workers = max(1, worker_count())
@@ -727,11 +905,14 @@ class StreamJob:
             # Frames past the core: the next window cross-fades from them; after the last
             # window they are the face settling back to the original.
             trail = round((right-e)*FPS)
-            opts['trail_frames'] = max(0, min(settings.tbdub_seam_blend_frames, trail) if i+1 < len(windows) else trail)
+            opts['trail_frames'] = max(0, min(max(settings.tbdub_seam_blend_frames, settings.tbdub_seam_search_frames), trail) if i+1 < len(windows) else trail)
+            if i and settings.tbdub_split_seam and not settings.tbdub_automatic_retakes:
+                opts['head_frames'] = settings.tbdub_seam_blend_frames
             output = self.root / f'rendered-{span.index:03d}-{i:03d}.mp4'
             with renderer_session(leased=lambda: settle(i)):
                 audit = render_review.render(lipsync.run, 'tbdub', source, sound, output, opts,
-                    quality=self.options.get('translation_profile') == 'quality', spare=spare_renderer_session)
+                    quality=self.options.get('translation_profile') == 'quality', retries=settings.tbdub_automatic_retakes,
+                    spare=spare_renderer_session if settings.tbdub_automatic_retakes else None)
             return audit, time.perf_counter()-prepared, prepared-began
 
         def assemble_one(i, render, before):
@@ -747,11 +928,25 @@ class StreamJob:
             s, e, _, _ = windows[i]
             part = parts[i]
             rendered = self.root / f'rendered-{span.index:03d}-{i:03d}.mp4'
-            run_ffmpeg(['-i', rendered, '-an', '-c:v', 'copy', '-movflags', '+faststart', part])
+            head = rendered.with_name(rendered.stem+'.head.mp4')
+            split = bool((audit or {}).get('head_frames')) and head.is_file()
+            seam_report = None
+            if split:
+                # Only the head is decoded, blended and encoded again; the rest is copied.
+                seam_report = self._blend_seam(head, span.index, i, previous)
+                listing = rendered.with_suffix('.join.txt')
+                listing.write_text(f"file '{head.name}'\nfile '{rendered.name}'\n")
+                run_ffmpeg(['-f', 'concat', '-safe', '1', '-i', listing, '-an', '-c:v', 'copy', '-movflags', '+faststart', part])
+                listing.unlink(missing_ok=True)
+                if seam_report is not None:
+                    seam_report = {**seam_report, 'window_frames_copied_unchanged': round(duration(rendered)*FPS)}
+            else:
+                run_ffmpeg(['-i', rendered, '-an', '-c:v', 'copy', '-movflags', '+faststart', part])
             if abs(duration(part)-(e-s)) > .5/FPS:
                 raise RuntimeError('Renderer did not export the requested core frames')
             tail_report = self._layer_tail(part, s, e, (audit or {}).get('roi'))
-            seam_report = self._blend_seam(part, span.index, i, previous)
+            if not split:
+                seam_report = self._blend_seam(part, span.index, i, previous)
             return tail_report, seam_report
 
         futures = {}
@@ -828,9 +1023,27 @@ class StreamJob:
         index = 0
         cursor = 0.0
         tts_seconds = 0.0
-        from concurrent.futures import ThreadPoolExecutor
+        from ..gpu_sets import JobPool as ThreadPoolExecutor
 
         reference_hash = digest(reference_audio)
+
+        # The passthrough pieces between and after the speech depend only on the
+        # source: cut them while speech and rendering run, the same cuts as before.
+        def cut_gap(start, end):
+            name = f"gapcut-{round(start*FPS):06d}-{round(end*FPS):06d}"
+            clip, sound = self.root / f"{name}.mp4", self.root / f"{name}.wav"
+            _cut_frames(self.input, start, end, self.total, clip)
+            _cut_audio(original_audio, start, end - start, sound, rate=48000)
+            return clip, sound
+        gap_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="stream-gap")
+        edge = spans[0].end if spans else 0.0
+        for later in [*spans[1:], None]:
+            start, end = edge, (later.start if later is not None else self.total)
+            if spans and end - start >= 1.0 / FPS:
+                self.gaps_ahead[(start, end)] = gap_pool.submit(cut_gap, start, end)
+            if later is not None:
+                edge = later.end
+        gap_pool.shutdown(wait=False)
 
         def synthesize(span: Span) -> tuple[Path, float]:
             self._check_cancel()
@@ -873,7 +1086,7 @@ class StreamJob:
                             settle_end = min(settle_end,later.start)
                             break
                     # Stay within the renderer's limit, including history.
-                    left = render_windows(span,self.window,self.overlap,self.backend)[-1][2]
+                    left = render_windows(span,self._window(span,settle_end),self.overlap,self.backend)[-1][2]
                     settle_end = min(settle_end,left+450/FPS)
                     self.hold_tail = hold and settle_end >= video_end
                 index = self._render_span(span, span_audio, index, settle_end)

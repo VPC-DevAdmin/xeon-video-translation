@@ -15,6 +15,7 @@ import re
 import subprocess
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -387,6 +388,7 @@ def synthesize(
 
 _xtts = None
 _xtts_lock = Lock()
+_xtts_inference_lock = Lock()
 
 
 def _get_xtts():
@@ -1388,6 +1390,7 @@ def _synthesize_per_segment(
             def generate_take(value, destination=None, *, natural_duration=False):
                 destination = destination or path
                 spoken = speech_candidates.spell_codes(speech_candidates.spoken_text(value, options.get("pronunciations", {})), target_language)
+                spoken = speech_candidates.english_numbers(spoken, target_language)
                 if backend == "xtts":
                     extra = {"voice": voice} if voice else {}
                     if take_speed["value"]:
@@ -1400,7 +1403,7 @@ def _synthesize_per_segment(
                                   style=speech_style,
                                   conditioning=options.get("voice_conditioning", "cross_lingual"), reference_text=segment_ref_text)
                 elif backend == "moss":
-                    from .tts_moss import synthesize as generate_moss, urls as moss_urls
+                    from .tts_moss import synthesize as generate_moss, synthesize_many as generate_moss_many, urls as moss_urls
                     if bank_enabled:
                         target = None if natural_duration else _moss_duration_target(segment, spoken, match_timing, pace_floor=pace["floor"])
                         key = hashlib.sha256(json.dumps([cache_key, spoken, target, speech_candidates.ASR_REVISION,
@@ -1411,11 +1414,19 @@ def _synthesize_per_segment(
                             retry_target = target if repair_delivery else None if retry else target
                             return generate_moss(delivery, target_language, segment_ref, out,
                                 style='conversational' if repair_delivery else speech_style, target_seconds=retry_target, seed=seed)
+                        def candidates(value, takes, *, repair_delivery=False, ahead=None):
+                            # The same request as `candidate`, for takes that differ only in seed.
+                            retry = takes[0][0] >= (settings.tts_quality_candidates if quality_profile else 1)
+                            delivery = speech_candidates.articulated_text(value) if retry and not repair_delivery else value
+                            retry_target = target if repair_delivery else None if retry else target
+                            return generate_moss_many(delivery, target_language, segment_ref, [(out, seed) for _, out, seed in takes],
+                                style='conversational' if repair_delivery else speech_style, target_seconds=retry_target, ahead=ahead)
                         try:
                             report = speech_candidates.select(cache / "speech-candidates", key, destination, spoken, target_language,
                                 segment_ref, candidate, lambda p: score_take(p, _probe_duration(p), available, 1.), quality=quality_profile, review=review,
                                 evaluate=evaluate_quality if automatic_quality else None,
-                                parallel=len(moss_urls()))
+                                parallel=len(moss_urls()),
+                                generate_many=candidates if settings.tts_moss_batch_takes else None)
                         except RuntimeError as exc:
                             raise TTSError(str(exc)) from exc
                         bank_reports[digest(destination)] = report
@@ -1755,7 +1766,7 @@ def _synthesize_per_segment(
         lines = list(enumerate(translation_segments))
         at_once = min(len(lines), _parallel_lines(bank_enabled))
         if at_once > 1:
-            from concurrent.futures import ThreadPoolExecutor
+            from ..gpu_sets import JobPool as ThreadPoolExecutor
             with ThreadPoolExecutor(at_once, thread_name_prefix="speech-line") as pool:
                 spoken = list(pool.map(lambda line: speak_line(*line), lines))
         else:
@@ -2147,15 +2158,17 @@ def _xtts_to_file(
 ) -> None:
     """Single XTTS call that writes to `output`."""
     tts = _get_xtts()
-    tts.tts_to_file(
-        text=text,
-        **({"speaker": voice} if voice else {"speaker_wav": str(reference_audio)}),
-        language=language,
-        file_path=str(output),
-        **({"speed": float(speed)} if speed else {}),
-    )
-    if not output.exists() or output.stat().st_size == 0:
-        raise TTSError(f"XTTS produced no output at {output}")
+    # One model in this process: jobs running side by side take turns on it.
+    with _xtts_inference_lock:
+        tts.tts_to_file(
+            text=text,
+            **({"speaker": voice} if voice else {"speaker_wav": str(reference_audio)}),
+            language=language,
+            file_path=str(output),
+            **({"speed": float(speed)} if speed else {}),
+        )
+        if not output.exists() or output.stat().st_size == 0:
+            raise TTSError(f"XTTS produced no output at {output}")
 
 
 def _synthesize_whole(
@@ -2460,23 +2473,37 @@ _PERCENT_WORDS = {"es": "por ciento", "pt": "por cento", "it": "percento", "fr":
                   "de": "prozent", "en": "percent", "nl": "procent", "pl": "procent"}
 
 
+@lru_cache(maxsize=64)
+def _number_language(language: str | None) -> str | None:
+    """`language` when its numbers can be spelled out in it, else None."""
+    lang = (language or "").lower()
+    try:
+        from num2words import num2words
+        num2words(21, lang=lang)
+        return lang
+    except Exception:
+        return None
+
+
 def _spell_numbers(text: str, language: str | None) -> str:
     """Digits and % as words in `language`, so "88" in the text matches a spoken
     "ochenta y ocho" that the recognizer may write either way."""
     import re
 
     lang = (language or "").lower()
-    text = text.replace("%", f" {_PERCENT_WORDS[lang]} " if lang in _PERCENT_WORDS else " ")
     try:
         from num2words import num2words
     except ImportError:
-        return text
+        return text.replace("%", f" {_PERCENT_WORDS[lang]} " if lang in _PERCENT_WORDS else " ")
+    # A language whose numbers cannot be spelled here has them in English, like a product name.
+    spelled = _number_language(lang) or "en"
+    text = text.replace("%", f" {_PERCENT_WORDS[lang]} " if lang in _PERCENT_WORDS else " percent " if spelled != lang else " ")
 
     def spell(match):
         raw = match.group(0)
         try:
             value = float(raw.replace(",", ".")) if re.search(r"[.,]\d", raw) else int(raw)
-            return f" {num2words(value, lang=lang or 'en')} "
+            return f" {num2words(value, lang=spelled)} "
         except Exception:
             return raw
 
