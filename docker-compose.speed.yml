@@ -19,7 +19,7 @@ services:
       TRANSFORMERS_OFFLINE: "1"
       TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
       TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
-      TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+      TBDUB_VARIANT: ${TBDUB_VARIANT:-student}
       TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
       TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
       TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/0  # one per renderer: a shared folder crashed a renderer loading while another wrote
@@ -54,7 +54,7 @@ services:
       TRANSFORMERS_OFFLINE: "1"
       TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
       TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
-      TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+      TBDUB_VARIANT: ${TBDUB_VARIANT:-student}
       TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
       TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
       TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/2  # one per renderer: a shared folder crashed a renderer loading while another wrote
@@ -89,7 +89,7 @@ services:
       TRANSFORMERS_OFFLINE: "1"
       TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
       TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
-      TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+      TBDUB_VARIANT: ${TBDUB_VARIANT:-student}
       TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
       TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
       TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/7  # one per renderer: a shared folder crashed a renderer loading while another wrote
@@ -271,7 +271,7 @@ services:
       TRANSFORMERS_OFFLINE: "1"
       TBDUB_CACHE_MB: ${TBDUB_CACHE_MB:-512}
       TBDUB_ENCODER: ${TBDUB_ENCODER:-legacy}
-      TBDUB_VARIANT: ${TBDUB_VARIANT:-teacher}
+      TBDUB_VARIANT: ${TBDUB_VARIANT:-student}
       TBDUB_TEACHER_STEPS: ${TBDUB_TEACHER_STEPS:-16}
       TBDUB_COMPILE: ${TBDUB_COMPILE:-1}
       TORCHINDUCTOR_CACHE_DIR: /models/cache/tbdub-inductor/6  # one per renderer: a shared folder crashed a renderer loading while another wrote
@@ -452,9 +452,9 @@ services:
       STREAM_WINDOW_FIT_RENDERERS: ${STREAM_WINDOW_FIT_RENDERERS:-true}
       TBDUB_SPAN_PASTE_MODE: ${TBDUB_SPAN_PASTE_MODE:-true}
       TBDUB_SPLIT_SEAM: ${TBDUB_SPLIT_SEAM:-false}
-      STREAM_JOIN_AT_PAUSES: ${STREAM_JOIN_AT_PAUSES:-false}
+      STREAM_JOIN_AT_PAUSES: ${STREAM_JOIN_AT_PAUSES:-true}
       # Frames over which one window cross-fades into the next, and the context
       # rendered either side of a window (which must cover those frames).
       TBDUB_SEAM_BLEND_FRAMES: ${TBDUB_SEAM_BLEND_FRAMES:-8}
-      TBDUB_SEAM_SEARCH_FRAMES: ${TBDUB_SEAM_SEARCH_FRAMES:-0}
+      TBDUB_SEAM_SEARCH_FRAMES: ${TBDUB_SEAM_SEARCH_FRAMES:-24}
       WINDOW_OVERLAP_SECONDS: ${WINDOW_OVERLAP_SECONDS:-0.4}
