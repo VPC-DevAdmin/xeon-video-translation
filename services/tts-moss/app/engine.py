@@ -8,8 +8,13 @@ import time
 POLICY='moss-tts-v1.5-cuda-v1'
 MODEL_REVISION='cdd3b911b1585e3f2dbc7775ef10f9926f58850a'
 CODEC_REVISION='3cd226ba2947efa357ef453bcad111b6eafba782'
-# Languages rendered and checked end to end here, of the 31 the model supports.
-LANGUAGES={'en':'English','es':'Spanish','fr':'French','de':'German','it':'Italian','pt':'Portuguese'}
+# Every language the model documents. Which of them a translation may use is decided
+# by the caller (the backend's own list of languages checked end to end).
+LANGUAGES={'en':'English','es':'Spanish','fr':'French','de':'German','it':'Italian','pt':'Portuguese',
+    'zh':'Chinese','yue':'Cantonese','ja':'Japanese','ko':'Korean','ru':'Russian','ar':'Arabic','cs':'Czech',
+    'da':'Danish','nl':'Dutch','fi':'Finnish','el':'Greek','he':'Hebrew','hi':'Hindi','hu':'Hungarian',
+    'mk':'Macedonian','ms':'Malay','fa':'Persian','pl':'Polish','ro':'Romanian','sw':'Swahili','sv':'Swedish',
+    'tl':'Tagalog','th':'Thai','tr':'Turkish','vi':'Vietnamese'}
 
 
 def validate(root,revision):
