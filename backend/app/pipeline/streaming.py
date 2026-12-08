@@ -704,9 +704,9 @@ class StreamJob:
             # Room for each window to start back in the speech before its pause.
             lead = max(pad, settings.stream_join_lead_frames)
             blend, search = settings.tbdub_seam_blend_frames, settings.tbdub_seam_search_frames
-            cuts = pause_cuts(levels, frames, max(1, worker_count()), limit, pad, settle, blend, lead=lead, search=search)
+            cuts = pause_cuts(levels, frames, max(1, worker_count(), len(even)), limit, pad, settle, blend, lead=lead, search=search)
             if cuts is None:
-                cuts = pause_cuts(levels, frames, max(1, worker_count()), limit, pad, settle, blend, search=search)
+                cuts = pause_cuts(levels, frames, max(1, worker_count(), len(even)), limit, pad, settle, blend, search=search)
         except Exception as exc:
             log.warning("span %d: joins not moved to pauses: %s", span.index, str(exc)[-200:])
             return None
@@ -793,7 +793,7 @@ class StreamJob:
         cached = [_cached_output(p, f) for p, f in zip(parts, fingerprints)]
         if self.backend == 'tbdub':
             span_started = time.perf_counter()
-            from concurrent.futures import ThreadPoolExecutor
+            from ..gpu_sets import JobPool as ThreadPoolExecutor
             from ._lipsync.tbdub_client import worker_count
             result = self._parallel_tbdub_windows(span, span_audio, next_index, windows,
                                                   parts, cached, fingerprints, cut, overrides)
@@ -884,7 +884,7 @@ class StreamJob:
         carry stays sequential inside that request. Face-tail dependencies and
         cache commits are handled only by this thread, in presentation order.
         """
-        from concurrent.futures import ThreadPoolExecutor
+        from ..gpu_sets import JobPool as ThreadPoolExecutor
         from . import render_review
         from ._lipsync.tbdub_client import first_takes, renderer_session, spare_renderer_session, worker_count
         workers = max(1, worker_count())
@@ -1023,7 +1023,7 @@ class StreamJob:
         index = 0
         cursor = 0.0
         tts_seconds = 0.0
-        from concurrent.futures import ThreadPoolExecutor
+        from ..gpu_sets import JobPool as ThreadPoolExecutor
 
         reference_hash = digest(reference_audio)
 

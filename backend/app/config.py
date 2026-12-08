@@ -235,6 +235,9 @@ class Settings(BaseSettings):
     # Comma-separated identical replicas. Empty retains the single service.
     # A line's initial takes are generated at once, one per replica.
     tts_moss_urls: str = ""
+    # Above zero: renderer and voice replicas are divided into sets of this many, one set
+    # per job, and as many jobs run at once as there are sets (see gpu_sets.py).
+    stream_gpu_set_size: int = Field(0, ge=0, le=8)
     # Make a line's takes in one pass on one replica, and start its extra attempts
     # before they are known to be needed. Takes made together are different draws
     # from the same seeds made singly (the model rounds differently at a batch).

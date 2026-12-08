@@ -342,7 +342,9 @@ async def run_pipeline(state: JobState, input_path: Path) -> None:
         and bool(settings.latentsync_fast_service_url)
     )
     lane = "batch" if (backend == "latentsync" and not dedicated_fast) or (backend == "tbdub" and state.mode == "quality") else "fast"
-    sem = _lanes.setdefault(lane, asyncio.Semaphore(1))
+    from .. import gpu_sets
+    # Fast jobs each hold their own set of GPU replicas, so one may run per set.
+    sem = _lanes.setdefault(lane, asyncio.Semaphore(gpu_sets.count() if lane == "fast" else 1))
     _tasks[state.job_id] = asyncio.current_task()
     _cancel_signals[state.job_id] = threading.Event()
     try:
@@ -1161,8 +1163,12 @@ async def _run_stage_stream(state: JobState, queue: EventLog, input_path: Path) 
             tts_backend=state.tts_backend, options={"translation_profile": "quality" if state.mode == "quality" else "fast", **state.options}, emit=emit,
             cancel=_cancel_signals.get(state.job_id), quality_overrides=state.lipsync_quality,
             reuse_reviewed_speech=state.reuse_reviewed_speech)
-        return job.run(reference_audio=_voice_reference(state.job_id),
-                       original_audio=_voice_reference(state.job_id))
+        from .. import gpu_sets
+        with gpu_sets.lease() as held:
+            if held is not None:
+                log.info("job %s holds renderers %s and voices %s", state.job_id, ",".join(held[0]), ",".join(held[1]))
+            return job.run(reference_audio=_voice_reference(state.job_id),
+                           original_audio=_voice_reference(state.job_id))
 
     try:
         result = await blocking_call(_do)

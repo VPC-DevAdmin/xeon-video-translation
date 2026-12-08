@@ -17,12 +17,16 @@ POLICY = 'moss-tts-v1.5-cuda-v1'
 REVISION = 'cdd3b911b1585e3f2dbc7775ef10f9926f58850a'
 
 
-_replicas = None
+_replicas = {}
 _replicas_lock = threading.Lock()
 
 
 def urls():
     """Identical replicas of the voice service; the single service when none are listed."""
+    from .. import gpu_sets
+    held = gpu_sets.current()
+    if held is not None:
+        return list(held[1])
     listed = [value.strip().rstrip('/') for value in settings.tts_moss_urls.split(',') if value.strip()]
     return listed or [settings.tts_moss_url.rstrip('/')]
 
@@ -83,11 +87,11 @@ class _Replicas:
 
 @contextmanager
 def _replica(ahead=None):
-    global _replicas
     with _replicas_lock:
-        if _replicas is None or _replicas[0] != urls():
-            _replicas = (urls(), _Replicas(urls()))
-        pool = _replicas[1]
+        listed = tuple(urls())
+        pool = _replicas.get(listed)
+        if pool is None:
+            pool = _replicas[listed] = _Replicas(listed)
     url = pool.take(ahead)
     try:
         yield url

@@ -40,7 +40,7 @@ def render(run, backend, source, audio, output, overrides, *, quality, retries=1
     output.with_suffix(".quality.json").unlink(missing_ok=True)
     early = None
     if backend == "tbdub" and quality and retries and spare is not None:
-        from concurrent.futures import ThreadPoolExecutor
+        from ..gpu_sets import JobPool as ThreadPoolExecutor
         path, _, options = _retake(run, backend, source, audio, output, overrides, 0)
         _discard(path)
         def alongside():

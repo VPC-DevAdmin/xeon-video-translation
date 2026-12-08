@@ -23,6 +23,10 @@ _local = threading.local()
 
 
 def endpoints():
+    from ... import gpu_sets
+    held = gpu_sets.current()
+    if held is not None:
+        return held[0]
     configured = settings.tbdub_service_urls or settings.tbdub_service_url
     urls = tuple(dict.fromkeys(url.strip().rstrip('/') for url in configured.split(',') if url.strip()))
     if not urls:

@@ -387,6 +387,7 @@ def synthesize(
 
 _xtts = None
 _xtts_lock = Lock()
+_xtts_inference_lock = Lock()
 
 
 def _get_xtts():
@@ -1763,7 +1764,7 @@ def _synthesize_per_segment(
         lines = list(enumerate(translation_segments))
         at_once = min(len(lines), _parallel_lines(bank_enabled))
         if at_once > 1:
-            from concurrent.futures import ThreadPoolExecutor
+            from ..gpu_sets import JobPool as ThreadPoolExecutor
             with ThreadPoolExecutor(at_once, thread_name_prefix="speech-line") as pool:
                 spoken = list(pool.map(lambda line: speak_line(*line), lines))
         else:
@@ -2155,15 +2156,17 @@ def _xtts_to_file(
 ) -> None:
     """Single XTTS call that writes to `output`."""
     tts = _get_xtts()
-    tts.tts_to_file(
-        text=text,
-        **({"speaker": voice} if voice else {"speaker_wav": str(reference_audio)}),
-        language=language,
-        file_path=str(output),
-        **({"speed": float(speed)} if speed else {}),
-    )
-    if not output.exists() or output.stat().st_size == 0:
-        raise TTSError(f"XTTS produced no output at {output}")
+    # One model in this process: jobs running side by side take turns on it.
+    with _xtts_inference_lock:
+        tts.tts_to_file(
+            text=text,
+            **({"speaker": voice} if voice else {"speaker_wav": str(reference_audio)}),
+            language=language,
+            file_path=str(output),
+            **({"speed": float(speed)} if speed else {}),
+        )
+        if not output.exists() or output.stat().st_size == 0:
+            raise TTSError(f"XTTS produced no output at {output}")
 
 
 def _synthesize_whole(
