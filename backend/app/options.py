@@ -102,8 +102,9 @@ def from_request(value):
 def quality_voice(backend, language, options):
     """Resolve automatic Quality requests only on the opted-in GPU host."""
     from .config import settings
+    from .pipeline import tts_moss
     if (backend in {None, "auto"} and settings.tts_speech_qc_enabled
-        and language.lower() in {"en", "es"} and options.get("translation_profile") == "quality"
+        and language.lower() in tts_moss.LANGUAGES and options.get("translation_profile") == "quality"
         and not options.get("voice") and not options.get("speaker_voices")):
         return "moss"
     return backend

@@ -8,8 +8,8 @@ import time
 POLICY='moss-tts-v1.5-cuda-v1'
 MODEL_REVISION='cdd3b911b1585e3f2dbc7775ef10f9926f58850a'
 CODEC_REVISION='3cd226ba2947efa357ef453bcad111b6eafba782'
-# Expose languages tested here; broaden after fixtures are added.
-LANGUAGES={'en':'English','es':'Spanish'}
+# Languages rendered and checked end to end here, of the 31 the model supports.
+LANGUAGES={'en':'English','es':'Spanish','fr':'French','de':'German','it':'Italian','pt':'Portuguese'}
 
 
 def validate(root,revision):

@@ -131,7 +131,7 @@ def warm():
 def recognize(request: Request):
     try:
         path = checked_path(request.audio_path)
-        language = {"en": "English", "es": "Spanish"}[request.language]
+        language = {"en": "English", "es": "Spanish", "fr": "French", "de": "German", "it": "Italian", "pt": "Portuguese"}[request.language]
         import soundfile as sf
         import torch
         import torchaudio.functional as audio_ops
