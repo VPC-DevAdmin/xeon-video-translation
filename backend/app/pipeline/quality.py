@@ -26,6 +26,16 @@ def issues(source, translated, glossary=None):
     return found
 
 
+def stray_script(text, language):
+    """True when a translation into a language that does not use Chinese characters
+    contains some: the translation model occasionally slips into Chinese mid-sentence."""
+    import unicodedata
+    if (language or "").lower() in {"zh", "yue", "ja", "ko"}:
+        return False
+    return any("CJK" in unicodedata.name(c, "") or "HIRAGANA" in unicodedata.name(c, "") or "KATAKANA" in unicodedata.name(c, "")
+               for c in text)
+
+
 def rewrite(text, source, language, seconds, glossary=None):
     from .translate import char_budget
 

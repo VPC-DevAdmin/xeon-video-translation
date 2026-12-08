@@ -208,7 +208,25 @@ def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
 
 def apply_face_tail(video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi=None, fade=True, blend_mouth=False, blend_frames=None):
     with renderer_session() as url:
-        return _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade, blend_mouth, blend_frames)
+        try:
+            return _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade, blend_mouth, blend_frames)
+        except LipsyncError as exc:
+            if 'layering failed' not in str(exc):
+                raise
+            # The renderer process died mid-request (seen once: a fault inside the GPU
+            # driver library). Its container restarts by itself; wait for it and try once more.
+            deadline = time.monotonic() + 180
+            while time.monotonic() < deadline:
+                time.sleep(5)
+                try:
+                    with urllib.request.urlopen(url+'/ready', timeout=10) as response:
+                        if _valid_worker(json.load(response)):
+                            break
+                except (OSError, ValueError):
+                    continue
+            else:
+                raise
+            return _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade, blend_mouth, blend_frames)
 
 
 def _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade=True, blend_mouth=False, blend_frames=None):

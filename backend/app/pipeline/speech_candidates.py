@@ -72,7 +72,9 @@ def spell_codes(text, language):
         last = say(int(tail)) if int(tail) >= 10 else f"{say(0)} {say(int(tail))}"
         return f"{letters} {say(int(head))} {last}"
 
-    return re.sub(r"(?<![\w])([A-Za-z]{1,4})[- ]?(\d{3,4})(?!\d)", code, text)
+    # Latin letters and digits only at the edges: in Chinese or Japanese a code sits
+    # directly against the characters around it ("的XE7740伺服器").
+    return re.sub(r"(?<![A-Za-z0-9])([A-Za-z]{1,4})[- ]?(\d{3,4})(?!\d)", code, text)
 
 
 def normalized(text, language):
@@ -100,6 +102,11 @@ def accept_near(verification, expected, language):
     if verification.get("passed") is True:
         return verification
     ratio = closeness(expected, verification["qwen"]["text"], language)
+    if language not in FIRST_LANGUAGES:
+        # Outside the languages this was built on, names, loanwords and numerals are
+        # written in either of two scripts and the two recognizers choose differently
+        # ("सर्वर" / "Server"). Either of them hearing nearly the script is enough.
+        ratio = max(ratio, closeness(expected, (verification.get("whisper") or {}).get("text", ""), language))
     if ratio < settings.tts_near_match_ratio:
         return verification
     return {**verification, "passed": True, "review_required": True, "reason": "near_match", "closeness": round(ratio, 4)}
@@ -119,19 +126,39 @@ def recognize(path, language):
     return result
 
 
+FIRST_LANGUAGES = {"en", "es", "fr", "de", "it", "pt"}
+QWEN_LANGUAGES = {"en", "es", "fr", "de", "it", "pt", "zh", "yue", "ja", "ko", "ru", "ar", "cs", "da", "nl", "fi", "el",
+                  "hi", "hu", "mk", "ms", "fa", "pl", "ro", "sv", "tl", "th", "tr", "vi"}
+
+
+def english_numbers(text, language):
+    """Numbers as English words, for a language this cannot spell numbers in: the
+    voice then says them the way it says a product name, and the script and what
+    the recognizers hear compare on the same words."""
+    from .tts import _number_language, _spell_numbers
+    return text if _number_language(language) else _spell_numbers(text, language)
+
+
 def verify(path, language, expected):
     """No fuzzy matching, expected-text ASR hints, or confidence-free edits."""
     from .transcribe import _get_model
-    qwen = recognize(path, language)
+    # Whisper writes Chinese in either script unless told which; this names the
+    # script, not the words expected.
+    script = {"zh": "以下是普通话的句子。", "yue": "以下係廣東話嘅句子。"}.get(language)
     segments, _ = _get_model().transcribe(str(path), language=language, beam_size=5,
-        word_timestamps=True, vad_filter=False, condition_on_previous_text=False)
+        word_timestamps=True, vad_filter=False, condition_on_previous_text=False,
+        **({"initial_prompt": script} if script else {}))
     segments = list(segments)
     words = [w for s in segments for w in (getattr(s, "words", None) or [])]
     whisper_text = " ".join(s.text for s in segments)
+    # Hebrew and Swahili are outside the first recognizer's languages: Whisper is
+    # then the only listener, and every such take is marked for review.
+    single = language not in QWEN_LANGUAGES
+    qwen = {"text": whisper_text, "words": [], "recognizer": "whisper"} if single else recognize(path, language)
     expected_norm = normalized(expected, language)
     qwen_match = bool(expected_norm) and normalized(qwen["text"], language) == expected_norm
     whisper_match = bool(expected_norm) and normalized(whisper_text, language) == expected_norm
-    confident_conflict = not whisper_match and bool(words) and all(getattr(w, "probability", 0) >= .8 for w in words)
+    confident_conflict = not single and not whisper_match and bool(words) and all(getattr(w, "probability", 0) >= .8 for w in words)
     # Both recognizers matching is strongest. A complete independent Qwen match
     # also passes when Whisper is unsure, with the disagreement exposed for review.
     passed = qwen_match and not confident_conflict
@@ -139,7 +166,7 @@ def verify(path, language, expected):
             "whisper": {"text": whisper_text, "matched": whisper_match,
                         "words": [{"text": w.word, "start": w.start, "end": w.end,
                                    "probability": getattr(w, "probability", 0)} for w in words]},
-            "review_required": passed and not whisper_match,
+            "review_required": passed and (single or not whisper_match),
             "reason": "complete_match" if passed else "content_mismatch"}
 
 

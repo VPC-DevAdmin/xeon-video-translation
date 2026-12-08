@@ -11,7 +11,9 @@ import urllib.error
 import urllib.request
 from ..config import settings
 
-LANGUAGES = {'en', 'es', 'fr', 'de', 'it', 'pt'}
+# Every language the model documents (services/tts-moss/app/engine.py names them).
+LANGUAGES = {'en', 'es', 'fr', 'de', 'it', 'pt', 'zh', 'yue', 'ja', 'ko', 'ru', 'ar', 'cs', 'da', 'nl', 'fi', 'el',
+             'he', 'hi', 'hu', 'mk', 'ms', 'fa', 'pl', 'ro', 'sw', 'sv', 'tl', 'th', 'tr', 'vi'}
 CODEC_REVISION = '3cd226ba2947efa357ef453bcad111b6eafba782'
 POLICY = 'moss-tts-v1.5-cuda-v1'
 REVISION = 'cdd3b911b1585e3f2dbc7775ef10f9926f58850a'

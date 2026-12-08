@@ -15,6 +15,7 @@ import re
 import subprocess
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -1389,6 +1390,7 @@ def _synthesize_per_segment(
             def generate_take(value, destination=None, *, natural_duration=False):
                 destination = destination or path
                 spoken = speech_candidates.spell_codes(speech_candidates.spoken_text(value, options.get("pronunciations", {})), target_language)
+                spoken = speech_candidates.english_numbers(spoken, target_language)
                 if backend == "xtts":
                     extra = {"voice": voice} if voice else {}
                     if take_speed["value"]:
@@ -2471,23 +2473,37 @@ _PERCENT_WORDS = {"es": "por ciento", "pt": "por cento", "it": "percento", "fr":
                   "de": "prozent", "en": "percent", "nl": "procent", "pl": "procent"}
 
 
+@lru_cache(maxsize=64)
+def _number_language(language: str | None) -> str | None:
+    """`language` when its numbers can be spelled out in it, else None."""
+    lang = (language or "").lower()
+    try:
+        from num2words import num2words
+        num2words(21, lang=lang)
+        return lang
+    except Exception:
+        return None
+
+
 def _spell_numbers(text: str, language: str | None) -> str:
     """Digits and % as words in `language`, so "88" in the text matches a spoken
     "ochenta y ocho" that the recognizer may write either way."""
     import re
 
     lang = (language or "").lower()
-    text = text.replace("%", f" {_PERCENT_WORDS[lang]} " if lang in _PERCENT_WORDS else " ")
     try:
         from num2words import num2words
     except ImportError:
-        return text
+        return text.replace("%", f" {_PERCENT_WORDS[lang]} " if lang in _PERCENT_WORDS else " ")
+    # A language whose numbers cannot be spelled here has them in English, like a product name.
+    spelled = _number_language(lang) or "en"
+    text = text.replace("%", f" {_PERCENT_WORDS[lang]} " if lang in _PERCENT_WORDS else " percent " if spelled != lang else " ")
 
     def spell(match):
         raw = match.group(0)
         try:
             value = float(raw.replace(",", ".")) if re.search(r"[.,]\d", raw) else int(raw)
-            return f" {num2words(value, lang=lang or 'en')} "
+            return f" {num2words(value, lang=spelled)} "
         except Exception:
             return raw
 
