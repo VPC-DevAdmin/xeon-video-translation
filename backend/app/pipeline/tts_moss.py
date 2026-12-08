@@ -10,10 +10,14 @@ import time
 import urllib.error
 import urllib.request
 from ..config import settings
+from . import tts_maya
 
 # Every language the model documents (services/tts-moss/app/engine.py names them).
-LANGUAGES = {'en', 'es', 'fr', 'de', 'it', 'pt', 'zh', 'yue', 'ja', 'ko', 'ru', 'ar', 'cs', 'da', 'nl', 'fi', 'el',
-             'he', 'hi', 'hu', 'mk', 'ms', 'fa', 'pl', 'ro', 'sw', 'sv', 'tl', 'th', 'tr', 'vi'}
+MOSS_LANGUAGES = {'en', 'es', 'fr', 'de', 'it', 'pt', 'zh', 'yue', 'ja', 'ko', 'ru', 'ar', 'cs', 'da', 'nl', 'fi', 'el',
+                  'he', 'hi', 'hu', 'mk', 'ms', 'fa', 'pl', 'ro', 'sw', 'sv', 'tl', 'th', 'tr', 'vi'}
+# The languages of the quality voice path: these, and the ones the maya2 service speaks.
+# A line in one of the latter goes there (it has no style control; pace is fitted afterwards).
+LANGUAGES = MOSS_LANGUAGES | tts_maya.languages()
 CODEC_REVISION = '3cd226ba2947efa357ef453bcad111b6eafba782'
 POLICY = 'moss-tts-v1.5-cuda-v1'
 REVISION = 'cdd3b911b1585e3f2dbc7775ef10f9926f58850a'
@@ -102,6 +106,8 @@ def _replica(ahead=None):
 
 
 def synthesize(text, language, reference, output, *, style='neutral', target_seconds=None, seed=None):
+    if language in tts_maya.languages():
+        return tts_maya.synthesize(text, language, reference, output, target_seconds=target_seconds, seed=seed)
     payload = {'text':text, 'language':language, 'reference_path':str(reference),
                'output_path':str(output), 'style':style, 'target_seconds':target_seconds,
                'seed':secrets.randbelow(2**31) if seed is None else seed}
@@ -134,6 +140,11 @@ def synthesize_many(text, language, reference, takes, *, style='neutral', target
     `takes` is [(output, seed)]. Returns their reports in order, or None when the
     request was made ahead and withdrawn before it reached a replica.
     """
+    if language in tts_maya.languages():
+        # No replica to wait for, and a take costs a second: made ahead unless already given up.
+        if ahead is not None and ahead.dropped.is_set():
+            return None
+        return tts_maya.synthesize_many(text, language, reference, takes, target_seconds=target_seconds)
     payload = {'text':text, 'language':language, 'reference_path':str(reference), 'style':style,
                'target_seconds':target_seconds,
                'takes':[{'seed':seed, 'output_path':str(output)} for output, seed in takes]}

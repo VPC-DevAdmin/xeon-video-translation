@@ -1,6 +1,7 @@
 """Shared-volume client for the CUDA-only TBDub Student renderer."""
 import json
 import urllib.error
+import http.client
 import urllib.request
 from contextlib import contextmanager
 from functools import lru_cache
@@ -172,6 +173,20 @@ def spare_renderer_session():
         available.put(url)
 
 
+def _await_worker(url, seconds=180):
+    """True once a renderer that dropped a request answers as the frozen model again."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        time.sleep(5)
+        try:
+            with urllib.request.urlopen(url+'/ready', timeout=10) as response:
+                if _valid_worker(json.load(response)):
+                    return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
 def run(video_in,audio_in,output_path,progress=None,quality_overrides=None):
     with renderer_session() as url:
         return _run(url,video_in,audio_in,output_path,progress,quality_overrides)
@@ -183,15 +198,20 @@ def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
         value=(quality_overrides or {}).get(key)
         if value is not None: payload[key]=value
     req=urllib.request.Request(url+'/lipsync',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
-    try:
-        with urllib.request.urlopen(req,timeout=settings.tbdub_timeout_seconds) as response:
-            result=json.load(response)
-    except urllib.error.HTTPError as exc:
-        try: detail=json.load(exc).get('detail')
-        except Exception: detail=exc.reason
-        raise LipsyncError(f'TBDub rejected render (HTTP {exc.code}): {detail}') from exc
-    except urllib.error.URLError as exc:
-        raise LipsyncError(f'TBDub GPU service unavailable: {exc.reason}') from exc
+    for attempt in (0, 1):
+        try:
+            with urllib.request.urlopen(req,timeout=settings.tbdub_timeout_seconds) as response:
+                result=json.load(response)
+            break
+        except urllib.error.HTTPError as exc:
+            try: detail=json.load(exc).get('detail')
+            except Exception: detail=exc.reason
+            raise LipsyncError(f'TBDub rejected render (HTTP {exc.code}): {detail}') from exc
+        except (urllib.error.URLError, http.client.HTTPException, ConnectionError) as exc:
+            # The renderer process died mid-render (seen: "double free or corruption" in
+            # native code). Its container restarts by itself; wait for it and render once more.
+            if attempt or isinstance(getattr(exc, 'reason', None), TimeoutError) or not _await_worker(url):
+                raise LipsyncError(f'TBDub GPU service unavailable: {getattr(exc, "reason", exc)}') from exc
     if result.get('status')!='ok' or not output_path.is_file() or output_path.stat().st_size==0:
         raise LipsyncError('TBDub did not produce a complete output file')
     report = result.get('report', {})
@@ -215,16 +235,7 @@ def apply_face_tail(video, patch, output, roi, start_frame, patch_start_frame, f
                 raise
             # The renderer process died mid-request (seen once: a fault inside the GPU
             # driver library). Its container restarts by itself; wait for it and try once more.
-            deadline = time.monotonic() + 180
-            while time.monotonic() < deadline:
-                time.sleep(5)
-                try:
-                    with urllib.request.urlopen(url+'/ready', timeout=10) as response:
-                        if _valid_worker(json.load(response)):
-                            break
-                except (OSError, ValueError):
-                    continue
-            else:
+            if not _await_worker(url):
                 raise
             return _apply_face_tail(url, video, patch, output, roi, start_frame, patch_start_frame, frames, primary_roi, fade, blend_mouth, blend_frames)
 

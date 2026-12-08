@@ -212,7 +212,8 @@ _LLM_SYSTEM = (
 # Languages written in another script. Left alone, the model spells a brand or a
 # model code out in that script ("डेल", "एक्सई7740"); the voice then mangles it and the
 # recognizers, which write such names in Latin letters, can never match the script.
-_OTHER_SCRIPTS = {"zh", "yue", "ja", "ko", "ru", "ar", "el", "he", "hi", "mk", "fa", "th"}
+_OTHER_SCRIPTS = {"zh", "yue", "ja", "ko", "ru", "ar", "el", "he", "hi", "mk", "fa", "th",
+                  "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "or", "as"}
 _KEEP_NAMES = (
     " Write brand names, product names, acronyms and model codes exactly as they are in the "
     "source, in Latin letters and digits; do not transliterate or translate them."

@@ -1,0 +1,16 @@
+# maya2-native (Apache-2.0): cloned-voice speech for Indian languages. The engine pins torch 2.8.0.
+FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
+# gcc: the engine compiles its kernels when it loads.
+RUN apt-get update && apt-get install -y --no-install-recommends git libsndfile1 gcc libc6-dev && rm -rf /var/lib/apt/lists/*
+RUN pip install "maya3 @ git+https://github.com/MayaResearch/maya2-native@c6b376868e268551d065c4206193e96257bef4a1" \
+      fastapi==0.115.6 uvicorn==0.30.0 soundfile==0.14.0 \
+      --extra-index-url https://download.pytorch.org/whl/cu128
+# The base image's torchvision was built for its own torch and breaks transformers' imports; nothing here uses it.
+RUN pip uninstall -y torchvision
+# Weights, the Mimi codec and the ECAPA speaker encoder are read from a cache in the models volume; nothing is fetched.
+ENV HF_HOME=/models/maya2-hf HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 JOB_ARTIFACTS_DIR=/jobs \
+    MAYA_MODEL=maya-research/maya2-native MAYA_SEATS=8
+WORKDIR /app
+COPY app /app/app
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

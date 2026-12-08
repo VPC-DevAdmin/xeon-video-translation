@@ -435,6 +435,30 @@ services:
             - driver: nvidia
               device_ids: ["7"]
               capabilities: [gpu]
+  # The voice for Indian languages (maya2-native, Apache-2.0). One engine serves every job:
+  # it batches concurrent lines, speaks a sentence in under a second and holds about 9 GB.
+  tts-maya:
+    build:
+      context: ./services/tts-maya
+      dockerfile: Dockerfile.gpu
+    image: polyglot-demo/tts-maya:gpu
+    container_name: polyglot-tts-maya
+    restart: unless-stopped
+    volumes:
+      - ./services/tts-maya/app:/app/app:ro
+      - jobs:/jobs
+      - models:/models:ro
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+      JOB_ARTIFACTS_DIR: /jobs
+    shm_size: 8gb
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["6"]
+              capabilities: [gpu]
   # The first voice replica runs the same code as the others.
   tts-moss:
     volumes:
@@ -447,6 +471,10 @@ services:
       TTS_MOSS_URLS: http://tts-moss-3:8000,http://tts-moss-4:8000,http://tts-moss-5:8000,http://tts-moss-0:8000,http://tts-moss-2:8000,http://tts-moss-7:8000,http://tts-moss:8000
       TBDUB_SERVICE_URLS: http://lipsync-tbdub:8000,http://lipsync-tbdub-4:8000,http://lipsync-tbdub-5:8000,http://lipsync-tbdub-0:8000,http://lipsync-tbdub-2:8000,http://lipsync-tbdub-7:8000,http://lipsync-tbdub-6:8000
       STREAM_GPU_SET_SIZE: ${STREAM_GPU_SET_SIZE:-2}
+      # Languages spoken by the maya2 voice. Hindi stays with the MOSS voice unless listed here
+      # (it clones the voice more closely). Punjabi is left out: two of three jobs failed the speech check.
+      TTS_MAYA_LANGUAGES: ${TTS_MAYA_LANGUAGES:-bn,ta,te,mr,gu,kn}
+      TTS_MAYA_URL: http://tts-maya:8000
       # A span of four or more windows no longer waits for the first three to finish.
       TBDUB_MAX_PARALLEL_WINDOWS: ${TBDUB_MAX_PARALLEL_WINDOWS:-7}
       # One render per window, in windows short enough to use every renderer at once.

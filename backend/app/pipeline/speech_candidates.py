@@ -92,8 +92,17 @@ def closeness(expected, heard, language):
     """0..1 similarity of what was heard to the script, after the same
     normalisation the exact check uses."""
     from difflib import SequenceMatcher
-    want = normalized(expected, language)
-    return SequenceMatcher(None, want, normalized(heard, language)).ratio() if want else 0.0
+    want, got = normalized(expected, language), normalized(heard, language)
+    if not want:
+        return 0.0
+    ratio = SequenceMatcher(None, want, got).ratio()
+    if language in ROMANIZED_LANGUAGES:
+        # English loanwords are written in either script ("கிராபிக்ஸ்" / "Graphics") and the
+        # recognizer chooses for itself: the same sounds also compare in Latin letters.
+        from anyascii import anyascii
+        letters = lambda value: "".join(c for c in anyascii(value).casefold() if c.isalnum())
+        ratio = max(ratio, SequenceMatcher(None, letters(want), letters(got)).ratio())
+    return ratio
 
 
 def accept_near(verification, expected, language):
@@ -107,7 +116,10 @@ def accept_near(verification, expected, language):
         # written in either of two scripts and the two recognizers choose differently
         # ("सर्वर" / "Server"). Either of them hearing nearly the script is enough.
         ratio = max(ratio, closeness(expected, (verification.get("whisper") or {}).get("text", ""), language))
-    if ratio < settings.tts_near_match_ratio:
+    # Whisper alone hears the Indian languages, and less exactly than it hears the others:
+    # correct speech in them does not reliably read back at the usual ratio.
+    needed = settings.tts_near_match_ratio_single if language in ROMANIZED_LANGUAGES else settings.tts_near_match_ratio
+    if ratio < needed:
         return verification
     return {**verification, "passed": True, "review_required": True, "reason": "near_match", "closeness": round(ratio, 4)}
 
@@ -127,6 +139,8 @@ def recognize(path, language):
 
 
 FIRST_LANGUAGES = {"en", "es", "fr", "de", "it", "pt"}
+# Indian languages heard by Whisper alone, whose scripts romanise letter for sound.
+ROMANIZED_LANGUAGES = {"bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "or", "as"}
 QWEN_LANGUAGES = {"en", "es", "fr", "de", "it", "pt", "zh", "yue", "ja", "ko", "ru", "ar", "cs", "da", "nl", "fi", "el",
                   "hi", "hu", "mk", "ms", "fa", "pl", "ro", "sv", "tl", "th", "tr", "vi"}
 
@@ -139,12 +153,27 @@ def english_numbers(text, language):
     return text if _number_language(language) else _spell_numbers(text, language)
 
 
+# Whisper writes an English name inside these languages in either script, and at times
+# writes the whole sentence in a neighbouring script. Each prompt is a sentence in the
+# language's own script with names in Latin letters: it shows the convention the scripts
+# here follow and names none of the words expected.
+SCRIPT_PROMPTS = {
+    "bn": "এটি Google, Microsoft এবং iPhone সম্পর্কে একটি বাংলা বাক্য।",
+    "ta": "இது Google, Microsoft மற்றும் iPhone பற்றிய தமிழ் வாக்கியம்.",
+    "te": "ఇది Google, Microsoft మరియు iPhone గురించి తెలుగు వాక్యం.",
+    "mr": "हे Google, Microsoft आणि iPhone बद्दलचे मराठी वाक्य आहे.",
+    "gu": "આ Google, Microsoft અને iPhone વિશેનું ગુજરાતી વાક્ય છે.",
+    "kn": "ಇದು Google, Microsoft ಮತ್ತು iPhone ಕುರಿತ ಕನ್ನಡ ವಾಕ್ಯ.",
+    "pa": "ਇਹ Google, Microsoft ਅਤੇ iPhone ਬਾਰੇ ਪੰਜਾਬੀ ਵਾਕ ਹੈ।",
+}
+
+
 def verify(path, language, expected):
     """No fuzzy matching, expected-text ASR hints, or confidence-free edits."""
     from .transcribe import _get_model
     # Whisper writes Chinese in either script unless told which; this names the
     # script, not the words expected.
-    script = {"zh": "以下是普通话的句子。", "yue": "以下係廣東話嘅句子。"}.get(language)
+    script = {"zh": "以下是普通话的句子。", "yue": "以下係廣東話嘅句子。", **SCRIPT_PROMPTS}.get(language)
     segments, _ = _get_model().transcribe(str(path), language=language, beam_size=5,
         word_timestamps=True, vad_filter=False, condition_on_previous_text=False,
         **({"initial_prompt": script} if script else {}))
@@ -162,6 +191,20 @@ def verify(path, language, expected):
     # Both recognizers matching is strongest. A complete independent Qwen match
     # also passes when Whisper is unsure, with the disagreement exposed for review.
     passed = qwen_match and not confident_conflict
+    near = None
+    if not passed and language in ROMANIZED_LANGUAGES:
+        # Whisper almost never writes these languages letter for letter, so an exact match
+        # would never end the search for a take. One heard at the ratio the other languages
+        # need is taken as it comes, for review; `accept_near` later admits a lower ratio
+        # only when no take reached this one.
+        ratio = closeness(expected, whisper_text, language)
+        near = round(ratio, 4) if ratio >= settings.tts_near_match_ratio else None
+    if near is not None:
+        return {"policy": VERIFICATION_POLICY, "passed": True, "expected": expected, "qwen": qwen,
+                "whisper": {"text": whisper_text, "matched": False,
+                            "words": [{"text": w.word, "start": w.start, "end": w.end,
+                                       "probability": getattr(w, "probability", 0)} for w in words]},
+                "review_required": True, "reason": "near_match", "closeness": near}
     return {"policy": VERIFICATION_POLICY, "passed": passed, "expected": expected, "qwen": qwen,
             "whisper": {"text": whisper_text, "matched": whisper_match,
                         "words": [{"text": w.word, "start": w.start, "end": w.end,
@@ -232,7 +275,11 @@ _bank_locks_guard = threading.Lock()
 
 def _select(root, key, output, text, language, reference, generate, score, quality, review, evaluate, parallel, generate_many=None):
     desired = settings.tts_quality_candidates if quality else 1
-    budget = desired + settings.tts_candidate_retry_budget
+    from . import tts_maya
+    # The maya2 voice makes a take in about a second and garbles a sentence dense with
+    # English names more often than not: it gets more attempts to find a clean one.
+    budget = desired + (settings.tts_maya_retry_budget if language in tts_maya.languages()
+                        else settings.tts_candidate_retry_budget)
     review = review or {}
     rejected = set(review.get("rejected_sha256", []))
     preferred = review.get("preferred_sha256")
@@ -247,7 +294,7 @@ def _select(root, key, output, text, language, reference, generate, score, quali
         path = root / f"{'delivery' if repair_delivery else 'take'}-{index:02d}.wav"
         # A global reproducible retry sequence, shared by every speaker and
         # utterance. These are not clip-specific saved audio takes.
-        seed = ([19,123,42][(index-desired)%3] if index>=desired else
+        seed = ([19,123,42][index-desired] if desired <= index < desired+3 else
                 int(hashlib.sha256(f"{POLICY}:{key}:{index}".encode()).hexdigest()[:8], 16) % (2**31))
         return path, seed
     def cached(index, repair_delivery):

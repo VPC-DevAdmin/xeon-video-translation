@@ -232,6 +232,12 @@ class Settings(BaseSettings):
     tts_cosyvoice_timeout_seconds: int = Field(600, ge=30)
     tts_cosyvoice_revision: str = "29e01c4e8d000f4bcd70751be16fa94bf3d85a18"
     tts_moss_url: str = "http://tts-moss:8000"
+    # maya2-native speaks these languages on the quality voice path (see pipeline/tts_maya.py).
+    # Empty sends nothing there. Hindi can be listed too; unlisted, it stays with the MOSS voice.
+    tts_maya_languages: str = ""
+    tts_maya_url: str = "http://tts-maya:8000"
+    tts_maya_timeout_seconds: int = Field(300, ge=30)
+    tts_maya_revision: str = "87a83efdd6551e038246b6b37836a6264713eec3"
     # Comma-separated identical replicas. Empty retains the single service.
     # A line's initial takes are generated at once, one per replica.
     tts_moss_urls: str = ""
@@ -254,6 +260,10 @@ class Settings(BaseSettings):
     # When no take is heard exactly as scripted, accept the closest one at or above this
     # similarity (flagged for review) instead of failing the job. 1.0 disables it.
     tts_near_match_ratio: float = Field(0.9, ge=0.5, le=1.0)
+    # The same, for the Indian languages only Whisper hears (speech_candidates.ROMANIZED_LANGUAGES).
+    tts_near_match_ratio_single: float = Field(0.85, ge=0.5, le=1.0)
+    # Extra attempts for a line spoken by the maya2 voice (in place of tts_candidate_retry_budget).
+    tts_maya_retry_budget: int = Field(9, ge=0, le=20)
     # True: a delivered line outside the timing or screening tolerances fails the job.
     # False (default): the job completes and delivery_review.json records the lines to review.
     delivery_gate_strict: bool = False
