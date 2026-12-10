@@ -1823,6 +1823,11 @@ def _synthesize_per_segment(
                     log.warning("segment %d: %.2fx (above the preferred %.2fx)", t["segment"] + 1, factor,
                                 settings.tts_max_speed)
                 target = round(t["natural_seconds"] / factor, 3)
+                if bank_enabled:
+                    # The take as it was verified, kept in case fitting spoils it.
+                    import shutil
+                    natural = path.with_name(f"{path.stem}.natural.wav")
+                    shutil.copyfile(path, natural)
                 if redo is not None and factor >= settings.tts_native_speed_min:
                     native = _respeak_faster(path, target, factor, *redo)
                     if native:
@@ -1847,7 +1852,13 @@ def _synthesize_per_segment(
                 final_verification = speech_candidates.accept_near(
                     speech_candidates.verify(path, target_language, t["spoken_text"]), t["spoken_text"], target_language)
                 if final_verification["passed"] is not True:
-                    raise TTSError(f"segment {t['segment'] + 1}: final fitted speech failed content verification")
+                    final_verification, factor = _ease_fit(t, path, target_language, factor, final_verification)
+                    if activity_enabled and t.get("fit_fallback"):
+                        t['speech_activity'] = measure_activity(path)
+                        t['timing_gate'] = duration_gate.assess(t['source_activity'], t['speech_activity'],
+                            onset_shift=placed-t['start'])
+                    if t.get("fit_fallback"):
+                        (cache/f"segment-{t['segment']}.timing-review.json").write_text(json.dumps(t,ensure_ascii=False,indent=2))
                 t["final_verification"] = final_verification
                 t["final_audio_sha256"] = digest(path)
             if automatic_quality:
@@ -1882,6 +1893,38 @@ def _synthesize_per_segment(
         json.dumps(timings, ensure_ascii=False, indent=2)
     )
     return len(paths)
+
+
+def _ease_fit(t, path, language, factor, failed):
+    """The fitted line no longer reads back as its script. Compressing a take smears it,
+    and a voice with no pace control (maya2) can need more compression than its speech
+    survives. Return to the take that was verified and compress it less: half the planned
+    change, then none. The line then ends late and is marked for timing review, which
+    is better than no video. Strict delivery keeps the failure."""
+    import shutil
+    from . import speech_candidates
+
+    natural = path.with_name(f"{path.stem}.natural.wav")
+    if settings.delivery_gate_strict or factor <= 1.0 + 1e-6 or not natural.is_file():
+        raise TTSError(f"segment {t['segment'] + 1}: final fitted speech failed content verification")
+    tried = [{"speed": round(factor, 3), "passed": False, "reason": failed.get("reason")}]
+    half = round(1 + (factor - 1) / 2, 3)
+    for eased in ([half] if half >= 1.04 else []) + [1.0]:
+        shutil.copyfile(natural, path)
+        if eased > 1.0:
+            _maybe_time_stretch(path, target_duration=round(t["natural_seconds"] / eased, 3), max_speed=eased + .01)
+        verification = speech_candidates.accept_near(
+            speech_candidates.verify(path, language, t["spoken_text"]), t["spoken_text"], language)
+        tried.append({"speed": eased, "passed": verification["passed"] is True, "reason": verification.get("reason")})
+        if verification["passed"] is True:
+            t["speech_seconds"] = _probe_duration(path)
+            t["fit_fallback"] = {"planned_speed": round(factor, 3), "speed": eased, "tried": tried,
+                                 "overrun_seconds": round(t["speech_seconds"] - t["natural_seconds"] / factor, 3)}
+            t["timing_review_required"] = True
+            log.warning("segment %d: speech unreadable at %.2fx; kept at %.2fx and runs %.2fs long",
+                        t["segment"] + 1, factor, eased, t["fit_fallback"]["overrun_seconds"])
+            return verification, eased
+    raise TTSError(f"segment {t['segment'] + 1}: final fitted speech failed content verification")
 
 
 def _verify_duration_take(path, language, text):

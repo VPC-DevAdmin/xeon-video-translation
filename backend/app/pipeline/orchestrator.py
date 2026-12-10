@@ -1167,8 +1167,10 @@ async def _run_stage_stream(state: JobState, queue: EventLog, input_path: Path) 
         with gpu_sets.lease() as held:
             if held is not None:
                 log.info("job %s holds renderers %s and voices %s", state.job_id, ",".join(held[0]), ",".join(held[1]))
-            return job.run(reference_audio=_voice_reference(state.job_id),
-                           original_audio=_voice_reference(state.job_id))
+            from . import voice_swap
+            with voice_swap.voice_for(state.target_language):
+                return job.run(reference_audio=_voice_reference(state.job_id),
+                               original_audio=_voice_reference(state.job_id))
 
     try:
         result = await blocking_call(_do)

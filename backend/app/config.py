@@ -238,6 +238,12 @@ class Settings(BaseSettings):
     tts_maya_url: str = "http://tts-maya:8000"
     tts_maya_timeout_seconds: int = Field(300, ge=30)
     tts_maya_revision: str = "87a83efdd6551e038246b6b37836a6264713eec3"
+    # Two-GPU systems: the service that trades the second MOSS replica for the maya2 voice
+    # when a job needs it (see pipeline/voice_swap.py). Empty: every voice stays loaded.
+    tts_voice_swap_url: str = ""
+    tts_voice_swap_timeout_seconds: int = Field(300, ge=30)
+    # How long after the last maya2 job the MOSS replica is put back.
+    tts_voice_swap_idle_seconds: float = Field(20.0, ge=0)
     # Comma-separated identical replicas. Empty retains the single service.
     # A line's initial takes are generated at once, one per replica.
     tts_moss_urls: str = ""
