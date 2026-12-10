@@ -90,7 +90,8 @@ def from_request(value):
         "alignment": settings.enable_alignment,
         "diarization": settings.enable_diarization,
         "background_audio": settings.enable_background_audio,
-        "background_gain": settings.background_gain,
+        # The isolator returns the room at the level it was recorded; it goes back as it was.
+        "background_gain": 1.0 if settings.voice_isolator_url else settings.background_gain,
         "windowed_lipsync": settings.windowed_lipsync,
         "rewrite_overruns": settings.rewrite_overruns,
     }

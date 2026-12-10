@@ -463,9 +463,11 @@ def _select(root, key, output, text, language, reference, generate, score, quali
                 for index in state["unwanted"]:
                     remove(index, repair_delivery)
             return None if models is None else dict(zip(indices, models))
-    def finish(batch, index, repair_delivery):
+    def finish(batch, index, repair_delivery, state=None):
         models = batch.result()
-        if models is None:
+        if models is None or (state is not None and index in state["unwanted"]):
+            # Not made, or made after the line had already settled on a take:
+            # listening to it would only hold up the lines still waiting.
             raise RuntimeError("speech take was withdrawn before it was made")
         path = slot(index, repair_delivery)[0]
         trim_zero_edges(path)
@@ -479,7 +481,7 @@ def _select(root, key, output, text, language, reference, generate, score, quali
         if generate_many and missing:
             state = {"unwanted": set(), "made": False, "ahead": speculative}
             batch = pool.submit(make_many, missing, repair_delivery, speculative, state)
-            return {index: (repair_delivery, pool.submit(finish, batch, index, repair_delivery), state, speculative)
+            return {index: (repair_delivery, pool.submit(finish, batch, index, repair_delivery, state), state, speculative)
                     for index in missing}
         return {index: (repair_delivery, pool.submit(make, index, repair_delivery), None, None) for index in missing}
     def discard(index, started):
@@ -502,7 +504,12 @@ def _select(root, key, output, text, language, reference, generate, score, quali
         # Only alongside initial takes being made now: a line whose takes are
         # already saved reads its extra attempts from the same place, if it has any.
         from .tts_moss import Ahead
-        early.update(ahead(range(desired, budget), False, Ahead()))
+        # A line that may settle early starts only the takes it will hear before then;
+        # the rest are made together if none of those is complete.
+        settle = settings.tts_maya_settle_takes if language in tts_maya.languages() else 0
+        upto = min(budget, max(desired, settle)) if settle else budget
+        if upto > desired:
+            early.update(ahead(range(desired, upto), False, Ahead()))
     try:
         rows = _takes(root, text, language, reference, budget, desired, evaluate, eligible, slot, cached, make,
                       early, ahead, discard, score)
@@ -517,6 +524,8 @@ def _select(root, key, output, text, language, reference, generate, score, quali
 def _takes(root, text, language, reference, budget, desired, evaluate, eligible, slot, cached, make,
            early, ahead, discard, score):
     rows = []
+    from . import tts_maya
+    settle = settings.tts_maya_settle_takes if language in tts_maya.languages() else 0
     for index in range(budget):
         repair_delivery = bool(evaluate and index >= desired and any(
             r['verification']['passed'] and r.get('automatic_quality',{}).get('assessment',{}).get('retry_recommended')
@@ -557,6 +566,11 @@ def _takes(root, text, language, reference, budget, desired, evaluate, eligible,
         rows.append(row)
         if index + 1 >= desired and any(eligible(r) and (not evaluate or
             r['automatic_quality'].get('timing_passed') is True) for r in rows):
+            break
+        if settle and index + 1 >= max(desired, settle) and any(eligible(r) for r in rows):
+            # The maya2 voice cannot be paced, so a take that also lands on the speaker's
+            # timing is luck: after this many, the best of the complete takes is kept and
+            # the later fit places it.
             break
     return rows
 

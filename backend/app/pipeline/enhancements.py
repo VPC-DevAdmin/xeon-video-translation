@@ -6,9 +6,9 @@ from .windowed import run_ffmpeg, duration
 from ..config import settings
 
 
-def call(endpoint, body):
+def call(endpoint, body, base=None):
     request = urllib.request.Request(
-        settings.audio_quality_url.rstrip("/") + endpoint,
+        (base or settings.audio_quality_url).rstrip("/") + endpoint,
         data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json"},
     )
@@ -29,7 +29,31 @@ def analyze(audio, transcript, align=False, diarize=False):
 
 
 def separate(source, destination):
-    return call("/separate", {"audio_path": str(source), "output_dir": str(destination)})
+    return call("/separate", {"audio_path": str(source), "output_dir": str(destination)},
+                settings.voice_isolator_url or None)
+
+
+def room(voice, background, output, gain=1.0):
+    # The room a speaker stood in, under the translated voice at a steady level:
+    # ducking it under speech would make the room breathe with every sentence.
+    seconds = max(duration(voice), duration(background))
+    run_ffmpeg(
+        [
+            "-i",
+            voice,
+            "-i",
+            background,
+            "-filter_complex",
+            f"[0:a]apad=whole_dur={seconds}[speech];[1:a]volume={gain}[bed];[speech][bed]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.95[out]",
+            "-map",
+            "[out]",
+            "-t",
+            seconds,
+            "-ar",
+            "48000",
+            output,
+        ]
+    )
 
 
 def remix(voice, background, output, gain=0.35):
