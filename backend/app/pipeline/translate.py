@@ -255,6 +255,14 @@ def _own_script(text: str) -> int:
     return sum(c.isalpha() and "LATIN" not in unicodedata.name(c, "") for c in text)
 
 
+def _left_untranslated(text: str, src: str, tgt: str) -> bool:
+    """A reply to a non-Latin-script language that is almost all Latin letters was not translated."""
+    if tgt not in _OTHER_SCRIPTS or src in _OTHER_SCRIPTS:
+        return False
+    letters = sum(c.isalpha() for c in text)
+    return letters > 0 and _own_script(text) < .15 * letters
+
+
 def _keep_names(translated: str, source: str, tgt: str, glossary: dict | None) -> str:
     """Put back, in Latin letters, the names the translation spelled out in its own script."""
     def missing(text):
@@ -299,6 +307,11 @@ _ADAPTATION = (
 SPEECH_CHARS_PER_SECOND = {
     "es": 13.0, "pt": 13.0, "it": 13.0, "fr": 13.0, "de": 12.5, "nl": 12.5,
     "pl": 12.5, "en": 14.0, "ro": 13.0, "ca": 13.0,
+    # maya2 has no pace control, so its lines must be written to fit. Median natural
+    # rate of its takes, in characters as len() counts them (vowel signs included),
+    # measured 9 Dec 2026: ta 11.7-12.1, te 12.3, mr 11.1, gu 10.1, bn 9.6, kn 8.7.
+    # Tamil, Bengali and Kannada were run end to end with these; te, mr and gu were not.
+    "ta": 11.5, "te": 12.0, "mr": 11.0, "gu": 10.0, "bn": 9.5, "kn": 8.5,
 }
 
 
@@ -312,7 +325,7 @@ def _enforce_budget(text: str, source: str, src: str, tgt: str, budget: int | No
     keep the shortest result that still passes the safety checks."""
     if not budget or len(text) <= budget * _BUDGET_SLACK:
         return text
-    from .quality import issues
+    from .quality import issues, stray_script
 
     best = text
     for _ in range(attempts):
@@ -333,13 +346,97 @@ def _enforce_budget(text: str, source: str, src: str, tgt: str, budget: int | No
             ).strip().strip('"')
         except llm.LLMError:
             break
-        if candidate and len(candidate) < len(best) and not issues(source, candidate, glossary):
+        if candidate and len(candidate) < len(best) and not issues(source, candidate, glossary) \
+                and not stray_script(candidate, tgt):
             best = candidate
         if len(best) <= budget * _BUDGET_SLACK:
             break
     if len(best) > budget * _BUDGET_SLACK:
         log.info("translation stays over its budget: %d characters for %d (%s...)", len(best), budget, best[:60])
     return best
+
+
+# Languages the model condenses less safely: a budgeted line is checked for meaning
+# before it goes on. The others keep the behaviour they were accepted with.
+_CHECKED_ADAPTATIONS = {"ta", "te", "mr", "gu", "bn", "kn"}
+
+
+def _spelled_out(source: str, src: str) -> str | None:
+    """The source said in plain words. The translator can carry a compact technical phrase
+    over word for word into something else ("power efficient" as "powerful efficiency" in
+    Bengali, however often it was told); said plainly ("uses very little power") it gets
+    it right."""
+    try:
+        plain = llm.chat(
+            [{"role": "system", "content": (
+                f"Rewrite the sentence in plain {LANG_NAMES.get(src, src)} for a translator: replace each compound "
+                "technical adjective, idiom or figure of speech by the literal words that say what it means "
+                "(\"power efficient\" becomes \"uses very little power\"). Keep every claim, name, number and "
+                "negation, add nothing, and keep it about as long. Output only the sentence.")},
+             {"role": "user", "content": source}],
+            temperature=0.0, max_tokens=max(64, min(1024, 3 * len(source)))).strip().strip('"')
+    except llm.LLMError:
+        return None
+    from .quality import issues
+    return plain if plain and not issues(source, plain) and len(plain) <= 2 * len(source) + 20 else None
+
+
+def _keep_meaning(text: str, source: str, src: str, tgt: str, budget: int, glossary=None, attempts: int = 2,
+                  seconds: float | None = None) -> str:
+    """Condensing to a budget must not change what is said. Ask whether the line still
+    means what the source means; if not, have it rewritten with the faults named, then
+    translated afresh from the source said in plain words, and if that fails too,
+    translated without a budget: a line that runs long is fitted or flagged later, a
+    line that says something else is simply wrong."""
+    from .quality import issues, meaning_issues, stray_script
+
+    def faults(value):
+        try:
+            return meaning_issues(source, value, LANG_NAMES.get(tgt, tgt), glossary)
+        except (llm.LLMError, ValueError, TypeError):
+            return None  # cannot be checked: as before this check existed
+
+    found = faults(text)
+    plain = None
+    for attempt in range(attempts):
+        if not found:
+            return text
+        try:
+            if attempt:
+                plain = plain or _spelled_out(source, src)
+                if not plain:
+                    break
+                candidate = _enforce_budget(_translate_segment_llm(plain, src, tgt, "", seconds, glossary).strip(),
+                                            plain, src, tgt, budget, glossary)
+            else:
+                candidate = llm.chat(
+                    [{"role": "system", "content": _system(src, tgt) + _ADAPTATION},
+                     {"role": "user", "content": (
+                         f"Source: {source}\nDraft translation: {text}\n"
+                         f"A reviewer found that the draft does not say what the source says: {json.dumps(found, ensure_ascii=False)}\n"
+                         f"Rewrite the draft in {LANG_NAMES.get(tgt, tgt)} so that it does, within {budget} characters. "
+                         "Output only the new translation."
+                         + (f"\nRequired terminology: {json.dumps(glossary, ensure_ascii=False)}" if glossary else ""))}],
+                    temperature=0.2, max_tokens=max(64, min(1024, 4 * len(source)))).strip().strip('"')
+        except (llm.LLMError, TranslationError):
+            break
+        if not candidate or issues(source, candidate, glossary) or stray_script(candidate, tgt) \
+                or _left_untranslated(candidate, src, tgt) or len(candidate) > budget * _BUDGET_SLACK * 1.25:
+            continue
+        again = faults(candidate)
+        if again is not None and len(again) <= len(found):
+            text, found = candidate, again
+    if not found:
+        return text
+    try:
+        free = _translate_segment_llm(plain or source, src, tgt, "", None, glossary).strip()
+    except TranslationError:
+        return text
+    if free and faults(free) == []:
+        log.info("budgeted translation changed the meaning (%s); kept the unbudgeted line of %d characters for %d",
+                 "; ".join(found)[:120], len(free), budget)
+        return free
+    return text
 
 
 def char_budget(language: str, seconds: float | None) -> int | None:
@@ -371,13 +468,13 @@ def _translate_segment_llm(
         user += f"\nRequired terminology: {json.dumps(glossary, ensure_ascii=False)}"
     from .quality import stray_script
 
-    def ask(temperature, note=""):
+    def ask(temperature, note="", adapt=True):
         return (
             llm.chat(
                 [
                     {
                         "role": "system",
-                        "content": _system(src, tgt) + (_ADAPTATION if budget else ""),
+                        "content": _system(src, tgt) + (_ADAPTATION if budget and adapt else ""),
                     },
                     {"role": "user", "content": user + note},
                 ],
@@ -394,9 +491,17 @@ def _translate_segment_llm(
         for _ in range(2):
             if not stray_script(translated, tgt):
                 break
-            translated = ask(0.0, f"\nWrite every word in {tgt_name}; use no Chinese characters.")
+            translated = ask(0.0, f"\nWrite every word in {tgt_name}; use no characters of another language's script.")
         if stray_script(translated, tgt):
             raise TranslationError(f"translation into {tgt_name} kept characters of another language")
+        # Given a length limit and a line that is mostly product names, the model can answer
+        # in the source language (Tamil, 9 Dec 2026: "I want to buy a Dell XE7740 with ...").
+        # Ask again in so many words, then without the limit; the budget is enforced afterwards.
+        for adapt in (True, False):
+            if not _left_untranslated(translated, src, tgt):
+                break
+            translated = ask(0.0, f"\nAnswer in {tgt_name}, written in its own script. Names and model numbers stay as they are.",
+                             adapt=adapt)
         return translated
     except llm.LLMError as e:
         raise TranslationError(str(e)) from e
@@ -429,7 +534,17 @@ def _parse_review(raw: str) -> dict:
         if start == -1 or end <= start:
             raise ValueError("review reply contains no JSON object")
         text = text[start : end + 1]
-    decision = json.loads(text)
+    try:
+        decision = json.loads(text)
+    except json.JSONDecodeError:
+        # A reply cut off at the output limit (9 Dec 2026: Tamil, whose change notes cost far
+        # more tokens per character than English). The translation comes first in the object,
+        # so when that string is complete it is kept and the segment is flagged for review.
+        done = re.search(r'"translation"\s*:\s*("(?:[^"\\]|\\.)*")\s*,', text)
+        if not done:
+            raise
+        decision = {"translation": json.loads(done.group(1)), "changes": [],
+                    "unresolved_issues": ["review reply was cut off before its notes; changes not recorded"]}
     if not isinstance(decision, dict) or "translation" not in decision:
         raise ValueError("invalid review schema")
     if not isinstance(decision["translation"], str) or not decision["translation"].strip():
@@ -488,7 +603,9 @@ def _review_translation(source, draft, src, tgt, context, glossary, max_characte
                 },
             ],
             temperature=0.0,
-            max_tokens=min(settings.llm_max_output_tokens, max(256, 6 * len(source))),
+            # The reply holds the translation plus the reviewer's notes, often in the target
+            # script: 6 tokens per source character was too few for Tamil (9 Dec 2026).
+            max_tokens=min(settings.llm_max_output_tokens, max(768, 24 * len(source))),
         )
         return _parse_review(raw)
     except (llm.LLMError, ValueError, TypeError) as exc:
@@ -524,6 +641,8 @@ def _translate_segments(
             if budget and len(translated) > 2 * budget and context:
                 translated = _translate_segment_llm(source_text, src, tgt, "", slot, glossary).strip()
             translated = _enforce_budget(translated, source_text, src, tgt, budget, glossary)
+            if budget and tgt in _CHECKED_ADAPTATIONS:
+                translated = _keep_meaning(translated, source_text, src, tgt, budget, glossary, seconds=slot)
         else:
             translated = translate_fn(source_text).strip()
         if not translated:
@@ -555,8 +674,11 @@ def _translate_segments(
                 unresolved_review_segments.append(index + 1)
             # The review may restore what the adaptation dropped; past the
             # budget the draft is kept, the reviewed text noted in the audit.
+            from .quality import stray_script
             if budget and len(decision["translation"]) > budget * _BUDGET_SLACK >= len(translated):
                 review_audit[-1]["kept_draft"] = "review exceeded the character budget"
+            elif stray_script(decision["translation"], tgt) and not stray_script(translated, tgt):
+                review_audit[-1]["kept_draft"] = "review used letters of another language's script"
             else:
                 translated = decision["translation"]
 

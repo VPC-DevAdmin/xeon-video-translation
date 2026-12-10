@@ -102,7 +102,127 @@ def closeness(expected, heard, language):
         from anyascii import anyascii
         letters = lambda value: "".join(c for c in anyascii(value).casefold() if c.isalnum())
         ratio = max(ratio, SequenceMatcher(None, letters(want), letters(got)).ratio())
+        ratio = max(ratio, _names_ratio(expected, heard, language))
     return ratio
+
+
+# --- Names heard in the listener's own script ------------------------------------------
+# Whisper writes an English product name either way: "Blackwell Server Edition GPU" or, in
+# Kannada or Bengali letters, what romanises to "blakvel srvr edisn jipiyu". The second
+# compared at about 0.71 against the script and a line of product names never passed
+# (9 Dec 2026: 14 of 77 Kannada takes). The names are put back before comparing; numbers
+# and the language's own words are compared exactly as before.
+
+def _matcher(*args):
+    from difflib import SequenceMatcher
+    return SequenceMatcher(*args)
+
+_LETTERS = {"a": "e", "b": "bi", "c": "si", "d": "di", "e": "i", "f": "ef", "g": "ji", "h": "ech", "i": "ai", "j": "je",
+            "k": "ke", "l": "el", "m": "em", "n": "en", "o": "o", "p": "pi", "q": "kyu", "r": "ar", "s": "es", "t": "ti",
+            "u": "yu", "v": "vi", "w": "dablyu", "x": "eks", "y": "vai", "z": "jed"}
+_SOUNDS = (("tion", "shn"), ("ck", "k"), ("ph", "f"), ("qu", "kv"), ("q", "k"), ("w", "v"), ("z", "j"))
+
+
+def _said(token):
+    """Roughly how an English name comes back from a recognizer writing an Indian script,
+    once that is put into Latin letters: "Blackwell" as blakvel, "RTX" as artieks,
+    "Xeon" as jiyan or siyan. Returns the spellings to listen for."""
+    word = token.casefold()
+    if token.isupper() and len(token) <= 5:
+        return ["".join(_LETTERS.get(c, c) for c in word)]
+    for old, new in _SOUNDS:
+        word = word.replace(old, new)
+    word = re.sub(r"c(?=[eiy])", "s", word).replace("c", "k")
+    starts = ("j", "s", "ks") if word.startswith("x") else (word[:1],)
+    return [start + word[1:].replace("x", "ks") for start in starts]
+
+
+def _squeeze(value):
+    return re.sub(r"(.)\1+", r"\1", value.replace(" ", ""))
+
+
+def _frame(value):
+    """Consonants only: these scripts and their romanisation disagree about vowels
+    (an unwritten a, long and short) far more than about consonants."""
+    return _squeeze(re.sub(r"[aeiouyh ]", "", value).replace("m", "n"))
+
+
+def _open(value):
+    """Every vowel as one: for names with too few consonants to tell words apart by them."""
+    return _squeeze(re.sub(r"[aeiou]", "a", value.replace("y", "").replace("h", "").replace("m", "n")))
+
+
+def _same_sound(said, window):
+    frame = _frame(said)
+    if len(frame) >= 3:
+        return _matcher(None, frame, _frame(window)).ratio()
+    shape = _open(said)
+    if len(shape) < 3:
+        return 0.0
+    return _matcher(None, shape, _open(window)).ratio()
+
+
+def _names_as_written(expected, heard, needed=.8):
+    """`heard` (Latin letters, lower case, spaces kept) with each stretch that sounds like a
+    Latin-script name of `expected` replaced by that name. Names are taken in the order the
+    script has them, each searched for after the one before, so a name cannot be found twice
+    or out of place. Everything that is not such a name is left exactly as heard: numbers
+    and the language's own words are compared as before."""
+    cursor = 0
+    for match in re.finditer(r"[A-Za-z]{2,}", expected):
+        token = match.group()
+        name = token.casefold()
+        at = heard.find(name, cursor)
+        if at >= 0:
+            cursor = at + len(name)
+            continue
+        if len(token) < 4 and not token.isupper():
+            continue  # "Pro": too short to recognise by sound
+        best = (needed, None, None)
+        for said in _said(token):
+            for start in range(cursor, min(len(heard), cursor + 60)):
+                if heard[start] == " ":
+                    continue
+                edge = start == 0 or heard[start - 1] == " "
+                for length in range(max(2, len(said) - 3), len(said) + 5):
+                    window = heard[start:start + length]
+                    if len(window) < length or window.endswith(" "):
+                        continue
+                    # The closest stretch, no longer than it has to be, preferably a whole word.
+                    score = (_same_sound(said, window) + .05 * _matcher(None, _open(said), _open(window)).ratio() - .05
+                             - .015 * abs(len(window.replace(" ", "")) - len(said))
+                             - (0 if edge else .03) - .002 * (start - cursor))
+                    if score > best[0]:
+                        best = (score, start, start + length)
+        if best[1] is not None:
+            heard = heard[:best[1]] + name + " " + heard[best[2]:]
+            cursor = best[1] + len(name)
+    return heard
+
+
+def _names_ratio(expected, heard, language):
+    """Closeness once names heard in the other script are written as the script has them;
+    0 when no name was, or when the recognizer wrote a number the script does not have."""
+    from anyascii import anyascii
+    from .tts import _spell_numbers
+    spell = lambda t: _spell_numbers(spell_codes(unicodedata.normalize("NFKC", t), language), language)
+    plain = lambda t: re.sub(r"[^a-z0-9 ]", "", anyascii(
+        "".join(c if unicodedata.category(c)[0] in "LMN" else " " for c in t)).casefold())
+    squash = lambda value: value.replace(" ", "")
+    want = squash(plain(spell(expected)))
+    for run in re.findall(r"\d+", unicodedata.normalize("NFKC", heard)):
+        # A number written in digits was heard clearly. Read whole, or as a product code
+        # in pairs (77 40), it has to be one the script says.
+        forms = [squash(plain(spell(run)))]
+        if len(run) in (3, 4):
+            forms.append(squash(plain(spell(run[:-2]))) + squash(plain(spell(run[-2:]))))
+        if not any(form and form in want for form in forms):
+            return 0.0
+    got = plain(spell(heard))
+    named = _names_as_written(unicodedata.normalize("NFKC", expected), got)
+    if named == got:
+        return 0.0
+    return _matcher(None, want, squash(named)).ratio()
 
 
 def accept_near(verification, expected, language):
