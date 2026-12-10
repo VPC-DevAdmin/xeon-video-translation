@@ -400,9 +400,21 @@ async def run_pipeline(state: JobState, input_path: Path) -> None:
 
                 background = storage.job_artifact_path(state.job_id, "background.wav")
                 if not background.exists():
-                    await blocking_call(
-                        lambda: enhancements.separate(input_path, background.parent)
-                    )
+                    if settings.voice_isolator_url:
+                        def _split():
+                            # The isolator reads a waveform; the voice it returns replaces the
+                            # cloning reference, so the cloned voice does not carry the room.
+                            mixed = background.with_name("separation_input.wav")
+                            audio.extract_audio(input_path, mixed, sample_rate=48_000)
+                            result = enhancements.separate(mixed, background.parent)
+                            audio.extract_audio(background.with_name("vocals.wav"),
+                                                background.with_name(VOICE_REFERENCE), sample_rate=24_000)
+                            return result
+                        await blocking_call(_split)
+                    else:
+                        await blocking_call(
+                            lambda: enhancements.separate(input_path, background.parent)
+                        )
             await execute("stabilize", _run_stage_stabilize, input_path)
             stabilized = storage.job_artifact_path(state.job_id, "stabilized.mp4")
             if _stage(state, "stabilize").status == StageStatus.DONE and stabilized.exists():
@@ -1397,12 +1409,16 @@ async def _run_stage_mux(
             from . import enhancements
 
             final_audio = storage.job_artifact_path(state.job_id, "mixed_audio.wav")
-            enhancements.remix(
-                audio_in,
-                background,
-                final_audio,
-                state.options.get("background_gain", settings.background_gain),
-            )
+            if settings.voice_isolator_url:
+                enhancements.room(audio_in, background, final_audio,
+                                  state.options.get("background_gain", 1.0))
+            else:
+                enhancements.remix(
+                    audio_in,
+                    background,
+                    final_audio,
+                    state.options.get("background_gain", settings.background_gain),
+                )
         return watermark.mux_and_watermark(
             video_path=video_in,
             audio_path=final_audio,

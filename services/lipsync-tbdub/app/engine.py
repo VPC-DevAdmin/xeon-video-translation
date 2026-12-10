@@ -161,7 +161,10 @@ class Engine:
             # Decided on the whole span, so its windows do not switch between the two ways of pasting.
             try: decision=select_roi(tracks,identity,req.paste_decision_offset_frames or 0,req.paste_decision_frames,video['width'],video['height'])[0]
             except ValueError: decision=roi
-        self.lower_face=self.mouth_discs if max(roi[2],decision[2])>512 and os.environ.get('TBDUB_LOWER_FACE','1')=='1' else None
+        # Only mouth and jaw are taken from the render at every face size: a whole pasted square
+        # is a shade off the footage around it (4% darker on a plain wall, 10 Dec 2026) and shows
+        # as a box. TBDUB_LOWER_FACE_ABOVE=512 restores the whole square for crops up to 512 px.
+        self.lower_face=self.mouth_discs if max(roi[2],decision[2])>int(os.environ.get('TBDUB_LOWER_FACE_ABOVE','0')) and os.environ.get('TBDUB_LOWER_FACE','1')=='1' else None
         # Above the nose tip the source's own skin texture is kept (the restorer speckles it).
         self.upper_limit=upper_limit(tracks,identity,req.face_track_offset_frames,count) if self.lower_face is not None and os.environ.get('TBDUB_UPPER_LIMIT','1')=='1' else None
         self.source_key = (SOURCE_REVISION, CHECKPOINT_SHA256, STEPS, str(self.pipeline.torch_dtype),
