@@ -1,0 +1,17 @@
+# Indoor compositing plan
+
+Reduce the cutout appearance of the translated presenter in the warm restaurant while preserving identity, speech timing and gesture detail. The reference is the December 15 “Room + lighting” trial. Test each change against G10 at the same frame. The first preset targets this room specifically.
+
+1. **Establish a reproducible baseline.** Keep the existing paste and graded commands available. Add an opt-in mode to the branch's offline scene compositor. Use the existing matte, tracked face and hands, and surface normals. Reuse the same take and audio for every comparison. Keep trial assets and machine-specific paths outside Git.
+2. **Prepare the room.** Project the HDR panorama with explicit orientation, field of view, white balance, exposure and defocus. Preserve warm practical lights while bringing neutral walls closer to the subject. Keep this independent of the presenter so a prepared still or moving plate can be reused.
+3. **Protect the presenter.** Default to original opaque facial pixels. Offer E for luminance-preserving blue spill correction and G10 for the reference's motion-aligned lighting at 30% strength and ±0.10 stop. Keep protected features out of lighting estimates. Check the final opaque face against the selected reference before encoding.
+4. **Integrate clothing, hair and edges.** Remove blue spill from dark fabric, add broad directional light from normals, use restrained room bounce near the silhouette, soften the outer matte and match grain. Keep the adjustments out of protected skin. Avoid generating or warping facial details.
+5. **Validate the shot.** Stream video with a small matte window, reject missing or mismatched data and short moving plates, and retain audio alignment and BT.709 output. Exercise CPU tests and replay the eight-second reference on the development GPU. Check the opening, extended fingers, blink, badge, shoulders and moving edges. Report maximum protected-pixel error, output duration and comparison against the reference.
+6. **Qualify before rollout.** Check a real minute with larger motion and different people and lighting before enabling this in a serving path. Validate the same tensor code on AMD and then Crescent Island when hardware is available. Leave the existing deployed translation services unchanged.
+
+## Initial validation
+
+- Replayed frames 150–349 of the translated restaurant test with the existing tracks and normals. All three modes produced 200 frames at 1080p25, limited-range BT.709 and eight seconds of audio matching the trial's AAC stream. Each mode checked 7,999,102 opaque face pixels with zero error against its own reference before encoding. Only locked compares directly against the decoded source.
+- The 4K projection reproduced the trial's prepared plate pixel for pixel. The G10 output scored 0.984 full-frame SSIM against the encoded “Room + lighting” trial. This measures reproducibility, not perceived realism. The branch explicitly decodes BT.709 and fully excludes the eye and lip interiors from correction.
+- Inspected the opening, outstretched fingers and badge around 2.2 seconds, the blink around 5.6 seconds and the closing frames. The room and sweater look closer in color. The face still reads slightly cool compared with the lamps.
+- Prepared fresh geometry on CPU for eight source frames and rendered E. Separately streamed a 192×128 synthetic 60-second moving plate on CPU and checked the background level at all 1,500 frames. A real minute of presenter motion and target GPU testing remain open.

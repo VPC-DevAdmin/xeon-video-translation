@@ -1,5 +1,15 @@
-# comp.py FG.mp4 ALPHA.mkv BG_LOOP.mp4 OUT.mp4 MODE   (MODE: paste | graded)
-import sys, subprocess, cv2, numpy as np, torch, torch.nn.functional as F
+# comp.py FG.mp4 ALPHA.mkv BG_LOOP.mp4 OUT.mp4 MODE   (MODE: paste | graded | matched)
+import sys
+
+if __name__ == "__main__" and sys.argv[5:6] == ["matched"]:
+    if __package__:
+        from .matched import main
+    else:
+        from matched import main
+    main(sys.argv[1:5] + sys.argv[6:])
+    sys.exit(0)
+
+import subprocess, cv2, numpy as np, torch, torch.nn.functional as F
 fgp, ap, bgp, out, mode = sys.argv[1:6]
 dev = "cuda"
 def blur(x, s):
