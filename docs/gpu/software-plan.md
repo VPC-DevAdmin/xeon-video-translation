@@ -18,6 +18,10 @@ Maintain one implementation with separately pinned runtime images for each platf
 
 ## First milestone — relight the river presenter
 
+For scene quality, follow the [realism plan](../../scripts/scene/realism-plan.md)
+and [image and video review](../../scripts/scene/realism-review.md). Compare
+each target device against the same accepted frames and continuous clips.
+
 1. **Recover aligned inputs.** Obtain the clean translated frames, full-person alpha matte, skin protection masks and background-only master for S3b. The saved composite is a visual reference. Verify frame timestamps, stabilization transforms and color conversion with a gray ramp and color patches.
 2. **Prepare each scene once.** Store its 60-second background, lighting orientation, exposure and nine low-order spherical harmonic coefficients per color channel for diffuse light. Derive them from a fixed HDR panorama or a simple sky and fill setup. Version these assets together. Background generation stays offline and independent of the serving GPU.
 3. **Apply lighting on the assigned GPU.** Pass device-resident tensors into the scene stage. Estimate broad source and target shading from tracked geometry. Smooth the gain across aligned frames, preserve the original soft matte and apply the bounded correction to the translated pixels in linear light. Use unity gain when confidence fails. Keep the face, ears, hands and other skin locked by default. Compare optional subtle skin shading using the [S3b trial settings](../../experiments/scene_backgrounds/relighting.md).
