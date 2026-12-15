@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import torch
 
+from . import refine
 from .geometry import blur
 
 
@@ -58,7 +59,9 @@ def matte(prev, a, nxt):
     return ((blur(a, 1) - 0.12) / 0.80).clamp(0, 1)
 
 
-def material(fg, a, normals, env, profile, daylight=None):
+def material(
+    fg, a, normals, env, profile, daylight=None, *, cleanup=False, shared=None
+):
     """Clean contaminated edges before adding restrained warm overhead and room light."""
 
     def bgr(b, g, r):
@@ -87,7 +90,11 @@ def material(fg, a, normals, env, profile, daylight=None):
     excess = (blue - 1.1 * body[:, 1:2]).clamp_min(0)
     body = torch.cat([blue - excess * dark * (0.35 + 0.52 * spill), body[:, 1:]], 1)
     if daylight is not None:
-        body = daylight.shade(body, dark, normals, env, edge, spill, profile)
+        if cleanup:
+            body = refine.clean_fabric(body, dark, normals)
+        body = daylight.shade(
+            body, dark, normals, env, edge, spill, profile, shared=shared
+        )
         return torch.lerp(body, blur(body, 1.1), 0.07 * spill)
     key = (
         blur((normals[:, 1:2] * 0.82 - normals[:, :1] * 0.43).clamp(0, 1), 8)
@@ -103,15 +110,32 @@ def material(fg, a, normals, env, profile, daylight=None):
 
 
 def composite(
-    fg, alpha, plate, env, normals, masks, reference, profile, rng, daylight=None
+    fg,
+    alpha,
+    plate,
+    env,
+    normals,
+    masks,
+    reference,
+    profile,
+    rng,
+    daylight=None,
+    *,
+    cleanup=False,
+    raw_alpha=None,
+    shared=None,
 ):
-    body = material(fg, alpha, normals, env, profile, daylight)
+    body = material(
+        fg, alpha, normals, env, profile, daylight, cleanup=cleanup, shared=shared
+    )
     if daylight is not None and daylight.reflection is not None:
         body = daylight.reflect(body, fg, normals, alpha, masks)
     feather = masks.feather
     layer = torch.lerp(body, reference, feather)
     outer = blur(alpha, profile.edge_sigma) if profile.edge_sigma else alpha
     a = torch.lerp(outer, alpha, feather)
+    if raw_alpha is not None:
+        layer, a = refine.transition(fg, layer, raw_alpha, alpha, a, masks.face)
     image = (layer * a + plate * (1 - a)).clamp(0, 1) ** (1 / 2.2)
     if profile.grain:
 

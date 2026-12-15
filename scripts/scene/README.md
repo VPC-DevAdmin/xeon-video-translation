@@ -5,6 +5,7 @@ Use the [realism review](realism-review.md) for every image and clip, including
 the current best version. Report visible issues before recommending a change.
 
 For the outdoor G10 experiment, see [Trees A–D and the eye-level camera test](trees.md).
+For the three cumulative daylight experiments based on B, see [source cleanup, edge refinement and shared lighting](trees-refinements.md).
 The daylight profile uses the same matched command and leaves the warm-room default intact.
 
 Scripts that put the translated speaker into a generated moving scene. They were

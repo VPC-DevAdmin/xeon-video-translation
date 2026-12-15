@@ -9,7 +9,7 @@ from pathlib import Path
 import cv2
 import torch
 
-from . import daylight, light, media
+from . import daylight, light, media, refine
 from .composite import Indoor, composite, linear, matte
 from .geometry import Geometry, blur, regions
 
@@ -58,6 +58,11 @@ def parse(argv):
         "--ground-bounce",
         action="store_true",
         help="Trees only. Add lower-hemisphere RGB on dark knit and hair",
+    )
+    p.add_argument(
+        "--refine",
+        choices=("source", "edges", "shared"),
+        help="Cumulative Trees B experiments. Requires aligned G10 daylight.",
     )
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = p.parse_args(argv)
@@ -135,6 +140,16 @@ def render(args):
     profile = Indoor(**params)
     info = media.probe(args.fg)
     size = media.dimensions(info)
+    if args.refine and (
+        scene is None
+        or args.skin != "G10"
+        or args.frozen_light
+        or args.shade
+        or args.ground_bounce
+    ):
+        raise ValueError(
+            "Refinement requires Trees B with G10 and aligned direct light"
+        )
     sun = None
     if scene is not None:
         if not args.lighting or args.background.suffix.lower() != ".png":
@@ -185,6 +200,9 @@ def render(args):
             correction = light.fit(samples, geo, env)
 
     protected = hashlib.sha256()
+    features = hashlib.sha256()
+    feature_count = 0
+    active = args.refine if correction is not None else None
     covered = 0
     with (
         media.encode(args.fg, args.out, info, first, count) as writer,
@@ -199,21 +217,52 @@ def render(args):
             fg = color(raw, device)
             masks = regions(geo, i, fg, a, fabric=args.ground_bounce)
             normals = geo.surface(i, fg)
+            shared = (
+                refine.incident(normals, a, sun.direction)
+                if active == "shared"
+                else None
+            )
             if correction is None:
                 reference = linear(fg)
                 expected = torch.as_tensor(raw, device=device)
             else:
-                reference = correction.apply(raw, fg, normals, masks)
+                reference = correction.apply(
+                    raw, fg, normals, masks, cleanup=bool(active), shared=shared
+                )
                 expected = (
                     ((reference[0].permute(1, 2, 0).clamp(0, 1) ** (1 / 2.2)) * 255)
                     .round()
                     .byte()
                 )
-            out = composite(fg, a, *bg, normals, masks, reference, profile, rng, sun)
+            out = composite(
+                fg,
+                a,
+                *bg,
+                normals,
+                masks,
+                reference,
+                profile,
+                rng,
+                sun,
+                cleanup=bool(active),
+                raw_alpha=window[1] if active in ("edges", "shared") else None,
+                shared=shared,
+            )
             covered += verify(out, expected, masks, a, i + first)
             if sun is not None:
                 core = (masks.face[0, 0] > 0.99) & (a[0, 0] == 1)
                 protected.update(out[core].cpu().numpy().tobytes())
+            if active:
+                fixed = masks.protected[0, 0].bool() & core
+                locked = out[fixed]
+                if not len(locked) or not torch.equal(
+                    locked, torch.as_tensor(raw, device=device)[fixed]
+                ):
+                    raise ValueError(
+                        f"Missing or altered eyes or lips at frame {first + i}"
+                    )
+                features.update(locked.cpu().numpy().tobytes())
+                feature_count += len(locked)
             writer.write(out.cpu().numpy().tobytes())
     return {
         **(
@@ -225,6 +274,15 @@ def render(args):
                 "protected_sha256": protected.hexdigest(),
             }
             if sun
+            else {}
+        ),
+        **(
+            {
+                "refine": active,
+                "original_eye_lip_pixels": feature_count,
+                "eye_lip_sha256": features.hexdigest(),
+            }
+            if active
             else {}
         ),
         "skin": args.skin if correction else "locked",

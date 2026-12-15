@@ -8,6 +8,7 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
+from . import refine
 from .composite import linear, luma
 from .geometry import blur, regions, shrink
 
@@ -132,7 +133,7 @@ def fit(samples, geo, env):
     if not torch.isfinite(offset):
         warnings.warn("Unstable lighting fit. Using locked skin for this shot.")
         return None
-    return Correction(ref, env, source, offset)
+    return Correction(ref, env, source, offset, (x @ source).mean())
 
 
 def scene(x, env):
@@ -140,7 +141,8 @@ def scene(x, env):
 
 
 class Correction:
-    def __init__(self, ref, env=None, source=None, offset=None):
+    def __init__(self, ref, env=None, source=None, offset=None, mean=None):
+        self.mean = mean
         self.ref, self.env, self.source, self.offset = ref, env, source, offset
         self.dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
         self.history = None
@@ -178,12 +180,13 @@ class Correction:
         self.history = torch.cat([fg, skin, fields], 1)
         return fields
 
-    def apply(self, raw, fg, normals, m):
+    def apply(self, raw, fg, normals, m, *, cleanup=False, shared=None):
         src = linear(fg)
         lum = luma(src)
         skin = (m.skin > 0.5).float()
         valid = skin * (1 - m.exclude) * (lum < 0.8) * (lum > 0.03)
-        gain = (self.ref / blue_ratio(src, valid).clamp_min(0.0001)).clamp(0.60, 1)
+        ratio = blue_ratio(src, valid)
+        gain = (self.ref / ratio.clamp_min(0.0001)).clamp(0.60, 1)
         support = blur(valid, 8)
         gain = torch.where(
             support > 0.05, blur(gain * valid, 8) / support.clamp_min(0.001), 1.0
@@ -192,17 +195,34 @@ class Correction:
         if self.env is not None:
             n = F.normalize(blur(normals * skin, 24), dim=1)
             x = basis(n[0].permute(1, 2, 0))
-            delta = scene(x, self.env) - x @ self.source - self.offset
+            room = x @ self.source
+            delta = scene(x, self.env) - room - self.offset
             stops = (delta * 0.30).clamp(-0.10, 0.10)
             stops = blur(stops * skin, 8) / blur(skin, 8).clamp_min(0.001)
             fields = torch.cat([gain, stops], 1)
+            if cleanup:
+                blue, green, unlight = refine.source_fields(
+                    src, valid, ratio, self.ref, room[None, None], self.mean, gain
+                )
+                fields = torch.cat([blue, stops, green, unlight * m.face], 1)
+                if shared is not None:
+                    fields = torch.cat([fields, shared], 1)
         # Only smooth the low-frequency corrections. Always use current source detail.
         fields = self.stabilize(fields, raw, fg, m.skin)
         blue = src[:, :1] * (1 + (fields[:, :1] - 1) * m.color)
-        corrected = torch.cat([blue, src[:, 1:]], 1)
+        if cleanup:
+            green = src[:, 1:2] * (1 + (fields[:, 2:3] - 1) * m.color)
+            corrected = torch.cat([blue, green, src[:, 2:]], 1)
+        else:
+            corrected = torch.cat([blue, src[:, 1:]], 1)
         corrected = corrected * (lum / luma(corrected).clamp_min(1e-10))
         if self.env is not None:
-            corrected = corrected * torch.exp2(
-                fields[:, 1:2].clamp(-0.1, 0.1) * m.light
-            )
+            stops = fields[:, 1:2].clamp(-0.1, 0.1)
+            if cleanup:
+                stops = stops + fields[:, 3:4] * blur(m.face, 10)
+                if shared is not None:
+                    stops = (stops + fields[:, 4:5]).clamp(-0.3, 0.36)
+            corrected = corrected * torch.exp2(stops * m.light)
+        if cleanup:
+            corrected = torch.where(m.protected.bool(), src, corrected)
         return corrected

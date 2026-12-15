@@ -9,7 +9,7 @@ np = pytest.importorskip("numpy")
 cv2 = pytest.importorskip("cv2")
 torch = pytest.importorskip("torch")
 from scripts.scene import matched
-from scripts.scene.matched import light, media
+from scripts.scene.matched import light, media, refine
 from scripts.scene.matched.composite import Indoor, linear, luma, material, matte
 from scripts.scene.matched.geometry import OVAL, Geometry, regions
 
@@ -309,3 +309,75 @@ def test_daylight_profile_guardrails(tmp_path):
         daylight.check_file(f, scene["plate_sha256"])
     with pytest.raises(ValueError, match="sun"):
         daylight.Daylight.from_hdr(np.ones((32, 64, 3), np.float32), p, "cpu")
+
+
+def test_cleanup_support_and_bounds():
+    src = torch.tensor([0.4, 0.1, 0.3])[None, :, None, None].expand(1, 3, H, W)
+    mask = torch.ones_like(src[:, :1])
+    gain = mask * 0.6
+    room = mask * 4
+    room[..., : W // 2] *= -1
+    for v in (mask, mask * 0):
+        blue, green, stops = refine.source_fields(src, v, mask * 4, 0.6, room, 0, gain)
+        assert stops.min().item() == pytest.approx(-0.14)
+        assert stops.max().item() == pytest.approx(0.14)
+        if v.any():
+            assert 0.32 <= blue.min() and blue.max() < gain.min()
+            assert 1 < green.min() and green.max() < 1.09
+        else:
+            torch.testing.assert_close(blue, gain)
+            torch.testing.assert_close(green, mask)
+    clean = refine.clean_fabric(src, mask, torch.zeros_like(src))
+    torch.testing.assert_close(clean, src)  # saturated accessory
+    cloth = src.clone()
+    cloth[:, 0] = 0.12
+    assert refine.clean_fabric(cloth, mask, torch.zeros_like(src))[:, 0].mean() < 0.12
+
+
+def test_fractional_transition_and_missing_support():
+    a = torch.zeros(1, 1, H, W)
+    a[..., :96] = 1
+    a[..., 96] = 0.42
+    fg = torch.full((1, 3, H, W), 0.2)
+    fg[:, 0, :, 96:] = 0.8
+    layer = linear(fg)
+    face = torch.ones_like(a)
+    out, cov = refine.transition(fg, layer, a, a, a, face)
+    assert out[0, 0, 64, 96] < layer[0, 0, 64, 96]
+    assert 0 < cov[0, 0, 64, 96] < 1
+    assert torch.equal(cov[..., :96], a[..., :96])
+    assert torch.equal(out[..., :96], layer[..., :96])
+    assert cov[..., 120:].max() == 0
+    thin = a * 0.5
+    out, cov = refine.transition(fg, layer, thin, thin, thin, face)
+    assert torch.equal(out, layer) and torch.equal(cov, thin)
+
+
+def test_shared_key_direction_and_feature_lock():
+    raw = np.full((H, W, 3), [135, 105, 156], np.uint8)
+    fg = matched.color(raw, "cpu")
+    a = torch.ones_like(fg[:, :1])
+    m = regions(geom(), 0, fg, a)
+    normals = torch.zeros_like(fg)
+    normals[:, 0] = 1
+    normals[:, 0, :, : W // 2] = -1
+    key = refine.incident(normals, a, torch.tensor([1.0, 0.0, 0.0]))
+    assert key.min() >= -0.2 and key.max() <= 0.32
+    assert key[..., 0].mean() < 0 < key[..., -1].mean()
+    env = torch.zeros(9)
+    env[0] = 4
+    corr = light.Correction(torch.tensor(0.6), env, torch.zeros(9), 0.0, 0.8)
+    for _ in range(2):
+        out = corr.apply(raw, fg, normals, m, cleanup=True, shared=key)
+        fixed = m.protected.expand_as(fg).bool()
+        assert fixed.any() and torch.equal(out[fixed], linear(fg)[fixed])
+        stops = (luma(out) / luma(linear(fg))).log2()
+        assert -0.30001 <= stops.min() and 0.35 < stops.max() <= 0.36001
+        assert stops[0, 0, 46, 79] < stops[0, 0, 46, 112]
+
+
+def test_refinements_require_aligned_daylight(inputs):
+    for mode in ("source", "edges", "shared"):
+        args = matched.parse(inputs + ["--refine", mode])
+        with pytest.raises(ValueError, match="Trees B"):
+            matched.render(args)

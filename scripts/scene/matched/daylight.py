@@ -93,12 +93,15 @@ class Daylight:
             direction = direction.mul(1e5).round() / 1e5
         return cls(direction, not shade, skin, reflection)
 
-    def shade(self, body, dark, normals, env, edge, spill, profile):
+    def shade(self, body, dark, normals, env, edge, spill, profile, *, shared=None):
         def bgr(b, g, r):
             return body.new_tensor([b, g, r])[None, :, None, None]
 
         direct = (normals * self.direction[None, :, None, None]).sum(1, keepdim=True)
         sun = blur(direct.clamp(0, 1), 6) * profile.key * self.visible
+        if shared is not None:
+            # Trade part of the existing key for the shared broad field.
+            sun = sun * 0.72
         up = blur(normals[:, 1:2].clamp(0, 1), 10)
         gain = ((0.78 - luma(body)) / 0.65).clamp(0, 1)
         body = (
@@ -109,6 +112,8 @@ class Daylight:
         body = body + dark * (
             bgr(0.0035, 0.0032, 0.0029) + sun * bgr(0.019, 0.023, 0.024)
         )
+        if shared is not None:
+            body = body * torch.exp2(shared * gain)
         return body + profile.bounce * (
             env * (0.017 * edge + 0.014 * spill * (0.18 + sun))
             + sun * spill * bgr(0.010, 0.012, 0.013)

@@ -193,6 +193,7 @@ class Masks:
     feather: torch.Tensor
     color: torch.Tensor
     light: torch.Tensor
+    protected: torch.Tensor
     fabric: torch.Tensor | None = None
 
 
@@ -212,6 +213,7 @@ def regions(geometry, i, fg, a, *, fabric=False):
     prot = torch.maximum(
         poly(face[LIPS], True), torch.maximum(*(poly(face[idx], True) for idx in EYES))
     )
+    protected = prot
     ft = grow(
         torch.maximum(prot, torch.maximum(*(poly(face[idx], True) for idx in BROWS))), 4
     )
@@ -274,5 +276,6 @@ def regions(geometry, i, fg, a, *, fabric=False):
         feather,
         soft * confidence,
         (2 * blur(soft, 6) - 1).clamp(0, 1) * confidence,
+        protected,
         eligible,
     )
