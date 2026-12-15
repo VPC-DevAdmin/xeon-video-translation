@@ -1,10 +1,12 @@
 # GPU track
 
+**Current [GPU software plan](software-plan.md)** · Develop on the existing XE7740, qualify AMD Instinct first, then Intel GPU D-series (Crescent Island). The plan starts with presenter relighting and separates compute from video codecs. Only the existing NVIDIA deployment has hardware results here.
+
 > Hardware update: the project has now been deployed and tested on XE7740. See the [measured results and remaining acceptance gates](xe7740-validation-2026-10-03.md). Earlier local-only status below describes the pre-deployment snapshot.
 
 Latest evidence and trials: [quality/performance research review](research-and-experiments.md) and [experiment lab](../../experiments/README.md). Historical hardware results below do not qualify the current local changes or new candidate models.
 
-Next optimization work: [eight-GPU upgrade plan](eight-gpu-upgrade-plan.md), including dedicated/shared GPU layouts, implementation phases, local work and hardware acceptance gates.
+The [eight-GPU upgrade plan](eight-gpu-upgrade-plan.md) records the XE7740 layout, implementation phases and original acceptance targets.
 
 > Current implementation and setup: [three-mode local updates](local-updates.md). This includes the new avatar path and supersedes historical status notes below.
 

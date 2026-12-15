@@ -1,0 +1,7 @@
+cd /work2
+python layers/build.py
+s=s3
+ffmpeg -v error -y -i layers/$s.mp4 -vf "minterpolate=fps=25:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,scale=1920:1080:flags=lanczos,crop=1280:720:320:285,scale=1920:1080:flags=bicubic" -c:v libx264 -crf 12 -pix_fmt yuv420p out/river-$s-rf.mp4
+python comp.py src/parth-gu.mp4 out/parth-alpha.mkv out/river-$s-rf.mp4 out/parth-river-layers-s3e.mp4 graded
+python layers/kymo2.py
+python layers/check.py

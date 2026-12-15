@@ -1,5 +1,7 @@
 # Eight-GPU optimization and upgrade plan
 
+> **14 December 2026** · This document covers the existing XE7740 deployment. Follow the [GPU software plan](software-plan.md) for new work targeting AMD Instinct and Intel Crescent Island. The device count, CUDA libraries and NVIDIA codecs below are specific to this baseline.
+
 **Project:** xeon-video-translation  
 **Hardware target:** Dell PowerEdge XE7740, eight RTX PRO 6000 Blackwell Server Edition GPUs, 96 GB per GPU  
 **Date:** 3 October 2026  
