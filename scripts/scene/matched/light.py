@@ -180,7 +180,7 @@ class Correction:
         self.history = torch.cat([fg, skin, fields], 1)
         return fields
 
-    def apply(self, raw, fg, normals, m, *, cleanup=False, shared=None):
+    def apply(self, raw, fg, normals, m, *, cleanup=False, shared=None, tint=None):
         src = linear(fg)
         lum = luma(src)
         skin = (m.skin > 0.5).float()
@@ -207,6 +207,8 @@ class Correction:
                 fields = torch.cat([blue, stops, green, unlight * m.face], 1)
                 if shared is not None:
                     fields = torch.cat([fields, shared], 1)
+                    if tint is not None:
+                        fields = torch.cat([fields, tint.tint(x)], 1)
         # Only smooth the low-frequency corrections. Always use current source detail.
         fields = self.stabilize(fields, raw, fg, m.skin)
         blue = src[:, :1] * (1 + (fields[:, :1] - 1) * m.color)
@@ -215,6 +217,10 @@ class Correction:
             corrected = torch.cat([blue, green, src[:, 2:]], 1)
         else:
             corrected = torch.cat([blue, src[:, 1:]], 1)
+        if tint is not None:
+            # Features retain original pixels. Preserve local linear luma before
+            # applying the existing stops, even on warm skin and speculars.
+            corrected = corrected * (1 + fields[:, 5:8] * m.color)
         corrected = corrected * (lum / luma(corrected).clamp_min(1e-10))
         if self.env is not None:
             stops = fields[:, 1:2].clamp(-0.1, 0.1)

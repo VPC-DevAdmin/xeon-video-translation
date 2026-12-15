@@ -9,7 +9,7 @@ from pathlib import Path
 import cv2
 import torch
 
-from . import daylight, light, media, refine
+from . import daylight, light, media, refine, response
 from .composite import Indoor, composite, linear, matte
 from .geometry import Geometry, blur, regions
 
@@ -61,8 +61,8 @@ def parse(argv):
     )
     p.add_argument(
         "--refine",
-        choices=("source", "edges", "shared"),
-        help="Cumulative Trees B experiments. Requires aligned G10 daylight.",
+        choices=("source", "edges", "shared", "rim", "color"),
+        help="Cumulative scene refinements with a calibrated G10 profile and HDR.",
     )
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = p.parse_args(argv)
@@ -148,7 +148,7 @@ def render(args):
         or args.ground_bounce
     ):
         raise ValueError(
-            "Refinement requires Trees B with G10 and aligned direct light"
+            "Refinement requires Trees B or another aligned G10 profile with direct light"
         )
     sun = None
     if scene is not None:
@@ -203,6 +203,11 @@ def render(args):
     features = hashlib.sha256()
     feature_count = 0
     active = args.refine if correction is not None else None
+    finish = None
+    if active in ("rim", "color"):
+        finish = response.Response.from_hdr(
+            light.read_hdr(args.lighting), profile, sun.direction
+        )
     covered = 0
     with (
         media.encode(args.fg, args.out, info, first, count) as writer,
@@ -215,11 +220,13 @@ def render(args):
         ):
             a = matte(*window)
             fg = color(raw, device)
-            masks = regions(geo, i, fg, a, fabric=args.ground_bounce)
+            masks = regions(
+                geo, i, fg, a, fabric=args.ground_bounce or finish is not None
+            )
             normals = geo.surface(i, fg)
             shared = (
                 refine.incident(normals, a, sun.direction)
-                if active == "shared"
+                if active in ("shared", "rim", "color")
                 else None
             )
             if correction is None:
@@ -227,7 +234,13 @@ def render(args):
                 expected = torch.as_tensor(raw, device=device)
             else:
                 reference = correction.apply(
-                    raw, fg, normals, masks, cleanup=bool(active), shared=shared
+                    raw,
+                    fg,
+                    normals,
+                    masks,
+                    cleanup=bool(active),
+                    shared=shared,
+                    tint=finish if active == "color" else None,
                 )
                 expected = (
                     ((reference[0].permute(1, 2, 0).clamp(0, 1) ** (1 / 2.2)) * 255)
@@ -245,7 +258,10 @@ def render(args):
                 rng,
                 sun,
                 cleanup=bool(active),
-                raw_alpha=window[1] if active in ("edges", "shared") else None,
+                raw_alpha=window[1]
+                if active in ("edges", "shared", "rim", "color")
+                else None,
+                finish=finish,
                 shared=shared,
             )
             covered += verify(out, expected, masks, a, i + first)
@@ -267,7 +283,9 @@ def render(args):
     return {
         **(
             {
-                "sun_direction": sun.direction.tolist(),
+                (
+                    "room_direction" if scene.get("room") else "sun_direction"
+                ): sun.direction.tolist(),
                 "direct": sun.visible,
                 "reflection": args.ground_bounce,
                 "control": bool(args.frozen_light),
@@ -283,6 +301,11 @@ def render(args):
                 "eye_lip_sha256": features.hexdigest(),
             }
             if active
+            else {}
+        ),
+        **(
+            {"rim_strength": finish.strength, "rim_bgr": finish.source.tolist()}
+            if finish is not None
             else {}
         ),
         "skin": args.skin if correction else "locked",

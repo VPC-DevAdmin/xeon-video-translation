@@ -1,4 +1,4 @@
-"""Rebuild the two Trees display plates from the original 8K and 2K panoramas."""
+"""Rebuild calibrated and archived plates from HDR panoramas."""
 
 import argparse
 import json
@@ -12,7 +12,10 @@ from .composite import Indoor
 
 
 def generate(source, output, profile, scene, control=False):
-    size = scene["crop"][2:]
+    if control and "control" not in scene:
+        raise ValueError("No frozen control for this profile")
+    archived = "archived_camera" in scene
+    size = (1920, 1080) if archived else scene["crop"][2:]
     daylight.check_camera(scene, profile, tuple(size))
     daylight.check_file(
         source, scene["lighting_sha256" if control else "source_sha256"]
@@ -27,6 +30,13 @@ def generate(source, output, profile, scene, control=False):
             },
         )
         projection = media.perspective(profile, size)
+    elif "control" not in scene:
+        values = scene
+        projection = (
+            media.perspective(profile, size)
+            if archived
+            else media.perspective(profile, scene["canvas"], scene["crop"])
+        )
     else:
         values = scene
         # Preserve the precision of the original camera recipe.
@@ -36,7 +46,11 @@ def generate(source, output, profile, scene, control=False):
     curves = []
     for channel, balance in zip("rgb", profile.balance):
         v = f"{channel}(X,Y)*{profile.exposure * balance}"
-        curves.append(f"{channel}='pow(max(0,{v})/(1+{v}),0.454545)'")
+        gamma = "0.454545"
+        if scene.get("room"):
+            v = f"{channel}(X,Y)*{profile.exposure}*{balance:.2f}"
+            gamma = "0.476"
+        curves.append(f"{channel}='pow(max(0,{v})/(1+{v}),{gamma})'")
     filters = (
         "format=gbrpf32le,geq="
         + ":".join(curves)

@@ -1,0 +1,26 @@
+{
+  "yaw": 57,
+  "pitch": -1,
+  "hfov": 62,
+  "vfov": 37.4,
+  "exposure": 0.42,
+  "balance": [
+    1,
+    1,
+    1
+  ],
+  "defocus": 4.5,
+  "daylight": {
+    "room": false,
+    "archived_camera": [
+      57,
+      -1,
+      62,
+      37.4
+    ],
+    "plate_sha256": "74d1eebe60afb212280ee4491ea23f32ad8d6e4ee9130178065146f5769fc1a0",
+    "lighting_sha256": "240ae3c06f7f9f1e5476779ac762b132b0f1ae3750a03df667e03eb63cbf6dfb",
+    "source_sha256": "240ae3c06f7f9f1e5476779ac762b132b0f1ae3750a03df667e03eb63cbf6dfb",
+    "scene": "sunset"
+  }
+}

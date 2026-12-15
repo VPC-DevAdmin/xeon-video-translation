@@ -1,0 +1,29 @@
+{
+  "yaw": -92,
+  "pitch": 0,
+  "hfov": 52,
+  "vfov": 45.77831207182105,
+  "daylight": {
+    "room": true,
+    "plate_sha256": "cad8d899402c557b7e0218716d5ca8bf71236c5c3e2b678a5b60e195121c7344",
+    "lighting_sha256": "115fdee7807078798e72277357d40df9671eb65e7667d79ece813f4e06b5d92a",
+    "source_sha256": "6d6ec1c955280affa375600ddaabdaceb7d53e993d3854b4a1f4c8bbfebe79ff",
+    "scene": "indoor",
+    "projection": "v360-flat-hflip",
+    "canvas": [
+      1920,
+      1662
+    ],
+    "crop": [
+      0,
+      582,
+      1920,
+      1080
+    ],
+    "horizon": 249,
+    "plate_pose": [
+      -92,
+      0
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-"""Daylight on a fixed prepared plate. The crop does not rotate the lighting."""
+"""HDR lighting on a fixed prepared plate. The crop does not rotate the lighting."""
 
 import hashlib
 import math
@@ -8,7 +8,7 @@ import torch
 from torch.nn import functional as F
 
 from . import light
-from .composite import luma
+from .composite import luma, shade_room
 from .geometry import blur
 
 
@@ -19,6 +19,16 @@ def check_file(path, expected):
 
 
 def check_camera(scene, profile, size):
+    if "archived_camera" in scene:
+        # Archived restaurant and sunset used independently rounded FOVs.
+        # Bind both angles, size, pose and plate rather than relaxing calibrated cameras.
+        if (
+            size != (1920, 1080)
+            or [profile.yaw, profile.pitch, profile.hfov, profile.vfov]
+            != scene["archived_camera"]
+        ):
+            raise ValueError("Archived camera requires its original projection")
+        return
     if [profile.yaw, profile.pitch] != scene["plate_pose"]:
         raise ValueError(
             "Lighting pose differs from the prepared camera. Use the frozen control for A."
@@ -43,8 +53,16 @@ def check_camera(scene, profile, size):
 
 def prepare(scene, profile, args, size):
     check_camera(scene, profile, size)
+    if "control" not in scene and (
+        args.frozen_light or args.ground_bounce or args.shade
+    ):
+        raise ValueError("Trees controls require the original Trees profile")
     check_file(args.background, scene["plate_sha256"])
     check_file(args.lighting, scene["lighting_sha256"])
+    if scene.get("room"):
+        return Restaurant.from_panorama(
+            light.read_hdr(args.lighting), profile, args.device
+        )
     if args.frozen_light:
         control = scene["control"]
         check_file(args.frozen_light, control["plate_sha256"])
@@ -159,3 +177,21 @@ def ground_sh(image, rays, weight, y):
     if not torch.isfinite(mean) or mean <= 1e-6:
         raise ValueError("No usable ground illumination")
     return sh / mean
+
+
+class Restaurant(Daylight):
+    """Multi-source indoor approximation, preserving the matched restaurant grade."""
+
+    @classmethod
+    def from_panorama(cls, image, profile, device):
+        y = light.luminance(image, device)
+        rays, w = light.directions_for(profile, *y.shape, device)
+        energy = y * w
+        moment = (rays * energy[..., None]).sum((0, 1)) / energy.sum()
+        if not torch.isfinite(moment).all() or moment.norm() < 0.05:
+            raise ValueError("No stable indoor direction")
+        skin = light.project(y.clamp(0, 50 * float(y.median())), rays, w)
+        return cls(moment / moment.norm(), True, skin, None)
+
+    def shade(self, body, dark, normals, env, edge, spill, profile, *, shared=None):
+        return shade_room(body, dark, normals, env, edge, spill, profile, shared=shared)

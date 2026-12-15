@@ -1,0 +1,36 @@
+{
+  "yaw": 57,
+  "pitch": 0,
+  "hfov": 62,
+  "vfov": 54.95968445658055,
+  "exposure": 0.42,
+  "balance": [
+    1,
+    1,
+    1
+  ],
+  "defocus": 4.5,
+  "daylight": {
+    "room": false,
+    "plate_sha256": "2f5c237ffb040d0b12b476bf006bcae9dd9a70ddf2c5881294c17624f439e29b",
+    "lighting_sha256": "240ae3c06f7f9f1e5476779ac762b132b0f1ae3750a03df667e03eb63cbf6dfb",
+    "source_sha256": "240ae3c06f7f9f1e5476779ac762b132b0f1ae3750a03df667e03eb63cbf6dfb",
+    "scene": "sunset",
+    "projection": "v360-flat-hflip",
+    "canvas": [
+      1920,
+      1662
+    ],
+    "crop": [
+      0,
+      582,
+      1920,
+      1080
+    ],
+    "horizon": 249,
+    "plate_pose": [
+      57,
+      0
+    ]
+  }
+}

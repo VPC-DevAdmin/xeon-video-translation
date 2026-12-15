@@ -1,0 +1,19 @@
+{
+  "yaw": -111,
+  "pitch": -3,
+  "hfov": 68,
+  "vfov": 41.6,
+  "daylight": {
+    "room": true,
+    "archived_camera": [
+      -111,
+      -3,
+      68,
+      41.6
+    ],
+    "plate_sha256": "6085e09e2f4ac076787b3f0865715ae680804fc73ef5ecafaf1a6346cc2220bc",
+    "lighting_sha256": "115fdee7807078798e72277357d40df9671eb65e7667d79ece813f4e06b5d92a",
+    "source_sha256": "6d6ec1c955280affa375600ddaabdaceb7d53e993d3854b4a1f4c8bbfebe79ff",
+    "scene": "indoor"
+  }
+}

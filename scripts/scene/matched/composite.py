@@ -59,13 +59,32 @@ def matte(prev, a, nxt):
     return ((blur(a, 1) - 0.12) / 0.80).clamp(0, 1)
 
 
+def shade_room(body, dark, normals, env, edge, spill, profile, *, shared=None):
+    def bgr(b, g, r):
+        return body.new_tensor([b, g, r])[None, :, None, None]
+
+    # Preserve the matched indoor material model for both variants.
+    key = (
+        blur((normals[:, 1:2] * 0.82 - normals[:, :1] * 0.43).clamp(0, 1), 8)
+        * profile.key
+    )
+    gain = ((0.78 - luma(body)) / 0.65).clamp(0, 1)
+    if shared is not None:
+        key = key * 0.72
+    body = body * bgr(0.78, 1.0, 1.17) * (1 + key * bgr(0.035, 0.17, 0.34))
+    body = body + dark * (0.0025 + key * bgr(0.004, 0.008, 0.014))
+    if shared is not None:
+        body = body * torch.exp2(shared * gain)
+    return body + profile.bounce * (
+        env * (0.030 * edge + 0.028 * spill * (0.25 + key))
+        + spill * key * bgr(0.002, 0.005, 0.010)
+    )
+
+
 def material(
     fg, a, normals, env, profile, daylight=None, *, cleanup=False, shared=None
 ):
     """Clean contaminated edges before adding restrained warm overhead and room light."""
-
-    def bgr(b, g, r):
-        return fg.new_tensor([b, g, r])[None, :, None, None]
 
     solid = (a > 0.97).float()
     support = blur(solid, 6)
@@ -96,16 +115,7 @@ def material(
             body, dark, normals, env, edge, spill, profile, shared=shared
         )
         return torch.lerp(body, blur(body, 1.1), 0.07 * spill)
-    key = (
-        blur((normals[:, 1:2] * 0.82 - normals[:, :1] * 0.43).clamp(0, 1), 8)
-        * profile.key
-    )
-    body = body * bgr(0.78, 1.0, 1.17) * (1 + key * bgr(0.035, 0.17, 0.34))
-    body = body + dark * (0.0025 + key * bgr(0.004, 0.008, 0.014))
-    body = body + profile.bounce * (
-        env * (0.030 * edge + 0.028 * spill * (0.25 + key))
-        + spill * key * bgr(0.002, 0.005, 0.010)
-    )
+    body = shade_room(body, dark, normals, env, edge, spill, profile)
     return torch.lerp(body, blur(body, 1.1), 0.07 * spill)
 
 
@@ -123,6 +133,7 @@ def composite(
     *,
     cleanup=False,
     raw_alpha=None,
+    finish=None,
     shared=None,
 ):
     body = material(
@@ -130,6 +141,8 @@ def composite(
     )
     if daylight is not None and daylight.reflection is not None:
         body = daylight.reflect(body, fg, normals, alpha, masks)
+    if finish is not None:
+        body = finish.rim(body, alpha, normals, masks.fabric)
     feather = masks.feather
     layer = torch.lerp(body, reference, feather)
     outer = blur(alpha, profile.edge_sigma) if profile.edge_sigma else alpha

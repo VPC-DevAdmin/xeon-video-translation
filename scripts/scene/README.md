@@ -6,6 +6,7 @@ the current best version. Report visible issues before recommending a change.
 
 For the outdoor G10 experiment, see [Trees A–D and the eye-level camera test](trees.md).
 For the three cumulative daylight experiments based on B, see [source cleanup, edge refinement and shared lighting](trees-refinements.md).
+For the #3 baseline and the rim, skin color and camera tests on Trees, sunset and the restaurant, see [the three-scene comparison](three-scenes.md).
 The daylight profile uses the same matched command and leaves the warm-room default intact.
 
 Scripts that put the translated speaker into a generated moving scene. They were
