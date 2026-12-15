@@ -6,9 +6,9 @@
 
 ## Where we are
 
-The [indoor implementation](indoor-plan.md) is on the branch. The sunny clothing response and two courtyard camera views are local experiments. Preserve their recipes and results as controls before generalizing the [matched renderer](matched/). The most convincing framing so far is Trees. It still reads as a composite.
+The [indoor implementation](indoor-plan.md) and [Trees A–D experiment](trees.md) are on the branch. B is the current outdoor reference. It still reads as a composite.
 
-The previous camera test deliberately kept the light fixed as the view changed. Trees used a 132° yaw, level projection, 40° horizontal field of view and horizon at row 249 of 1080. The lighting used 111° yaw and −1° pitch. The 21° yaw difference is known. Its perceptual importance is untested. Lawn used 111°, level, 44° and row 268. These camera settings are visual estimates.
+The previous camera test deliberately kept the light fixed as the view changed. Trees used a 132° yaw, level projection and 40° horizontal field of view. The lighting used 111° yaw and −1° pitch. Lawn used 111°, level and 44°. Replaying the projection revealed that the original script centered both crops, leaving the horizon at row 540 of 1080. The earlier estimates of 249 and 268 were intended positions. All four lighting tests kept the original crop. A separate B render tests row 249.
 
 ## First experiment — a speaker in open shade
 

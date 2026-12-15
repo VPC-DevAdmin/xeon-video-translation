@@ -4,6 +4,9 @@ Follow the [realism plan](realism-plan.md) for the next camera and lighting test
 Use the [realism review](realism-review.md) for every image and clip, including
 the current best version. Report visible issues before recommending a change.
 
+For the outdoor G10 experiment, see [Trees A–D and the eye-level camera test](trees.md).
+The daylight profile uses the same matched command and leaves the warm-room default intact.
+
 Scripts that put the translated speaker into a generated moving scene. They were
 written and run on the GPU host under `/data/scene-dec10` (mounted as `/work2`
 inside the `wow-gen:trailer` container) and are kept here as they ran, including

@@ -193,9 +193,10 @@ class Masks:
     feather: torch.Tensor
     color: torch.Tensor
     light: torch.Tensor
+    fabric: torch.Tensor | None = None
 
 
-def regions(geometry, i, fg, a):
+def regions(geometry, i, fg, a, *, fabric=False):
     h, w = a.shape[-2:]
 
     def poly(pts, hull=False):
@@ -239,6 +240,33 @@ def regions(geometry, i, fg, a):
         1 - prot
     )
     feather = torch.maximum(blur(grow(soft, 3), 3).clamp(0, 1), soft)
+    eligible = None
+    if fabric:
+        # Conservative protection for this presenter's hands, watch, neck,
+        # microphone, central badge and lanyard. Scale the bands with face width.
+        width = float(np.ptp(face[OVAL, 0]))
+        center = float(jaw[:, 0].mean())
+        x = (torch.arange(w, device=a.device) - center).abs()
+        y = torch.arange(h, device=a.device)[:, None]
+
+        hair = ((float(face[10, 1]) + 0.28 * width - y) / (0.16 * width)).clamp(0, 1)
+        side = ((x / width - 0.58) / 0.35).clamp(0, 1)
+        shoulder = ((y - float(face[152, 1]) + 0.12 * width) / (0.25 * width)).clamp(
+            0, 1
+        )
+        allowed = torch.maximum(hair, side * shoulder)
+        eligible = (
+            allowed.float()[None, None]
+            * (
+                1
+                - blur(grow(hm, round(width * 0.24)), max(1.0, width * 0.055)).clamp(
+                    0, 1
+                )
+            )
+            * (1 - hm)
+            * (1 - fm)
+            * (1 - neck)
+        )
     return Masks(
         fm,
         ft,
@@ -246,4 +274,5 @@ def regions(geometry, i, fg, a):
         feather,
         soft * confidence,
         (2 * blur(soft, 6) - 1).clamp(0, 1) * confidence,
+        eligible,
     )

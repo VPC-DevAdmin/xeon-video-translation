@@ -1,0 +1,29 @@
+{
+  "yaw": 132,
+  "pitch": 0,
+  "hfov": 40,
+  "vfov": 34.97529015723719,
+  "exposure": 5.0,
+  "balance": [1, 1, 1],
+  "defocus": 4.6,
+  "edge_sigma": 1.12,
+  "grain": 0.0085,
+  "daylight": {
+    "scene": "Quadrangle Sunny / Trees",
+    "projection": "v360-flat-hflip",
+    "plate_pose": [132, 0],
+    "canvas": [1920, 1662],
+    "crop": [0, 291, 1920, 1080],
+    "horizon": 540,
+    "presenter": "standing at panorama origin",
+    "source_sha256": "6a2e084aaa792b50b47b6c47020dc2f25ca2ad28cc1cbe03adb0e8283add8820",
+    "plate_sha256": "0d96e113b1d8cedeb48a0bd7260bd7b7fb523cf0a5192c24efce48f11397e679",
+    "lighting_sha256": "c0c4e0e7747fb78976de2e43f04a7390b6aa33734c6c4711b0b247d24990b816",
+    "control": {
+      "yaw": 111,
+      "pitch": -1,
+      "hfov": 68, "vfov": 41.6, "exposure": 5.2, "defocus": 4.4,
+      "plate_sha256": "741a93b3f7644cffdad87b0044ba77022799272052839731c3a3c6ec7c2c3967"
+    }
+  }
+}

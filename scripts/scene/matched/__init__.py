@@ -1,6 +1,7 @@
-"""Offline, single-presenter indoor compositing."""
+"""Offline, single-presenter compositing."""
 
 import argparse
+import hashlib
 import json
 from contextlib import ExitStack
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 import cv2
 import torch
 
-from . import light, media
+from . import daylight, light, media
 from .composite import Indoor, composite, linear, matte
 from .geometry import Geometry, blur, regions
 
@@ -30,7 +31,7 @@ def parse(argv):
     )
     p.add_argument("--skin", choices=["locked", "E", "G10"], default="locked")
     p.add_argument(
-        "--profile", type=Path, help="JSON overrides for the warm restaurant"
+        "--profile", type=Path, help="JSON profile for indoor or daylight scenes"
     )
     p.add_argument(
         "--lighting",
@@ -44,6 +45,19 @@ def parse(argv):
         "--background-start",
         type=int,
         help="First frame of a moving plate, defaults to track start",
+    )
+    p.add_argument(
+        "--frozen-light",
+        type=Path,
+        help="Control only. Use the prior daylight plate and lighting pose",
+    )
+    p.add_argument(
+        "--shade", action="store_true", help="Block direct sun at the presenter"
+    )
+    p.add_argument(
+        "--ground-bounce",
+        action="store_true",
+        help="Trees only. Add lower-hemisphere RGB on dark knit and hair",
     )
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = p.parse_args(argv)
@@ -88,7 +102,13 @@ def plates(stack, args, info, profile, start, count):
         if frame is None or frame.shape[:2] != size[::-1]:
             raise ValueError("Prepared background must match the foreground dimensions")
         plate = linear(color(frame, args.device))
-        env = blur(plate, 29)
+        reflected = plate
+        if args.frozen_light:
+            original = cv2.imread(str(args.frozen_light))
+            if original is None or original.shape != frame.shape:
+                raise ValueError("Control plate size mismatch")
+            reflected = linear(color(original, args.device))
+        env = blur(reflected, 29)
         for _ in range(count):
             yield plate, env
     else:
@@ -110,11 +130,20 @@ def verify(out, expected, masks, a, index):
 
 @torch.inference_mode()
 def render(args):
-    profile = (
-        Indoor(**json.loads(args.profile.read_text())) if args.profile else Indoor()
-    )
+    params = json.loads(args.profile.read_text()) if args.profile else {}
+    scene = params.pop("daylight", None)
+    profile = Indoor(**params)
     info = media.probe(args.fg)
     size = media.dimensions(info)
+    sun = None
+    if scene is not None:
+        if not args.lighting or args.background.suffix.lower() != ".png":
+            raise ValueError("Daylight requires a prepared PNG and --lighting HDR")
+        if args.frozen_light and (args.shade or args.ground_bounce):
+            raise ValueError("Keep the frozen control independent of shade and bounce")
+        sun = daylight.prepare(scene, profile, args, size)
+    elif args.frozen_light or args.shade or args.ground_bounce:
+        raise ValueError("Outdoor options require a daylight profile")
     if any(v % 2 for v in size) or media.rate(info) <= 0:
         raise ValueError("Expected even dimensions and positive frame rate")
     alpha = aligned(args.alpha, info)
@@ -139,11 +168,13 @@ def render(args):
 
     correction = None
     if args.skin != "locked":
-        env = (
-            light.panorama(args.lighting, profile, device)
-            if args.skin == "G10"
-            else None
-        )
+        env = None
+        if args.skin == "G10":
+            env = (
+                sun.skin
+                if sun is not None
+                else light.panorama(args.lighting, profile, device)
+            )
         with ExitStack() as stack:
             step = max(1, count // 24)
             samples = (
@@ -152,6 +183,8 @@ def render(args):
                 if i % step == 0
             )
             correction = light.fit(samples, geo, env)
+
+    protected = hashlib.sha256()
     covered = 0
     with (
         media.encode(args.fg, args.out, info, first, count) as writer,
@@ -164,7 +197,7 @@ def render(args):
         ):
             a = matte(*window)
             fg = color(raw, device)
-            masks = regions(geo, i, fg, a)
+            masks = regions(geo, i, fg, a, fabric=args.ground_bounce)
             normals = geo.surface(i, fg)
             if correction is None:
                 reference = linear(fg)
@@ -176,10 +209,24 @@ def render(args):
                     .round()
                     .byte()
                 )
-            out = composite(fg, a, *bg, normals, masks, reference, profile, rng)
+            out = composite(fg, a, *bg, normals, masks, reference, profile, rng, sun)
             covered += verify(out, expected, masks, a, i + first)
+            if sun is not None:
+                core = (masks.face[0, 0] > 0.99) & (a[0, 0] == 1)
+                protected.update(out[core].cpu().numpy().tobytes())
             writer.write(out.cpu().numpy().tobytes())
     return {
+        **(
+            {
+                "sun_direction": sun.direction.tolist(),
+                "direct": sun.visible,
+                "reflection": args.ground_bounce,
+                "control": bool(args.frozen_light),
+                "protected_sha256": protected.hexdigest(),
+            }
+            if sun
+            else {}
+        ),
         "skin": args.skin if correction else "locked",
         "start": first,
         "frames": count,

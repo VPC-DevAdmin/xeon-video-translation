@@ -185,18 +185,30 @@ def encode(source, out, info, first, count):
         movie.replace(out)
 
 
+def perspective(profile, size, crop=None):
+    """One mirrored camera model for prepared and on-demand backgrounds."""
+    width, height = size
+    window = "" if crop is None else f"crop={crop[2]}:{crop[3]}:{crop[0]}:{crop[1]},"
+    return (
+        f"v360=input=equirect:output=flat:yaw={profile.yaw}:pitch={profile.pitch}:"
+        f"h_fov={profile.hfov}:v_fov={profile.vfov}:w={width}:h={height}:interp=lanczos,"
+        f"{window}hflip"
+    )
+
+
 def project(path, size, profile):
     """Tone map the display plate once. Keep the illumination panorama linear."""
-    width, height = size
+    height = size[1]
     curves = []
     for c, gain in zip("rgb", profile.balance):
         v = f"{c}(X,Y)*{profile.exposure}*{gain}"
         curves.append(f"{c}='pow(max(0,{v})/(1+{v}),0.476)'")
     filters = (
-        "format=gbrpf32le,geq=" + ":".join(curves) + ",format=gbrp16le,"
-        f"v360=input=equirect:output=flat:yaw={profile.yaw}:pitch={profile.pitch}:"
-        f"h_fov={profile.hfov}:v_fov={profile.vfov}:w={width}:h={height}:interp=lanczos,"
-        f"hflip,gblur=sigma={profile.defocus * height / 1080},format=rgb24"
+        "format=gbrpf32le,geq="
+        + ":".join(curves)
+        + ",format=gbrp16le,"
+        + perspective(profile, size)
+        + f",gblur=sigma={profile.defocus * height / 1080},format=rgb24"
     )
     buf = sp.check_output(
         [

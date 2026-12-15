@@ -30,8 +30,7 @@ def basis(n):
     )
 
 
-def panorama(path, profile, device):
-    """Project linear BGR irradiance onto nine diffuse spherical harmonics."""
+def read_hdr(path):
     image = cv2.imread(str(path), cv2.IMREAD_ANYDEPTH | cv2.IMREAD_COLOR)
     if (
         image is None
@@ -41,13 +40,11 @@ def panorama(path, profile, device):
         raise ValueError("Lighting needs a linear 2:1 HDR panorama")
     if image.shape[1] > 2048:
         image = cv2.resize(image, (2048, 1024), interpolation=cv2.INTER_AREA)
-    h, w = image.shape[:2]
-    y = torch.from_numpy(image @ np.array([0.0722, 0.7152, 0.2126], np.float32)).to(
-        device
-    )
-    if not torch.isfinite(y).all() or y.median() <= 0:
-        raise ValueError("Unusable HDR light levels")
-    y = y.clamp(0, 50 * float(y.median()))
+    return image
+
+
+def directions_for(profile, h, w, device):
+    """Mirrored v360 camera rays and solid-angle weights without the constant factor."""
     el = (math.pi / 2 - math.pi * (torch.arange(h, device=device) + 0.5) / h)[
         :, None
     ].expand(h, w)
@@ -60,7 +57,12 @@ def panorama(path, profile, device):
     s, c = math.sin(pitch), math.cos(pitch)
     x, y_up, z = el.cos() * az.sin(), el.sin(), el.cos() * az.cos()
     directions = torch.stack([x, y_up * c + z * s, z * c - y_up * s], -1)
-    integral = (basis(directions) * (y * el.cos())[..., None]).sum((0, 1)) * (
+    return directions, el.cos()
+
+
+def project(y, directions, weights):
+    h, w = y.shape
+    integral = (basis(directions) * (y * weights)[..., None]).sum((0, 1)) * (
         2 * math.pi**2 / (h * w)
     )
     norm = y.new_tensor(
@@ -69,6 +71,23 @@ def panorama(path, profile, device):
     lambert = y.new_tensor([math.pi] + [2 * math.pi / 3] * 3 + [math.pi / 4] * 5)
     # Include normalization for both projection and evaluation.
     return integral * norm.square() * lambert
+
+
+def luminance(image, device):
+    y = torch.from_numpy(image @ np.array([0.0722, 0.7152, 0.2126], np.float32)).to(
+        device
+    )
+    if not torch.isfinite(y).all() or y.median() <= 0:
+        raise ValueError("Unusable HDR light levels")
+    return y
+
+
+def panorama(path, profile, device):
+    """Project linear BGR irradiance onto nine diffuse spherical harmonics."""
+    y = luminance(read_hdr(path), device)
+    return project(
+        y.clamp(0, 50 * float(y.median())), *directions_for(profile, *y.shape, device)
+    )
 
 
 def blue_ratio(src, valid):

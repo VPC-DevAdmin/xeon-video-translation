@@ -214,3 +214,98 @@ def test_protection_rejects_bad_pixels():
         matched.verify(out, frame, m, a, 1)
     with pytest.raises(ValueError, match="Missing"):
         matched.verify(frame, frame, m, a * 0, 1)
+
+
+@pytest.mark.parametrize("yaw", [0, 90, 132])
+def test_light_and_projected_marker_agree(tmp_path, yaw):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("FFmpeg required")
+    from scripts.scene.matched.daylight import Daylight
+
+    p = Indoor(yaw=yaw, pitch=0, hfov=80, vfov=50, balance=(1, 1, 1), defocus=0)
+    rays, _ = light.directions_for(p, 256, 512, "cpu")
+    image = np.full((256, 512, 3), 0.1, np.float32)
+    target = torch.tensor([0.25, 0.18, -0.951])
+    row, col = divmod(int((rays @ target).argmax()), 512)
+    image[row - 3 : row + 4, col - 3 : col + 4] = 20
+    image[row, col] = 100
+    path = tmp_path / "marker.hdr"
+    assert cv2.imwrite(str(path), image)
+    pixel = media.project(path, (320, 180), p)
+    v, u = np.where(pixel[..., 0] > 200)
+    sun = Daylight.from_hdr(image, p, "cpu")
+    x, y, z = sun.direction.tolist()
+    assert x > 0 and y > 0 and z < 0
+    assert u.mean() == pytest.approx(160 - 160 * x / z / np.tan(np.radians(40)), abs=2)
+    assert v.mean() == pytest.approx(90 + 90 * y / z / np.tan(np.radians(25)), abs=2)
+    # Highlight on the upper right of a sphere, for the same orientation as the plate.
+    axis = torch.linspace(-1, 1, 101)
+    ny, nx = torch.meshgrid(-axis, axis, indexing="ij")
+    inside = 1 - nx.square() - ny.square()
+    sphere = torch.stack((nx, ny, inside.clamp_min(0).sqrt()), dim=-1)
+    lit = (sphere @ sun.direction).masked_fill(inside < 0, -1)
+    top, right = divmod(int(lit.argmax()), 101)
+    assert top < 50 and right > 50
+
+
+def test_shade_and_rgb_bounce():
+    from scripts.scene.matched.daylight import Daylight
+
+    p = Indoor(yaw=0, pitch=0)
+    image = np.full((64, 128, 3), 0.1, np.float32)
+    image[32:] = [0.04, 0.16, 0.06]
+    image[12, 22] = 300
+    lit = Daylight.from_hdr(image, p, "cpu")
+    shade = Daylight.from_hdr(image, p, "cpu", shade=True)
+    bounce = Daylight.from_hdr(image, p, "cpu", shade=True, reflect=True)
+    assert lit.skin[0] > shade.skin[0]
+    torch.testing.assert_close(shade.skin, bounce.skin)
+    fg = torch.full((1, 3, H, W), 0.18)
+    g = geom()
+    a = torch.ones_like(fg[:, :1])
+    m = regions(g, 0, fg, a, fabric=True)
+    normal = lit.direction[None, :, None, None].expand_as(fg)
+    assert (
+        material(fg, a, normal, fg, p, lit).mean()
+        > material(fg, a, normal, fg, p, shade).mean()
+    )
+    reflected = bounce.reflect(fg, fg, g.surface(0, fg), a, m)
+    assert reflected[0, 1, 122, 3] > reflected[0, 0, 122, 3] > fg[0, 0, 122, 3]
+    torch.testing.assert_close(reflected[:, :, 64, 96], fg[:, :, 64, 96])
+    torch.testing.assert_close(reflected[:, :, 122, 96], fg[:, :, 122, 96])
+    torch.testing.assert_close(bounce.reflect(fg, fg, g.surface(0, fg), a * 0.5, m), fg)
+
+
+def test_daylight_profile_guardrails(tmp_path):
+    import json
+    from pathlib import Path
+
+    from scripts.scene.matched import daylight
+
+    params = json.loads(
+        (Path(matched.__file__).parents[1] / "profiles/trees.json").read_text()
+    )
+    scene = params.pop("daylight")
+    p = Indoor(**params)
+    daylight.check_camera(scene, p, (1920, 1080))
+    with pytest.raises(ValueError, match="pose"):
+        daylight.check_camera(dict(scene, plate_pose=[111, -1]), p, (1920, 1080))
+    off_axis = json.loads(
+        (
+            Path(matched.__file__).parents[1] / "profiles/trees-eye-level.json"
+        ).read_text()
+    )
+    crop = off_axis.pop("daylight")
+    daylight.check_camera(crop, Indoor(**off_axis), (1920, 1080))
+    assert scene["canvas"][1] / 2 - scene["crop"][1] == 540
+    assert crop["canvas"][1] / 2 - crop["crop"][1] == 249
+    with pytest.raises(ValueError, match="geometry"):
+        daylight.check_camera(dict(scene, horizon=520), p, (1920, 1080))
+    with pytest.raises(ValueError, match="projection"):
+        daylight.check_camera(scene, p, (1280, 720))
+    f = tmp_path / "wrong.png"
+    f.write_bytes(b"wrong plate")
+    with pytest.raises(ValueError, match="does not match"):
+        daylight.check_file(f, scene["plate_sha256"])
+    with pytest.raises(ValueError, match="sun"):
+        daylight.Daylight.from_hdr(np.ones((32, 64, 3), np.float32), p, "cpu")

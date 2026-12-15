@@ -1,4 +1,4 @@
-"""Indoor grade. Tensors are NCHW BGR, with linear-light mixing."""
+"""Indoor and daylight compositing. Tensors are NCHW BGR, with linear-light mixing."""
 
 import math
 from dataclasses import dataclass
@@ -58,7 +58,7 @@ def matte(prev, a, nxt):
     return ((blur(a, 1) - 0.12) / 0.80).clamp(0, 1)
 
 
-def material(fg, a, normals, env, profile):
+def material(fg, a, normals, env, profile, daylight=None):
     """Clean contaminated edges before adding restrained warm overhead and room light."""
 
     def bgr(b, g, r):
@@ -86,6 +86,9 @@ def material(fg, a, normals, env, profile):
     blue = body[:, :1]
     excess = (blue - 1.1 * body[:, 1:2]).clamp_min(0)
     body = torch.cat([blue - excess * dark * (0.35 + 0.52 * spill), body[:, 1:]], 1)
+    if daylight is not None:
+        body = daylight.shade(body, dark, normals, env, edge, spill, profile)
+        return torch.lerp(body, blur(body, 1.1), 0.07 * spill)
     key = (
         blur((normals[:, 1:2] * 0.82 - normals[:, :1] * 0.43).clamp(0, 1), 8)
         * profile.key
@@ -99,8 +102,12 @@ def material(fg, a, normals, env, profile):
     return torch.lerp(body, blur(body, 1.1), 0.07 * spill)
 
 
-def composite(fg, alpha, plate, env, normals, masks, reference, profile, rng):
-    body = material(fg, alpha, normals, env, profile)
+def composite(
+    fg, alpha, plate, env, normals, masks, reference, profile, rng, daylight=None
+):
+    body = material(fg, alpha, normals, env, profile, daylight)
+    if daylight is not None and daylight.reflection is not None:
+        body = daylight.reflect(body, fg, normals, alpha, masks)
     feather = masks.feather
     layer = torch.lerp(body, reference, feather)
     outer = blur(alpha, profile.edge_sigma) if profile.edge_sigma else alpha
