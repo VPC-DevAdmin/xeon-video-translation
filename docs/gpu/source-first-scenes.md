@@ -168,3 +168,20 @@ python "$EXP/compare_v16.py"
 ```
 
 The first tile in V16-motion.mp4 is V15Mix. Each comparison PNG pairs a frame at 4.8 seconds with the baseline and the AI still. Inspect poses.png and verification.json for the other poses and per-region variation. A larger change between frame pairs can reflect real motion or encoding noise as well as instability.
+
+### V16Mix
+
+The combined London profile retains V15Mix, including its temporal detail cache. It splits the forehead correction between sky light (0.72) and shot calibration (0.28), uses material shadows at 0.75 and optical matching at 1.0, and leaves V16C reconstruction disabled. The separate reconstruction cache is unnecessary for this profile.
+
+Use the same V16 root and V15Mix base.json. Run from a separate v16mix review folder beside v15 and reference to keep the independent V16 reports intact. If rendering remotely, copy both V16Mix.mp4 and V16Mix.scene.json into the review folder before muxing.
+
+```sh
+(cd "$ROOT" && python "$EXP/v16.py" --mix)
+python -m scene_render --root "$ROOT" --source "$SOURCE" render --scene V16Mix \
+  --start 437 --frames 750 --device "$DEVICE" --out V16Mix.mp4
+ffmpeg -i V16Mix.mp4 -i ../v15/V15Mix-English.mp4 -map 0:v -map 1:a \
+  -c copy -movflags +faststart V16Mix-English.mp4
+python "$EXP/compare_v16.py" --mix
+```
+
+V16Mix-pair.mp4 places V15Mix on the left. At 4.8 seconds, forehead luminance moved from 158.58 to 153.31 against 153.65 in the guide. Fine contrast in the nearby brick patch fell from 4.92 to 4.35 against 4.25. The quiet-frame sweater contrast change rose from 0.270 to 0.370 at the 95th percentile. Inspect the knit near 3.44 seconds for shimmer before selecting a delivery profile.

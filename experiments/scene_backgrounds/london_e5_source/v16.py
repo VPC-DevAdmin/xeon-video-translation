@@ -1,5 +1,6 @@
-"""Run five independent E5 experiments using the selected V15Mix settings."""
+"""Stage the five E5 experiments or their selected mix on top of V15Mix."""
 
+import argparse
 import json
 from pathlib import Path
 
@@ -14,9 +15,19 @@ CONTROLS = [
     "shot_calibration",
 ]
 VARIANTS = {"V16" + suffix: {key: 1.0} for suffix, key in zip("ABCDE", CONTROLS)}
+# Both A and E lower forehead highlights. Split the correction between them.
+MIX = {
+    "V16Mix": {
+        "sky_light": 0.72,
+        "material_shadows": 0.75,
+        "reconstruction": 0.0,
+        "optical_match": 1.0,
+        "shot_calibration": 0.28,
+    }
+}
 
 
-def stage(root):
+def stage(root, *, mix=False):
     base = json.loads((root / "base.json").read_text())
     if (
         base["scale"] != 0.85
@@ -24,8 +35,10 @@ def stage(root):
         or any(base.get(k) != v for k, v in PREVIOUS["V15Mix"].items())
     ):
         raise ValueError("Expected the selected V15Mix at 85%")
-    stage_profiles(root, base, VARIANTS)
+    stage_profiles(root, base, MIX if mix else VARIANTS)
 
 
 if __name__ == "__main__":
-    stage(Path.cwd())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mix", action="store_true", help="Stage only V16Mix")
+    stage(Path.cwd(), mix=parser.parse_args().mix)
