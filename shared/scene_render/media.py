@@ -94,7 +94,7 @@ def reader(path, start=0, *, source=False, gray=False, native=False):
 
 
 @contextmanager
-def writer(path, shape, watermark=None):
+def writer(path, shape, watermark=None, *, fine=False):
     h, w = shape
     out = Path(path)
     tmp = out.with_suffix(".partial.mp4")
@@ -123,9 +123,9 @@ def writer(path, shape, watermark=None):
         "-c:v",
         "libx264",
         "-preset",
-        "fast",
+        "medium" if fine else "fast",
         "-crf",
-        "15",
+        "13" if fine else "15",
         "-threads",
         "6",
         "-bf",

@@ -185,3 +185,46 @@ python "$EXP/compare_v16.py" --mix
 ```
 
 V16Mix-pair.mp4 places V15Mix on the left. At 4.8 seconds, forehead luminance moved from 158.58 to 153.31 against 153.65 in the guide. Fine contrast in the nearby brick patch fell from 4.92 to 4.35 against 4.25. The quiet-frame sweater contrast change rose from 0.270 to 0.370 at the 95th percentile. Inspect the knit near 3.44 seconds for shimmer before selecting a delivery profile.
+
+## V17 London motion and sound
+
+V17 keeps the V16Mix English window, speaker position, 85% scale, source analysis and 25 fps timeline. The three new renderer controls default to zero. The outdoor mix and new plate are opt-in experiment assets. They leave the production audio defaults and existing scenes intact.
+
+| Test | Change from V16Mix | Sound |
+|---|---|---|
+| A | Copy the original H.264 packets and verify their hash | Isolated original speech and synthesized stereo terrace ambience |
+| B | `stable_materials=1` uses motion-aligned material masks and local contrast estimates with less enhancement during fast movement | Original |
+| C | `shared_sensor=1` uses shared highlight compression, lens response and exposure-dependent luma and chroma noise. The final render uses x264 medium CRF 13, so this test also includes an encoding change | Original |
+| D | `stable_edges=1` adjusts fractional coverage, blue spill and local reflected color at the boundary | Original |
+| E | Replace the plate with a new assembly of the existing Wan takes and V7b departures, with continuous cloud drift, stronger river ripples and slightly higher traffic visibility | Original |
+| Mix | B at 0.90, C at 0.78, D at 0.85 and E's plate | Same as A |
+
+B and D use OpenCV DIS on quarter-size images. History contains the last guide image and smoothed fields. The renderer rejects unreliable correspondence and resets on cuts or discontinuous frame indices. It does not reuse previous RGB output. D cannot restore hair outside the recorded matte. The audio uses the V8 gust envelope and four V7b takeoff times. The ambience is procedural and makes no claim to reproduce a field recording of Tower Bridge.
+
+### Reproduce the experiment
+
+Run from the existing london-e5-05 artifact folder. EXP is the absolute path to experiments/scene_backgrounds/london_e5_source. Keep the original V8 layer scripts, V7b actors, V7 Wan files and adjacent london-def assets. The weather rebuild emits continuity.mp4 and gusts.csv. The audio pass needs NumPy, SciPy, SoundFile and a time-aligned mono stem from the voice isolator.
+
+```sh
+python "$EXP/weather_v17.py"
+cd v17
+ffmpeg -i ../v16mix/V16Mix-English.mp4 -vn -af 'pan=mono|c0=0.5*c0+0.5*c1' \
+  -ar 48000 -c:a pcm_f32le -t 30 english.wav
+```
+
+For this run the XE7740 used its cached Inworld voice-isolator service in an offline container. Supply the original 30-second English input to its separate endpoint. Copy only vocals.wav to v17. The mixer checks timing and normalizes active speech against english.wav. A separate background stem from the indoor recording must stay out of the terrace mix. Keep the isolation service outside the compositor so the core renderer has no service-specific accelerator dependency.
+
+Use an isolated ROOT with base.json copied from the V16Mix scene profile, existing sources and london_e5_source directories and continuity.mp4. Put the render outputs and manifests in v17 before review.
+
+```sh
+python "$EXP/sound_v17.py"
+(cd "$ROOT" && python "$EXP/v17.py")
+for version in V17B V17C V17D V17E V17Mix
+do
+  python -m scene_render --root "$ROOT" --source "$SOURCE" render --scene "$version" \
+    --start 437 --frames 750 --device "$DEVICE" --out "$version.mp4"
+done
+python "$EXP/compare_v17.py"
+```
+
+The review writes the six English files, a side-by-side close-up, the visual grid, index.html and reports. Set REVIEW_FONT for FFmpeg drawtext as needed. Use keys 0 and 1 to isolate the audio difference, 2–5 for visual variants, and 6 for the mix. The visual grid and pair play the outdoor track. The encoded audio checks compare the stereo active level, pause level and three ten-second alignment windows. The visual checks use the same quiet V16Mix frame pairs across treatments. Variation measures include noise, true motion and codec differences. Read them together with the single-frame contrast and inspect the moving clips.

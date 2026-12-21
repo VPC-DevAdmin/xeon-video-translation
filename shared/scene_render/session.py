@@ -170,7 +170,9 @@ class Session:
                 raise ValueError("Speech edits do not cover this window")
             if tail:
                 ranges.append(load(tail))
-            with writer(path, self.shape, watermark) as write:
+            with writer(
+                path, self.shape, watermark, fine=bool(self.finish.p.shared_sensor)
+            ) as write:
                 for i in range(start, end):
                     if check_cancel:
                         check_cancel()

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>London E5 · Motion review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10181e;color:#edf4f5;font:15px/1.45 system-ui}main{width:min(96%,1720px);margin:2vh auto}h1{font-size:clamp(24px,2vw,34px);letter-spacing:-.03em;margin:0}p{color:#bdd1db;margin:5px 0 12px}
+header,nav,footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center}header{justify-content:space-between}button,a{color:inherit;background:#24343e;border-radius:7px;padding:8px 13px;font:inherit;text-decoration:none;border:1px solid #425760;cursor:pointer}
+button[aria-pressed=true]{background:#9ce2cd;color:#102925;border-color:#9ce2cd}a{color:#a2ebda}
+video{width:100%;max-height:65vh;aspect-ratio:16/9;background:#060a0d;display:block;margin:14px 0 10px}
+#current{font-weight:600;color:#9ce2cd}footer{margin-top:14px}small{color:#9db1bf}button:hover,a:hover{border-color:#9ce2cd}
+</style>
+<main>
+<header><div><h1>London E5 · Motion review</h1><p>Original English · 85% · 30 seconds · 25 fps</p></div><div id="current" aria-live="polite"></div></header>
+<nav id="takes" aria-label="Render"></nav>
+<video controls playsinline preload="auto" id="film"></video>
+<p id="note"></p>
+<nav id="jump" aria-label="Review points">
+<button data-t="2.8">Knit · 2.8 s</button><button data-t="8.8">Takeoff · 8.8 s</button>
+<button data-t="16.9">Pause · 16.9 s</button><button data-t="18.6">Hands · 18.6 s</button>
+<button data-t="20">Wind · 20 s</button><button data-t="25.2">Hair · 25.2 s</button>
+</nav>
+<footer><a id="single">Open video</a><a id="still">Compare stills</a><a href="V17Mix-pair.mp4">Side by side</a><a href="V17-motion.mp4">Six-way motion</a><a href="poses.png">Four poses</a></footer>
+<p><small>Keys 0–6 switch versions at the same point. Both comparison videos use the combined soundtrack. Switch between 0 and 1 for sound alone.</small></p>
+</main>
+<script>
+const variants=[
+ ['V16Mix','Baseline','Original room audio and London background.'],
+ ['V17A','Sound','Baseline video with isolated speech, synthesized breeze, traffic, water and wingbeats.'],
+ ['V17B','Fabric','Motion-compensated material masks and knit contrast. Original audio.'],
+ ['V17C','Camera','Shared optical response and exposure-dependent grain. Original audio.'],
+ ['V17D','Edges','Motion-aware matte and color cleanup. Original audio.'],
+ ['V17E','Weather','Revised clouds, traffic and water using the existing London layers. Original audio.'],
+ ['V17Mix','Combined','All five treatments with the outdoor soundtrack.']];
+const $=id=>document.getElementById(id);
+const film=$('film');
+let position=0,playing=false;
+function select(i){
+ const [name,title,note]=variants[i];
+ if(film.readyState){position=film.currentTime;playing=!film.paused}
+ const path=(i===0?'../v16mix/':'')+name+'-English.mp4';
+ film.onloadedmetadata=()=>{
+   film.currentTime=position;
+   if(playing) film.play().catch(()=>{playing=false});
+ };
+ film.src=path;
+ $('single').href=path;
+ $('still').href=i?name+'-comparison.png':'V16Mix-4.8s.png';
+ $('current').textContent=name+' · '+title;
+ $('note').textContent=note;
+ Array.from($('takes').children).forEach((btn,j)=>btn.setAttribute('aria-pressed',String(j===i)));
+}
+variants.forEach(([,title],i)=>{
+ const btn=document.createElement('button');
+ btn.textContent=i+' · '+title;
+ btn.onclick=()=>select(i);
+ $('takes').append(btn);
+});
+for(const btn of $('jump').children)btn.onclick=()=>{position=Number(btn.dataset.t);film.currentTime=position};
+document.addEventListener('keydown',e=>{if(!e.metaKey&&!e.ctrlKey&&/^[0-6]$/.test(e.key)){e.preventDefault();select(Number(e.key))}});
+select(6);
+</script>
+</html>

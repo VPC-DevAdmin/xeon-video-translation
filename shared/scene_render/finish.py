@@ -7,7 +7,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from . import optics, relight
+from . import coherence, optics, relight
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,10 @@ class Profile:
     optical_match: float = 0.0
     shot_calibration: float = 0.0
 
+    stable_materials: float = 0.0
+    shared_sensor: float = 0.0
+    stable_edges: float = 0.0
+
     def __post_init__(self):
         if (
             not all(math.isfinite(x) for x in vars(self).values())
@@ -70,6 +74,9 @@ class Profile:
                     self.reconstruction,
                     self.optical_match,
                     self.shot_calibration,
+                    self.stable_materials,
+                    self.shared_sensor,
+                    self.stable_edges,
                 )
             )
             or not 0 <= self.grain <= 3
@@ -112,6 +119,11 @@ class Finish:
         self.device = device
         h, w = self.shape = shape
         self.env = None
+        self.history = (
+            coherence.History()
+            if profile.stable_materials or profile.stable_edges
+            else None
+        )
         self.resize = tuple(round(v * profile.scale) for v in shape)
         if not (-self.resize[0] < profile.y < h and -self.resize[1] < profile.x < w):
             raise ValueError("Presenter outside frame")
@@ -181,6 +193,11 @@ class Finish:
         weave = (y - blur(y)) / (base + 0.008)
         texture = (1.65 * (1 - 0.22 * self.p.bicubic) * weave).clamp(-0.36, 0.48)
         sky = (0.36 * ny - 0.14 * nx - 0.088).clamp(-0.24, 0.38)
+        if self.p.stable_materials:
+            strength = self.p.stable_materials
+            keep = self.history.stabilize("navy", keep, 0.62 * strength, 0.16) * inside
+            sky = self.history.stabilize("fold_light", sky, 0.62 * strength, 0.07)
+            texture *= 1 - strength * (0.19 + 0.30 * self.history.motion)
         return rgb * (
             1 + self.p.navy_detail * keep * (torch.exp2(sky) * (1 + texture) - 1)
         )
@@ -272,11 +289,33 @@ class Finish:
         rgb = linear(source)
         bg = linear(self.tensor(plate))
         alpha = self.tensor(mask)
+        if self.history is not None:
+            self.history.begin(src, index, alpha)
+        if p.stable_edges:
+            alpha = coherence.matte(
+                self.history, source, alpha, self.rows, p.stable_edges
+            )
         spill = self.spill_gain(rgb) if p.skin_spill else None
         daylight = self.daylight(rgb) if p.daylight_balance else None
         surfaces = None
-        if p.sky_light or p.material_shadows or p.reconstruction or p.shot_calibration:
+        if (
+            p.sky_light
+            or p.material_shadows
+            or p.reconstruction
+            or p.shot_calibration
+            or p.stable_materials
+        ):
             surfaces = relight.Surfaces(rgb, alpha, self.weights, self.rows)
+        if p.stable_materials:
+            surfaces.cloth = self.history.stabilize(
+                "cloth", surfaces.cloth, 0.62 * p.stable_materials, 0.18
+            )
+            surfaces.hair = self.history.stabilize(
+                "hair", surfaces.hair, 0.47 * p.stable_materials, 0.13
+            )
+            surfaces.shoulder = surfaces.cloth * (
+                1 - relight.ramp(self.rows, 0.49, 0.16)
+            )
         original = rgb.clone() if p.material_light else None
         if p.temporal_detail:
             if detail is None or detail.shape != self.shape or detail.dtype != np.int8:
@@ -284,6 +323,10 @@ class Finish:
             delta = torch.as_tensor(detail.copy(), device=self.device)[None].float() / (
                 16 * 255
             )
+            if p.stable_materials:
+                delta *= 1 - p.stable_materials * (
+                    0.22 + 0.42 * self.history.motion
+                ) * (surfaces.cloth + 0.5 * surfaces.hair)
             source = (
                 source + p.temporal_detail * optics.inside(alpha, 4) * delta
             ).clamp(0, 1)
@@ -315,6 +358,8 @@ class Finish:
             fg = relight.edge_response(
                 fg, alpha, self.weights, self.rows, p.optical_match
             )
+        if p.stable_edges:
+            fg = coherence.edge_color(fg, alpha, p.stable_edges)
         rgba = torch.cat((fg * alpha, alpha))
         if p.scale != 1:
             rgba = F.interpolate(
@@ -327,6 +372,10 @@ class Finish:
             if p.bicubic:
                 a = rgba[3:].clamp(0, 1)
                 rgba = torch.cat((torch.minimum(rgba[:3].clamp_min(0), a), a))
+        if p.stable_materials:
+            rgba = coherence.weave_contrast(
+                self.history, rgba, surfaces.cloth, self.weights, p.stable_materials
+            )
         focus = p.focus
         if p.plate_detail:
             bg, focus = self.plate(bg)
@@ -341,13 +390,20 @@ class Finish:
         u, v = max(0, -x), max(0, -y)
         dst = bg[:, max(y, 0) : y + self.resize[0], max(x, 0) : x + self.resize[1]]
         layer = rgba[:, v : v + dst.shape[1], u : u + dst.shape[2]]
-        dst.mul_(1 - layer[3:]).add_(layer[:3])
+        placed = (
+            coherence.contact(layer, dst, p.stable_edges)
+            if p.stable_edges
+            else layer[:3]
+        )
+        dst.mul_(1 - layer[3:]).add_(placed)
         # Shared luminance curve with fixed middle grey and bounded highlights.
         if p.contrast != 1:
             l = (bg * self.weights).sum(0, keepdim=True).clamp_min(0.0001)
             bg *= 1 + (p.contrast - 1) * (l - 0.18) / (l + 0.18) * (1 - l)
         if p.camera_finish:
             bg = optics.photographic(bg, self.weights, p.camera_finish)
+        if p.shared_sensor:
+            bg = coherence.camera_response(bg, self.weights, p.shared_sensor)
         out = camera(bg) * 255
         if p.grain:
             generator = torch.Generator(device=self.device).manual_seed(7919 + index)
@@ -362,10 +418,17 @@ class Finish:
                     :, max(y, 0) : y + self.resize[0], max(x, 0) : x + self.resize[1]
                 ] -= 0.32 * p.shot_calibration * layer[3:]
                 amplitude = amplitude * grain_gain
-            out += (
+            noise = (
                 torch.randn((1, h, w), device=self.device, generator=generator)
                 * amplitude
             )
+            if p.shared_sensor:
+                generator.manual_seed(7919 + index)
+                unified = coherence.sensor_noise(
+                    out, self.weights, p.grain, p.shared_sensor, generator
+                )
+                noise = torch.lerp(noise, unified, p.shared_sensor)
+            out += noise
         return (
             out.round().clamp(0, 255).byte().permute(1, 2, 0).contiguous().cpu().numpy()
         )

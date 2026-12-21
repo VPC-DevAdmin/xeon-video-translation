@@ -17,7 +17,9 @@ LABELS = {
 }
 
 
-def encode(output, variants, *, labels=LABELS, baseline=Path("../v14/V14C")):
+def encode(
+    output, variants, *, labels=LABELS, baseline=Path("../v14/V14C"), audio_index=0
+):
     pair = len(variants) == 2
     inputs = []
     filters = []
@@ -53,7 +55,7 @@ def encode(output, variants, *, labels=LABELS, baseline=Path("../v14/V14C")):
             "-map",
             "[grid]",
             "-map",
-            "0:a",
+            f"{audio_index}:a",
             "-c:a",
             "copy",
             "-c:v",

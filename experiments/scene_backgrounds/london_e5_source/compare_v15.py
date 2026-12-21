@@ -20,7 +20,15 @@ PATCHES = {
 }
 
 
-def verify(names, *, base=Path("../v14/V14C"), controls=CONTROLS, variants=VARIANTS):
+def verify(
+    names,
+    *,
+    base=Path("../v14/V14C"),
+    controls=CONTROLS,
+    variants=VARIANTS,
+    plate_hashes=None,
+    alternate_audio=(),
+):
     paths = [Path(str(base) + "-English.mp4")]
     original = json.loads(base.with_suffix(".scene.json").read_text())
     if original["profile"]["scale"] != 0.85 or original["windows"] != [
@@ -38,7 +46,10 @@ def verify(names, *, base=Path("../v14/V14C"), controls=CONTROLS, variants=VARIA
             "start",
             "plate_start",
         ):
-            if audit[k] != original[k]:
+            target = original[k]
+            if k == "plate_sha256" and plate_hashes:
+                target = plate_hashes.get(name, target)
+            if audit[k] != target:
                 raise ValueError(f"Mismatch {name} {k}")
         expected = {
             **original["profile"],
@@ -63,7 +74,12 @@ def verify(names, *, base=Path("../v14/V14C"), controls=CONTROLS, variants=VARIA
         paths.append(Path(name + "-English.mp4"))
     hashes = [audio(p) for p in paths]
     timing = [video_packets(p) for p in paths]
-    if len(set(hashes)) != 1 or any(
+    alternate = {h for n, h in zip(names, hashes[1:]) if n in alternate_audio}
+    if alternate_audio and (len(alternate) != 1 or hashes[0] in alternate):
+        raise ValueError("Expected one distinct replacement soundtrack")
+    if any(
+        h != hashes[0] for n, h in zip(names, hashes[1:]) if n not in alternate_audio
+    ) or any(
         t["frames"] != 750
         or t["fps"] != 25
         or not t["uniform_pts"]
@@ -74,7 +90,7 @@ def verify(names, *, base=Path("../v14/V14C"), controls=CONTROLS, variants=VARIA
     labels = [base.name, *names]
     results = {
         "timing": dict(zip(labels, timing)),
-        "audio": hashes[0],
+        "audio": dict(zip(labels, hashes)) if alternate_audio else hashes[0],
         "detail": digest,
     }
     ref = cv.imread("../reference/London-E5-target.png")
