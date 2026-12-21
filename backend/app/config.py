@@ -179,6 +179,7 @@ class Settings(BaseSettings):
     # with a positive int only if you want urlopen to bail after N seconds.
     latentsync_timeout_seconds: int | None = None
     # Watermark text drawn on the output video. Respect responsible-use guidance.
+    scene_root: Path = Path("/models/scenes")
     watermark_text: str = "AI-translated"
 
     # TTS

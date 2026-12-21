@@ -145,6 +145,8 @@ async def revise(identifier: str, body: Revision, background: BackgroundTasks):
                 earliest = min(earliest, STAGE_NAMES.index("audio"))
             if updated.get("background_gain") != old.get("background_gain", 0.35):
                 earliest = min(earliest, STAGE_NAMES.index("mux"))
+            if updated.get("scene_id") != old.get("scene_id"):
+                earliest = min(earliest, STAGE_NAMES.index("lipsync"))
             if updated.get("windowed_lipsync") != old.get("windowed_lipsync", False):
                 earliest = min(earliest, STAGE_NAMES.index("lipsync"))
         if body.transcript is not None or body.speakers is not None:

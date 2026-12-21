@@ -299,6 +299,18 @@ class Engine:
                 temporal=temporal_audit(generated,crops,first,last)
                 appearance=appearance_audit(generated,crops,first,last,source_labels=source_parsing)
                 if getattr(req,'learned_video_checks',False):learned=evaluate(generated,crops,audio,first,last)
+            speech = None
+            if getattr(req, 'export_speech_patch', False):
+                from .speech import export
+                # Freeze the same color fit for the patch and the QC preview.
+                generated = torch.cat([self._corrected(generated,crops,j,min(4,count-j),color_parameters)
+                                       for j in range(0,count,4)])
+                color_parameters = {'already_matched': True}
+                path = output.with_suffix('.speech.npz')
+                start = req.face_track_offset_frames + first
+                export(path, generated[first:last], core_lips, source_parsing[first:last],
+                       (frame_rois or [roi]*count)[first:last], start)
+                speech = {'start':start, 'frames':last-first, 'sha256':checksum(path)}
             inferred=time.perf_counter()
             generated_sha256 = checksum_tensor(generated) if getattr(req,'verify_pixels',False) or os.environ.get('TBDUB_VERIFY_PIXELS','0') == '1' else None
             compositing_decode=self._encode(decoder(),generated,crops,roi,first,last,output,video['width'],video['height'],frame_rois,color_parameters,face_masks,source_support)
@@ -323,6 +335,7 @@ class Engine:
             'face_parser':{**self.face_parser.audit(),'source_seconds':source_parse_seconds,
                 'generated_seconds':generated_parse_seconds,'source_parse_reused':cached_parsing is not None,
                 'minimum_source_face_coverage':float(face_coverage[first:last].min())}})
+        if speech is not None:report['speech_patch']=speech
         if getattr(req,'encoded_video_checks',False):
             from types import SimpleNamespace
             from .export_review import review
@@ -368,7 +381,8 @@ class Engine:
                 if process.poll() is None: process.kill(); process.wait(timeout=10)
                 tmp.unlink(missing_ok=True)
 
-    def _composite_batch(self,source,generated,crops,roi,count,n,frame_rois,color_parameters,face_masks=None,source_support=None):
+    @staticmethod
+    def _corrected(generated,crops,count,n,color_parameters):
         refs=crops[count:count+n].float()/255
         batch=generated[count:count+n].float()/255
         if isinstance(color_parameters,dict) and color_parameters.get('already_matched'):
@@ -377,6 +391,10 @@ class Engine:
         else:
             from .tensors import apply_color_parameters
             corrected=(apply_color_parameters(batch,tuple(p[count:count+n] for p in color_parameters))*255).byte()
+        return corrected
+
+    def _composite_batch(self,source,generated,crops,roi,count,n,frame_rois,color_parameters,face_masks=None,source_support=None):
+        corrected=self._corrected(generated,crops,count,n,color_parameters)
         alpha=None if face_masks is None else face_masks[count:count+n]
         support=None if source_support is None else source_support[count:count+n]
         if frame_rois is None:return composite(source,corrected,roi,face_mask=alpha,source_support=support)

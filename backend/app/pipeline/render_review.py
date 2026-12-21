@@ -97,6 +97,8 @@ def render(run, backend, source, audio, output, overrides, *, quality, retries=1
             if accepted:
                 for row in attempts[:-1]: row["selected"] = False
                 shutil.copyfile(path, output)
+                if overrides.get("export_speech_patch"):
+                    shutil.copyfile(path.with_suffix(".speech.npz"), output.with_suffix(".speech.npz"))
                 audit = candidate
             # Keep alternative files/evidence for review and reproducibility.
             if severity(audit) == 0 and not learned and not encoded:

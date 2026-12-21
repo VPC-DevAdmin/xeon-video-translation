@@ -106,7 +106,7 @@ def run(video_in,audio_in,output_path,progress=None,quality_overrides=None):
 
 def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
     payload={'video_path':str(video_in),'audio_path':str(audio_in),'output_path':str(output_path)}
-    for key in ('face_track_source','face_track_offset_frames','face_track_identity','output_start_frame','output_end_frame','seed','verify_pixels','color_mode','crop_mode','learned_video_checks','encoded_video_checks','stabilize_matte','source_detail_strength','motion_context_path','motion_context_start_frame','motion_context_sha256','motion_source_sha256','motion_face_identity'):
+    for key in ('face_track_source','face_track_offset_frames','face_track_identity','output_start_frame','output_end_frame','seed','verify_pixels','color_mode','crop_mode','learned_video_checks','encoded_video_checks','export_speech_patch','stabilize_matte','source_detail_strength','motion_context_path','motion_context_start_frame','motion_context_sha256','motion_source_sha256','motion_face_identity'):
         value=(quality_overrides or {}).get(key)
         if value is not None: payload[key]=value
     req=urllib.request.Request(url+'/lipsync',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
@@ -127,6 +127,14 @@ def _run(url,video_in,audio_in,output_path,progress,quality_overrides):
             or report.get('compositing_policy') != COMPOSITING_POLICY
             or report.get('face_parser',{}).get('device') != 'cuda'):
         raise LipsyncError('TBDub output failed the frozen model contract')
+    if payload.get("export_speech_patch"):
+        from ...checkpoints import digest
+        patch = output_path.with_suffix(".speech.npz")
+        evidence = report.get("speech_patch") or {}
+        start = payload.get("face_track_offset_frames", 0) + payload.get("output_start_frame", 0)
+        if (evidence.get("start") != start or evidence.get("frames") != report.get("frames")
+                or not patch.is_file() or evidence.get("sha256") != digest(patch)):
+            raise LipsyncError("TBDub speech edit did not match the selected window")
     strength=payload.get('source_detail_strength',0)
     if strength:
         detail=report.get('source_detail') or {}

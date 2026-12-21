@@ -89,6 +89,7 @@ def enhancement_options(options):
 
 
 class JobOptions(BaseModel):
+    scene_id: str | None = Field(None, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
     model_config = ConfigDict(extra="forbid")
     translation_profile: Literal["fast", "quality"] = "fast"
     glossary: dict[str, str] = Field(default_factory=dict, max_length=100)

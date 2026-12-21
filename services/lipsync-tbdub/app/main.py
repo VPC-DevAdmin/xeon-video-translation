@@ -39,6 +39,7 @@ class RenderRequest(BaseModel):
     crop_mode:Literal['fixed','tracked']='fixed'
     learned_video_checks:bool=False
     encoded_video_checks:bool=False
+    export_speech_patch:bool=False
     stabilize_matte:bool=False
     source_detail_strength:float=Field(0,ge=0,le=.5,allow_inf_nan=False)
     motion_context_path:str|None=None

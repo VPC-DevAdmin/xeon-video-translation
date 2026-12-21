@@ -205,6 +205,15 @@ def _cut_frames(video: Path, left: float, right: float, video_seconds: float, ou
             "-video_track_timescale", "90000"], out, lossless=lossless)
 
 
+def _scene_context(video, left, right, out):
+    """Sample the same absolute CFR lattice as the source matte, even for 60 fps uploads."""
+    first = round(left * FPS)
+    count = round(right * FPS) - first
+    encode(["-i", video, "-an", "-vf",
+            f"fps={FPS},trim=start_frame={first}:end_frame={first+count},setpts=PTS-STARTPTS",
+            "-video_track_timescale", "90000"], out, lossless=True)
+
+
 def _cut_audio(audio: Path, left: float, span: float, out: Path, rate: int = 24000) -> None:
     """`span` seconds of `audio` from `left`, padded with silence past its end."""
     if left >= duration(audio):
@@ -234,6 +243,8 @@ def _cached_output(path: Path, fingerprint: str) -> dict | None:
     try:
         record = json.loads(path.with_suffix(".cache.json").read_text())
         if record["fingerprint"] == fingerprint and path.is_file() and record["sha256"] == digest(path):
+            if record.get("speech_sha256") and digest(path.with_suffix(".speech.npz")) != record["speech_sha256"]:
+                return None
             return record.get("data", {})
     except (OSError, ValueError, KeyError):
         pass
@@ -243,7 +254,13 @@ def _cached_output(path: Path, fingerprint: str) -> dict | None:
 def _record_output(path: Path, fingerprint: str, data: dict) -> None:
     sidecar = path.with_suffix(".cache.json")
     temporary = sidecar.with_suffix(".json.tmp")
-    temporary.write_text(json.dumps({"fingerprint": fingerprint, "sha256": digest(path), "data": data}))
+    record = {"fingerprint": fingerprint, "sha256": digest(path), "data": data}
+    speech = (data.get("audit") or {}).get("speech_patch") or data.get("speech_patch")
+    if speech:
+        record["speech_sha256"] = speech["sha256"]
+        if digest(path.with_suffix(".speech.npz")) != record["speech_sha256"]:
+            raise RuntimeError("Selected speech edit checksum mismatch")
+    temporary.write_text(json.dumps(record))
     temporary.replace(sidecar)
 
 
@@ -252,6 +269,7 @@ def span_speech_options(span, translation, options):
     from ..options import speech_review
     local = dict(options or {})
     local.pop('speech_reviews', None)
+    local.pop('scene_id', None)
     reviews = [speech_review(options, translation['segments'][i]['text'],
                             translation['segments'][i]['start']) for i in span.segments]
     reviews = [r for r in reviews if r]
@@ -413,12 +431,19 @@ class StreamJob:
         self.enhancements = enhancement_options(self.options)
         self.quality_overrides = {**self.quality_overrides,**{k:self.enhancements[k] for k in
             ('color_mode','crop_mode','learned_video_checks','encoded_video_checks','stabilize_matte') if k in self.enhancements}}
+        self.scene = None
+        if self.options.get("scene_id"):
+            if backend != "tbdub":
+                raise ValueError("Scene rendering requires TBDub")
+            self.quality_overrides["export_speech_patch"] = True
         self.audit_windows: list[dict] = []
         self.emit = emit
         self.cancel = cancel
         self.window = float(window_seconds or settings.stream_window_seconds)
         if backend == "tbdub":
             self.window = min(self.window, 14.0)  # bounded VAE memory, plus context and a short tail
+        if self.options.get("scene_id"):
+            self.window = max(1, round(self.window * FPS)) / FPS
         self.overlap = float(settings.window_overlap_seconds)
         self.root = job_dir / "stream-pieces"
         self.root.mkdir(exist_ok=True)
@@ -451,6 +476,20 @@ class StreamJob:
         return self.ready_seconds() / elapsed if elapsed > 0 else 0.0
 
     def _publish(self, piece: Piece) -> None:
+        if getattr(self, "scene", None) is not None:
+            from .watermark import _drawtext_filter
+            output = self.root / f"scene-{piece.index:05d}.mp4"
+            tail = self.pending_tail
+            patch = None
+            if tail and tail["start"] < piece.end and tail["end"] > piece.start:
+                patch = Path(tail["path"]).with_suffix(".speech.npz")
+            self.scene.render(
+                output, round(piece.start * FPS), round(piece.end * FPS),
+                edits=[piece.path.with_suffix(".speech.npz")] if piece.kind == "speech" else [],
+                tail=patch, check_cancel=self._check_cancel,
+                watermark=_drawtext_filter(settings.watermark_text) if settings.enable_watermark else None,
+            )
+            piece.path = output
         segment = self.root.parent / self.playlist.segment_name(piece.index)
         _ts_segment(piece.path, piece.audio, piece.start, segment)
         self.pieces.append(piece)
@@ -516,7 +555,10 @@ class StreamJob:
         if record is None:
             source = path.with_name(path.stem+'-source.mp4')
             sound = path.with_suffix('.wav')
-            _cut_frames(self.input,left,end,self.total,source,lossless=True)
+            if getattr(self, "scene", None) is None:
+                _cut_frames(self.input,left,end,self.total,source,lossless=True)
+            else:
+                _scene_context(self.input, left, end, source)
             _cut_audio(audio,left-span.start,end-left,sound)
             started = time.perf_counter()
             opts = {**self.quality_overrides,'face_track_source':str(self.input),
@@ -530,6 +572,8 @@ class StreamJob:
                 lipsync.run('tbdub',source,sound,path,quality_overrides=opts)
                 report = json.loads(path.with_suffix('.quality.json').read_text())
                 record = {'roi':report['roi'],'render_seconds':time.perf_counter()-started}
+                if report.get('speech_patch'):
+                    record['speech_patch'] = report['speech_patch']
                 _record_output(path,fingerprint,record)
             finally:
                 source.unlink(missing_ok=True);sound.unlink(missing_ok=True)
@@ -542,13 +586,16 @@ class StreamJob:
 
     def _gap(self, index: int, start: float, end: float, original_audio: Path) -> None:
         """Frames with no speech pass through from the source, with the original sound."""
-        if end - start < 1.0 / FPS:
+        plain = getattr(self, "scene", None) is None
+        if (plain and end-start < 1/FPS) or round((end-start)*FPS) < 1:
             return
         clip = self.root / f"gap-{index:05d}.mp4"
         sound = self.root / f"gap-{index:05d}.wav"
-        _cut_frames(self.input, start, end, self.total, clip)
+        if plain:
+            _cut_frames(self.input, start, end, self.total, clip)
         _cut_audio(original_audio, start, end - start, sound, rate=48000)
-        self._layer_tail(clip,start,end)
+        if plain:
+            self._layer_tail(clip,start,end)
         self._publish(Piece(index, start, end, "gap", clip, sound))
 
     def _render_span(self, span: Span, span_audio: Path, next_index: int, settle_end: float | None = None) -> int:
@@ -588,7 +635,10 @@ class StreamJob:
             s, e, left, right = windows[i]
             source = self.root / f"source-{span.index:03d}-{i:03d}.mp4"
             sound = self.root / f"audio-{span.index:03d}-{i:03d}.wav"
-            _cut_frames(self.input, left, right, self.total, source, lossless=True)
+            if getattr(self, "scene", None) is None:
+                _cut_frames(self.input, left, right, self.total, source, lossless=True)
+            else:
+                _scene_context(self.input, left, right, source)
             _cut_audio(span_audio, left - span.start, right - left, sound)
             return source, sound
 
@@ -766,6 +816,8 @@ class StreamJob:
                         run_ffmpeg(['-i', rendered, '-an', '-c:v', 'copy', '-movflags', '+faststart', part])
                         if abs(duration(part)-(e-s)) > .5/FPS:
                             raise RuntimeError('Renderer did not export the requested core frames')
+                        if (audit or {}).get("speech_patch"):
+                            rendered.with_suffix(".speech.npz").replace(part.with_suffix(".speech.npz"))
                         tail_report = self._layer_tail(part, s, e, (audit or {}).get('roi'))
                         _record_output(part, fingerprints[i], {'audit':audit, 'incoming_face_tail':tail_report})
                     if audit is not None:
@@ -801,9 +853,30 @@ class StreamJob:
 
     # ------------------------------------------------------------------- run
     def run(self, reference_audio: Path, original_audio: Path) -> dict:
+        if not self.options.get("scene_id"):
+            return self._run(reference_audio, original_audio)
+        from scene_render.session import Session
+        with Session(settings.scene_root, self.options["scene_id"], self.input, settings.resolved_device) as session:
+            session.require_coverage(session.total)
+            self.scene = session
+            if abs(self.total-session.total/FPS) > 1/FPS:
+                raise ValueError("Source audio and analyzed scene timeline differ")
+            self.total = session.total/FPS
+            result = self._run(reference_audio, original_audio)
+            if session.index != session.total:
+                raise RuntimeError("Incomplete scene timeline")
+            session.audit["watermark"] = settings.enable_watermark
+            session.audit["input_name"] = self.input.name
+            (self.dir/"scene.json").write_text(json.dumps(session.audit,indent=2))
+            return {**result, "scene_id": self.options["scene_id"]}
+
+    def _run(self, reference_audio: Path, original_audio: Path) -> dict:
         segments = self.transcript.get("segments") or []
         gap = max(settings.stream_span_gap_seconds, settings.tbdub_continuity_gap_seconds) if self.backend == "tbdub" else settings.stream_span_gap_seconds
         spans = speech_spans(segments, self.total, gap, settings.stream_span_pad_seconds)
+        if getattr(self, "scene", None) is not None:
+            for span in spans:
+                span.end = min(self.total, span.end)
         self.emit("stream_plan", {"spans": [{"start": s.start, "end": s.end, "segments": len(s.segments), "speaker": s.speaker,
                                              "face": self.faces.get(s.speaker)} for s in spans],
                                   "speech_seconds": round(sum(s.seconds for s in spans), 2), "total_seconds": round(self.total, 2),
@@ -842,7 +915,8 @@ class StreamJob:
                 self.emit("stream_span_audio", {"span": span.index, "seconds": round(span.seconds, 2), "tts_seconds": round(took, 2)})
                 settle_end = span.end
                 if self.backend == 'tbdub' and span.speaker in self.faces:
-                    settle_end = min(math.ceil(self.total*FPS)/FPS,
+                    limit = self.total if self.scene is not None else math.ceil(self.total*FPS)/FPS
+                    settle_end = min(limit,
                         span.end+round(settings.tbdub_settle_seconds*FPS)/FPS)
                     # A later turn by the same face must not be overwritten.
                     for later in spans[position+1:]:
@@ -919,6 +993,9 @@ class StreamJob:
                       for frame in w["audit"].get("appearance_diagnostics", {}).get(key, [])}),
                   "max_speech_speed": max((r.get("speed", 1) for r in rows), default=1),
                   "audio": audio_audit, "source_cut_frames":getattr(self,"shot_cuts",[]), "windows": self.audit_windows}
+        if getattr(self, "scene", None) is not None:
+            report["scene_id"] = self.options["scene_id"]
+            report["texture_preservation"] = True
         (self.dir / "quality_report.json").write_text(json.dumps(report, indent=2))
         changed = sum(p.end - p.start for p in self.pieces if p.kind == "speech")
         return {"spans": len(spans), "pieces": len(self.pieces), "speech_seconds": round(changed, 2),

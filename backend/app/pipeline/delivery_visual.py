@@ -82,17 +82,51 @@ def handoffs_for(report, frames):
     return sorted(result,key=lambda r:r['start_frame'])
 
 
+def place_windows(windows, profile):
+    def place(roi):
+        x, y, side = (round(value * profile["scale"]) for value in roi)
+        return [x + profile["x"], y + profile["y"], side]
+
+    for row in windows:
+        row["roi"] = place(row["roi"])
+        if row["frame_rois"]:
+            row["frame_rois"] = [place(roi) for roi in row["frame_rois"]]
+
+
+def scene_control(root, scene_id, windows, handoffs):
+    """Use the original speaker under the identical camera and lighting for final QC."""
+    from ..config import settings
+    from .watermark import _drawtext_filter
+    from scene_render.session import Session
+    audit = json.loads((root / "scene.json").read_text())
+    target = root / "delivery_source.mp4"
+    with Session(settings.scene_root, scene_id, root / audit["input_name"], settings.resolved_device) as session:
+        for key in ("analysis", "profile", "plate_sha256", "depth_sha256"):
+            if audit[key] != session.audit[key]:
+                raise RuntimeError("Scene assets changed before final review")
+        place_windows(windows, audit["profile"])
+        place_windows(handoffs, audit["profile"])
+        badge = _drawtext_filter(settings.watermark_text) if audit["watermark"] else None
+        session.render(target, 0, session.total, watermark=badge)
+    return target
+
+
 def review(root, final):
     from ._lipsync.tbdub_client import review_video
     root=Path(root);final=Path(final)
     report=json.loads((root/'quality_report.json').read_text())
-    source=export_source(root,final,report);audio=root/'delivery_audio.wav'
+    from .delivery_review import video_packets
+    windows = windows_for(report)
+    handoffs = handoffs_for(report, video_packets(final)["frames"]) if report.get("face_settling_tails") else []
+    if report.get("scene_id"):
+        source = scene_control(root, report["scene_id"], windows, handoffs)
+    else:
+        source = export_source(root, final, report)
+    audio=root/'delivery_audio.wav'
     boundaries=root/'stream-pieces/source-boundaries.json'
     cuts=report.get('source_cut_frames',[])
     if boundaries.exists():cuts=json.loads(boundaries.read_text()).get('cut_frames',cuts)
-    from .delivery_review import video_packets
-    result=review_video(final,source,audio,windows_for(report),cut_frames=cuts,
-                        handoffs=handoffs_for(report,video_packets(final)['frames']) if report.get('face_settling_tails') else ())
+    result=review_video(final,source,audio,windows,cut_frames=cuts,handoffs=handoffs)
     if (result.get('policy')!=POLICY or result.get('scope')!='decoded_full_scene'
         or result.get('device')!='cuda' or result.get('cpu_offload') is not False
         or result.get('video_sha256')!=sha256(final) or result.get('source_sha256')!=sha256(source)

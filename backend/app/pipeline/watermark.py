@@ -94,6 +94,7 @@ def mux_and_watermark(
     audio_path: Path,
     output_path: Path,
     watermark: bool | None = None,
+    scene_finished: bool = False,
 ) -> MuxResult:
     """Produce the final MP4 with muxed audio + optional watermark.
 
@@ -122,6 +123,12 @@ def mux_and_watermark(
     if video_dur is not None and audio_dur is not None and audio_dur > video_dur:
         pad_seconds = audio_dur - video_dur
 
+    if scene_finished:
+        # Badge was applied by the scene writer. Fractional audio samples
+        # beyond the last display timestamp do not justify a second encode.
+        if pad_seconds > .04:
+            raise MuxError("Scene video ends before the translated audio")
+        pad_seconds = 0.
     video_filters: list[str] = []
     if pad_seconds > 0.0:
         # Clone the final frame. Without this, libx264 would end the video
@@ -130,7 +137,7 @@ def mux_and_watermark(
         video_filters.append(
             f"tpad=stop_mode=clone:stop_duration={pad_seconds:.3f}"
         )
-    if wm:
+    if wm and not scene_finished:
         video_filters.append(_drawtext_filter(settings.watermark_text))
 
     gpu_input_flags = []

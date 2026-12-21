@@ -397,6 +397,15 @@ async def run_pipeline(state: JobState, input_path: Path) -> None:
                 await blocking_call(lambda: operations.refresh_usage(state.job_id))
                 state_store.metric(state.job_id, name + "_seconds", time.perf_counter() - started)
 
+            scene = state.options.get("scene_id")
+            if scene:
+                if backend != "tbdub":
+                    raise ValueError("Scene rendering requires TBDub speech edits")
+                pre = state.enable_stabilization
+                post = state.enable_output_stabilization
+                if ((settings.enable_video_stabilization if pre is None else pre)
+                        or (settings.enable_output_stabilization if post is None else post)):
+                    raise ValueError("Disable pre/post stabilization to keep the calibrated scene grid")
             await execute("audio", _run_stage_audio, input_path)
             if state.options.get("background_audio", settings.enable_background_audio):
                 from . import enhancements
@@ -417,6 +426,9 @@ async def run_pipeline(state: JobState, input_path: Path) -> None:
                 # render only its frames and publish each piece as it lands.
                 async with speech_lock(10):
                     await execute("translate", _run_stage_translate)
+                # Plate, calibration and source analysis may have changed independently.
+                # Rebuild the finish while retaining verified speech/patch caches.
+                invalidated = invalidated or bool(scene)
                 await execute("tts", _run_stage_stream, input_path)
                 stage = _stage(state, "lipsync")
                 if stage.status != StageStatus.DONE:
@@ -1375,7 +1387,9 @@ async def _run_stage_mux(
     # mux just falls back to the next-best artifact.
     lipsynced_stable = storage.job_artifact_path(state.job_id, "lipsynced_stable.mp4")
     lipsynced = storage.job_artifact_path(state.job_id, "lipsynced.mp4")
-    if lipsynced_stable.exists():
+    if state.options.get("scene_id"):
+        video_in = lipsynced
+    elif lipsynced_stable.exists():
         video_in = lipsynced_stable
     elif lipsynced.exists():
         video_in = lipsynced
@@ -1404,10 +1418,20 @@ async def _run_stage_mux(
             video_path=video_in,
             audio_path=final_audio,
             output_path=out_path,
+            **({"scene_finished": True} if state.options.get("scene_id") else {}),
         ).to_dict()
 
     try:
         result = await blocking_call(_do)
+        if state.options.get("scene_id"):
+            import json
+            from .delivery_review import video_packets
+
+            scene = json.loads((out_path.parent / "scene.json").read_text())
+            timing = await blocking_call(lambda: video_packets(out_path))
+            if timing["fps"] != 25 or timing["frames"] != scene["analysis"]["frames"]:
+                raise RuntimeError("Scene delivery did not preserve the analyzed frame grid")
+            result["delivery_review"] = {"video": timing}
         from ..options import enhancement_options
         if ((state.tts_backend == "moss" and settings.tts_speech_qc_enabled)
             or enhancement_options(state.options).get('final_video_checks')):
