@@ -7,6 +7,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+from . import optics
+
 
 @dataclass(frozen=True)
 class Profile:
@@ -27,6 +29,12 @@ class Profile:
     fabric_top: float = 0.0
     plate_detail: float = 0.0
 
+    bicubic: float = 0.0
+    temporal_detail: float = 0.0
+    local_contrast: float = 0.0
+    material_light: float = 0.0
+    camera_finish: float = 0.0
+
     def __post_init__(self):
         if (
             not all(math.isfinite(x) for x in vars(self).values())
@@ -43,6 +51,16 @@ class Profile:
             or not 0 <= self.fabric_top < 1
             or not 0 <= self.plate_detail <= 1
             or not 0.8 <= self.contrast <= 1.2
+            or self.bicubic not in (0, 1)
+            or not all(
+                0 <= x <= 1
+                for x in (
+                    self.temporal_detail,
+                    self.local_contrast,
+                    self.material_light,
+                    self.camera_finish,
+                )
+            )
             or not 0 <= self.grain <= 3
         ):
             raise ValueError("Invalid scene calibration")
@@ -150,7 +168,7 @@ class Finish:
         if self.p.fabric_top:
             keep *= ((self.rows - self.p.fabric_top) / 0.055).clamp(0, 1)
         weave = (y - blur(y)) / (base + 0.008)
-        texture = (1.65 * weave).clamp(-0.36, 0.48)
+        texture = (1.65 * (1 - 0.22 * self.p.bicubic) * weave).clamp(-0.36, 0.48)
         sky = (0.36 * ny - 0.14 * nx - 0.088).clamp(-0.24, 0.38)
         return rgb * (
             1 + self.p.navy_detail * keep * (torch.exp2(sky) * (1 + texture) - 1)
@@ -177,7 +195,7 @@ class Finish:
         focus = p.focus * (1 - p.plate_detail * (0.30 * floor + 0.13 * far))
         return bg * (1 + p.plate_detail * adjust), focus
 
-    def light(self, rgb, alpha, bg, normals, spill):
+    def light(self, rgb, alpha, bg, normals, spill, original):
         p = self.p
         h, w = self.shape
         # One smooth gain over eyes, mouth, hands and clothing. Only sampled
@@ -202,6 +220,18 @@ class Finish:
         gain = torch.exp2(stops) * (
             1 + p.bounce * torch.lerp(tint(left), tint(wall), 0.5 + 0.5 * nx)
         )
+        if p.material_light:
+            gain *= optics.material_gain(
+                original,
+                alpha,
+                self.weights,
+                self.rows,
+                nx,
+                ny,
+                tint(left),
+                tint(wall),
+                p.material_light,
+            )
         # Remove only blue contamination close to the matte boundary. Do not
         # desaturate navy fabric, lanyard printing or watch faces in the core.
         if p.blue_spill:
@@ -218,28 +248,46 @@ class Finish:
         return rgb * gain
 
     @torch.inference_mode()
-    def frame(self, src, mask, plate, normals, tiles, index):
+    def frame(self, src, mask, plate, normals, tiles, index, detail=None):
         p = self.p
         h, w = self.shape
-        rgb = linear(self.tensor(src))
+        source = self.tensor(src)
+        rgb = linear(source)
         bg = linear(self.tensor(plate))
         alpha = self.tensor(mask)
         spill = self.spill_gain(rgb) if p.skin_spill else None
         daylight = self.daylight(rgb) if p.daylight_balance else None
+        original = rgb.clone() if p.material_light else None
+        if p.temporal_detail:
+            if detail is None or detail.shape != self.shape or detail.dtype != np.int8:
+                raise ValueError("Expected native-grid detail")
+            delta = torch.as_tensor(detail.copy(), device=self.device)[None].float() / (
+                16 * 255
+            )
+            rgb = linear(
+                (source + p.temporal_detail * optics.inside(alpha, 4) * delta).clamp(
+                    0, 1
+                )
+            )
         for rect, tile in tiles:
             apply_tile(rgb, rect, tile)
-        fg = self.light(rgb, alpha, bg, normals, spill)
+        fg = self.light(rgb, alpha, bg, normals, spill, original)
         if daylight is not None:
             fg *= daylight
+        if p.local_contrast:
+            fg = optics.local_contrast(fg, alpha, self.weights, p.local_contrast)
         rgba = torch.cat((fg * alpha, alpha))
         if p.scale != 1:
             rgba = F.interpolate(
                 rgba[None],
                 self.resize,
-                mode="bilinear",
+                mode="bicubic" if p.bicubic else "bilinear",
                 align_corners=False,
                 antialias=True,
             )[0]
+            if p.bicubic:
+                a = rgba[3:].clamp(0, 1)
+                rgba = torch.cat((torch.minimum(rgba[:3].clamp_min(0), a), a))
         focus = p.focus
         if p.plate_detail:
             bg, focus = self.plate(bg)
@@ -257,12 +305,18 @@ class Finish:
         if p.contrast != 1:
             l = (bg * self.weights).sum(0, keepdim=True).clamp_min(0.0001)
             bg *= 1 + (p.contrast - 1) * (l - 0.18) / (l + 0.18) * (1 - l)
+        if p.camera_finish:
+            bg = optics.photographic(bg, self.weights, p.camera_finish)
         out = camera(bg) * 255
         if p.grain:
             generator = torch.Generator(device=self.device).manual_seed(7919 + index)
+            amplitude = p.grain
+            if p.camera_finish:
+                value = (out * self.weights).sum(0, keepdim=True) / 255
+                amplitude *= 1 + p.camera_finish * (3.6 * value * (1 - value) - 0.32)
             out += (
                 torch.randn((1, h, w), device=self.device, generator=generator)
-                * p.grain
+                * amplitude
             )
         return (
             out.round().clamp(0, 255).byte().permute(1, 2, 0).contiguous().cpu().numpy()

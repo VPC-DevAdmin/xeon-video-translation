@@ -97,13 +97,18 @@ def scene_control(root, scene_id, windows, handoffs):
     """Use the original speaker under the identical camera and lighting for final QC."""
     from ..config import settings
     from .watermark import _drawtext_filter
+    from scene_render.finish import Profile
     from scene_render.session import Session
     audit = json.loads((root / "scene.json").read_text())
+    # Resolve disabled defaults for controls added after an older render.
+    audit["profile"] = vars(Profile(**audit["profile"]))
     target = root / "delivery_source.mp4"
     with Session(settings.scene_root, scene_id, root / audit["input_name"], settings.resolved_device) as session:
         for key in ("analysis", "profile", "plate_sha256", "depth_sha256"):
             if audit[key] != session.audit[key]:
                 raise RuntimeError("Scene assets changed before final review")
+        if audit.get("detail") != session.audit.get("detail"):
+            raise RuntimeError("Source detail changed before final review")
         place_windows(windows, audit["profile"])
         place_windows(handoffs, audit["profile"])
         badge = _drawtext_filter(settings.watermark_text) if audit["watermark"] else None

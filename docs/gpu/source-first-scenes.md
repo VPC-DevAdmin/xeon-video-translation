@@ -89,3 +89,43 @@ cp "$EXP/compare.html" index.html
 ```
 
 The review checks matching source and plate hashes, placement, the absence of speech edits, audio payloads and the 25 fps grid. It compares fixed patches at frame 120 at the reference resolution. Fine detail is the standard deviation of luminance after subtracting a one-pixel Gaussian blur. The quiet-motion check uses the lowest quartile of V13 frame-to-frame changes in a fixed sweater patch. Higher texture contrast can increase these measurements even when the garment moves naturally. Use these diagnostics alongside visual review.
+
+## V15 London detail and lighting experiments
+
+V15 keeps the original English window at frames 437 through 1186, the London E5 plate from frame zero and the V14C placement at 85%. Each individual experiment enables one treatment at full strength. The combined profile balances the treatments after inspecting the individual renders. The AI still is a visual guide with different facial geometry and expression. No pixels from it enter the render.
+
+| Test | Treatment | Combined setting |
+| --- | --- | --- |
+| A | Antialiased bicubic resize of premultiplied RGB and alpha, with an alpha bound and 22% less knit enhancement | On |
+| B | Reinforce signed source luma detail supported by motion-aligned samples on both sides of the current frame | 0.52 |
+| C | Bounded local contrast at three scales, reduced around strong edges and the matte | 0.80 |
+| D | Modulate sky and wall light using normals and soft color and brightness masks for skin, dark fabric, hair, lanyard and highlights | 0.35 |
+| E | Apply one shadow and highlight curve to the composite and vary the existing grain with exposure | 0.33 |
+
+All new controls default to off. B uses CPU OpenCV DIS flow and needs a zero-origin constant-rate recording above 25 fps. It verifies each selected source frame against FFmpeg's 25 fps decode. Two frames on either side must be available. A failed alignment stops preparation. An incomplete neighborhood adds no detail. The cached signed correction is bounded to five 8-bit luma levels. It is applied before speech tiles and lighting. Allow about 2.4 GiB of additional disk per 1,218-frame 1080p source. The source, alpha and detail checksums are verified when loading the cache. D requires prepared normals and assumes this locked camera height. Its masks approximate materials and do not track individual accessories.
+
+For a fresh isolated scene root, place the existing prepared source under `sources/`, the V14C profile at `base.json` and the existing plate and lens map under `london_e5_source/`. Use absolute paths for SOURCE, ROOT and EXP. EXP points to `experiments/scene_backgrounds/london_e5_source`. Run the detail step once per source. The render loop writes into the local v15 review folder or an equivalent staging directory on the render host.
+
+```sh
+python -m scene_render --root "$ROOT" --source "$SOURCE" detail
+(cd "$ROOT" && python "$EXP/v15.py")
+for version in V15A V15B V15C V15D V15E V15Mix
+do
+  python -m scene_render --root "$ROOT" --source "$SOURCE" render --scene "$version" \
+    --start 437 --frames 750 --device "$DEVICE" --out "$version.mp4"
+done
+```
+
+From the local v15 folder beside v14 and reference, with all six MP4 files and their scene manifests present, run the following. The review grids use FFmpeg with drawtext. Set REVIEW_FONT to a TrueType font path outside macOS.
+
+```sh
+for version in V15A V15B V15C V15D V15E V15Mix
+do
+  ffmpeg -i "$version.mp4" -i ../v14/V14C-English.mp4 -map 0:v -map 1:a \
+    -c copy -movflags +faststart "$version-English.mp4"
+done
+python "$EXP/compare_v15.py"
+python "$EXP/motion_v15.py"
+```
+
+Open index.html to switch stills or play the motion comparisons. The verification report measures the 95th percentile of absolute changes in fine contrast over the quietest quarter of V14C frame pairs for each patch. Fixed patches can include residual motion and encoding noise. At 4.8 seconds the combined eye, sweater and strap contrast increased 23%, 33% and 26% over V14C. Quiet sweater variation rose from 0.184 to 0.269. Inspect fast lip closure near 9.7 seconds, the gesture near 18.9 seconds and fabric motion near 20.3 seconds. The still cannot establish temporal quality.

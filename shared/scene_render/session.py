@@ -51,7 +51,7 @@ class Session:
             self.x0 = meta["normal_x"]
         depth = self.scene / "defocus.npy"
         p = Profile(**json.loads(profile.read_text()))
-        if (p.key or p.overhead) and self.normals is None:
+        if (p.key or p.overhead or p.material_light) and self.normals is None:
             raise ValueError("Directional lighting requires source normals")
         self.finish = Finish(
             p,
@@ -70,6 +70,27 @@ class Session:
             "windows": [],
             "perceptual_quality_certified": False,
         }
+
+        self.detail = None
+        if p.temporal_detail:
+            directory = folder / "detail"
+            info = json.loads((directory / "detail.json").read_text())
+            path = directory / "delta.npy"
+            if (
+                info["version"] != 1
+                or info["source"] != key
+                or info["frames"] != self.total
+                or info["alpha_sha256"] != meta["alpha_sha256"]
+                or info["sha256"] != digest(path)
+            ):
+                raise ValueError("Detail analysis mismatch")
+            self.detail = np.load(path, mmap_mode="r", allow_pickle=False)
+            if self.detail.dtype != np.int8 or self.detail.shape != (
+                self.total,
+                *self.shape,
+            ):
+                raise ValueError("Detail grid mismatch")
+            self.audit["detail"] = info
 
     def require_coverage(self, end):
         count = end - self.audit["start"]
@@ -152,7 +173,15 @@ class Session:
                     normals = (
                         None if self.normals is None else (self.x0, self.normals[i])
                     )
-                    frame = self.finish.frame(src, mask, bg, normals, tiles, i)
+                    frame = self.finish.frame(
+                        src,
+                        mask,
+                        bg,
+                        normals,
+                        tiles,
+                        i,
+                        None if self.detail is None else self.detail[i],
+                    )
                     write(memoryview(frame))
                     self.index += 1
             self.audit["windows"].append(

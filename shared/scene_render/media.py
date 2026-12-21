@@ -40,15 +40,17 @@ def size(s):
 
 
 @contextmanager
-def reader(path, start=0, *, source=False, gray=False):
+def reader(path, start=0, *, source=False, gray=False, native=False):
     info = probe(path)
-    if not source and Fraction(info["avg_frame_rate"]) != FPS:
+    if not source and not native and Fraction(info["avg_frame_rate"]) != FPS:
         raise ValueError(f"{path} must be on the {FPS} fps grid")
     shape = (*size(info), 1 if gray else 3)
     filters = ([f"fps={FPS}"] if source else []) + [
         f"trim=start_frame={start}",
         f"setpts=N/({FPS}*TB)",
     ]
+    if native:
+        filters = [f"trim=start_frame={start}"]
     if not gray:
         # Untagged older London plates were generated with the SD matrix.
         matrix = "bt709" if info.get("color_space") == "bt709" else "auto"

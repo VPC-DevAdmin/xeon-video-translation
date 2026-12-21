@@ -25,6 +25,7 @@ def main():
     prep = cmds.add_parser("prepare")
     prep.add_argument("--alpha", type=Path, required=True)
     prep.add_argument("--normals", type=Path)
+    cmds.add_parser("detail")
     render = cmds.add_parser("render")
     render.add_argument("--scene", required=True)
     render.add_argument("--start", type=int, default=0)
@@ -42,6 +43,14 @@ def main():
         from .analysis import geometry
 
         geometry(a.source, a.alpha, a.david, a.out, a.provider)
+    elif a.action == "detail":
+        import cv2
+
+        from .temporal import prepare_detail
+
+        cv2.setNumThreads(1)
+
+        print(prepare_detail(a.root, a.source))
     elif a.action == "prepare":
         print(prepare(a.root, a.source, a.alpha, a.normals))
     else:

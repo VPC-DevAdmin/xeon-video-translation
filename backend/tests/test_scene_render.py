@@ -290,3 +290,51 @@ def test_london_knit_correction_excludes_hair():
     detailed = output(1)
     assert np.array_equal(source[:46], detailed[:46])
     assert not np.array_equal(source[55:], detailed[55:])
+
+
+def test_native_detail_cache_and_integrity(scene, tmp_path):
+    from scene_render.temporal import center_index, prepare_detail
+
+    assert [center_index(i, 60) for i in range(5)] == [1, 3, 5, 8, 10]
+    path = prepare_detail(tmp_path, scene, workers=1)
+    # A flat signal can't contribute any recovered texture.
+    assert not np.any(np.load(path / "delta.npy"))
+    profile = tmp_path / "London" / "scene.json"
+    profile.write_text(json.dumps(dict(json.loads(profile.read_text()), temporal_detail=1)))
+    with Session(tmp_path, "London", scene, start=7) as session:
+        session.render(tmp_path / "segment.mp4", 7, 10)
+        assert session.audit["detail"]["frames"] == 25
+    (path / "delta.npy").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="Detail analysis"):
+        Session(tmp_path, "London", scene)
+
+
+def test_temporal_requires_both_sides():
+    from scene_render.temporal import recover
+
+    y = np.full((96, 160), 100, np.uint8)
+    corner = y.copy()
+    corner[30:60, 60:120] += 80
+    assert not recover([corner, corner, corner, y, y]).any()
+    detail = recover([corner] * 5)
+    assert 0 < abs(detail).max() <= 80
+    assert detail[30, 60] > 0 > detail[29, 60]
+
+
+def test_combined_optics_preserve_coverage_and_determinism():
+    profile = Profile(0.85, 12, 14, bicubic=1, temporal_detail=1, local_contrast=1,
+                      material_light=1, camera_finish=1, grain=0.75)
+    src = np.full((96, 160, 3), 170, np.uint8)
+    mask = np.zeros((96, 160, 1), np.uint8)
+    mask[:, 65:95] = 255
+    normals = (32, np.zeros((24, 24, 3), np.float32))
+    delta = np.ones((96, 160), np.int8)
+    finish = Finish(profile, mask.shape[:2], "cpu")
+    with pytest.raises(ValueError, match="native-grid"):
+        finish.frame(src, mask, src, normals, [], 8)
+    a = finish.frame(src, mask, src, normals, [], 8, delta)
+    b = finish.frame(src, mask, src, normals, [], 8, delta)
+    np.testing.assert_array_equal(a, b)
+    empty = finish.frame(src, mask * 0, src, normals, [], 8, delta)
+    np.testing.assert_array_equal(a[:, :60], empty[:, :60])
+    assert not np.array_equal(a, empty)
