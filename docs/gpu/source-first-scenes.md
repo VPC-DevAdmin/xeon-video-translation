@@ -129,3 +129,42 @@ python "$EXP/motion_v15.py"
 ```
 
 Open index.html to switch stills or play the motion comparisons. The verification report measures the 95th percentile of absolute changes in fine contrast over the quietest quarter of V14C frame pairs for each patch. Fixed patches can include residual motion and encoding noise. At 4.8 seconds the combined eye, sweater and strap contrast increased 23%, 33% and 26% over V14C. Quiet sweater variation rose from 0.184 to 0.269. Inspect fast lip closure near 9.7 seconds, the gesture near 18.9 seconds and fabric motion near 20.3 seconds. The still cannot establish temporal quality.
+
+## V16 London lighting, texture and focus
+
+Each V16 profile starts from V15Mix at 85% and enables just one additional control at strength 1. All five accept values from 0 to 1 and default to zero. These profiles assume the original E5 waist-up presenter framing and the open sky at camera left. The masks use fixed source-frame height ranges and soft material cues from the recorded presenter. Recalibrate for other framing or lighting. No photographic target pixels enter the renderer.
+
+| Test | Profile setting | Operation |
+|---|---|---|
+| V16A | `sky_light` | Use source normals and sampled sky and wall colors to shape hair and shoulder highlights, reduce the overhead forehead highlight and add lateral fill. Requires normals. |
+| V16B | `material_shadows` | Separate fold shadows from weave contrast, add directional texture response and limit blue reflections on the mic and watch. Requires normals. |
+| V16C | `reconstruction` | Add a confidence-weighted luma correction before speech edits. Require motion agreement on both sides of the source frame. Reduce the correction on skin, facial features and already enhanced knit. |
+| V16D | `optical_match` | Constrain contour contrast to nearby foreground values with alpha-weighted samples. Soften the nearby facade using the lens map while protecting the bridge and ground. Requires defocus.npy. |
+| V16E | `shot_calibration` | Apply fixed forehead highlight compression, selective shadow neutralization, a cloth contrast curve and less grain over the speaker. |
+
+V16C uses the same verified native capture frames as V15 but keeps a separate cache. It projects a mildly blurred center frame onto the four neighboring sampling grids and maps the residuals back using bidirectional DIS flow. One bounded update adjusts the native grid by at most four 8-bit levels. Lack of subpixel displacement, large motion, inconsistent flow, occlusion or incomplete support can suppress the correction. The extra cache costs about 2.4 GiB at 1,218 frames of 1080p. It is optional for A, B, D and E.
+
+Use an isolated scene root containing the existing prepared source, V15 detail cache and london_e5_source plate and depth assets. Copy the V15Mix profile alone into base.json. With the same environment as V15, run the following once for the new root.
+
+```sh
+python -m scene_render --root "$ROOT" --source "$SOURCE" reconstruct
+(cd "$ROOT" && python "$EXP/v16.py")
+for version in V16A V16B V16C V16D V16E
+do
+  python -m scene_render --root "$ROOT" --source "$SOURCE" render --scene "$version" \
+    --start 437 --frames 750 --device "$DEVICE" --out "$version.mp4"
+done
+```
+
+From the local v16 folder beside v15 and reference, with each original render and corresponding scene manifest present, run the matched review. The motion grid uses the same drawtext font setting as V15.
+
+```sh
+for version in V16A V16B V16C V16D V16E
+do
+  ffmpeg -i "$version.mp4" -i ../v15/V15Mix-English.mp4 -map 0:v -map 1:a \
+    -c copy -movflags +faststart "$version-English.mp4"
+done
+python "$EXP/compare_v16.py"
+```
+
+The first tile in V16-motion.mp4 is V15Mix. Each comparison PNG pairs a frame at 4.8 seconds with the baseline and the AI still. Inspect poses.png and verification.json for the other poses and per-region variation. A larger change between frame pairs can reflect real motion or encoding noise as well as instability.

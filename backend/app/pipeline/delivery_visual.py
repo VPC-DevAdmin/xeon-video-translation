@@ -109,6 +109,8 @@ def scene_control(root, scene_id, windows, handoffs):
                 raise RuntimeError("Scene assets changed before final review")
         if audit.get("detail") != session.audit.get("detail"):
             raise RuntimeError("Source detail changed before final review")
+        if audit.get("reconstruction") != session.audit.get("reconstruction"):
+            raise RuntimeError("Source reconstruction changed before final review")
         place_windows(windows, audit["profile"])
         place_windows(handoffs, audit["profile"])
         badge = _drawtext_filter(settings.watermark_text) if audit["watermark"] else None

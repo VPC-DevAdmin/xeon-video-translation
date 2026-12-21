@@ -338,3 +338,20 @@ def test_combined_optics_preserve_coverage_and_determinism():
     empty = finish.frame(src, mask * 0, src, normals, [], 8, delta)
     np.testing.assert_array_equal(a[:, :60], empty[:, :60])
     assert not np.array_equal(a, empty)
+
+
+def test_reconstruction_is_independent_and_verified(scene, tmp_path):
+    from scene_render.temporal import prepare_detail
+
+    detail = prepare_detail(tmp_path, scene, workers=1)
+    cache = prepare_detail(tmp_path, scene, workers=1, reconstruction=True)
+    assert cache != detail and (detail / "detail.json").exists()
+    profile = tmp_path / "London" / "scene.json"
+    profile.write_text(json.dumps({**json.loads(profile.read_text()), "reconstruction": 1}))
+    with Session(tmp_path, "London", scene, start=4) as session:
+        assert "detail" not in session.audit
+        assert session.audit["reconstruction"]["method"] == "backprojection-v1"
+        session.render(tmp_path / "check.mp4", 4, 7)
+    (cache / "delta.npy").write_bytes(b"changed")
+    with pytest.raises(ValueError, match="analysis mismatch"):
+        Session(tmp_path, "London", scene)

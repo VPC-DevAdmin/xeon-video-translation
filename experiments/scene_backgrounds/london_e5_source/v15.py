@@ -18,7 +18,11 @@ def stage(root):
     base = json.loads((root / "base.json").read_text())
     if base["scale"] != 0.85 or any(base.get(k) for k in CONTROLS):
         raise ValueError("Expected unmodified V14C")
-    for name, changes in VARIANTS.items():
+    stage_profiles(root, base, VARIANTS)
+
+
+def stage_profiles(root, base, variants):
+    for name, changes in variants.items():
         folder = root / name
         folder.mkdir(exist_ok=True)
         for key in ("plate.mp4", "defocus.npy"):

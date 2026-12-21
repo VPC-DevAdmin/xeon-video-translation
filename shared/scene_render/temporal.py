@@ -58,8 +58,12 @@ def recover(frames):
     return np.rint(np.clip(boost, -5, 5) * 16).astype(np.int8)
 
 
-def prepare_detail(root, source, workers=4):
+def prepare_detail(root, source, workers=4, *, reconstruction=False):
     """Attach a reusable native-frame analysis to an already prepared source."""
+    from .reconstruct import reconstruct
+
+    name = "reconstruction" if reconstruction else "detail"
+    process = reconstruct if reconstruction else recover
     key = digest(source)
     folder = Path(root) / "sources" / key
     meta = json.loads((folder / "analysis.json").read_text())
@@ -81,11 +85,11 @@ def prepare_detail(root, source, workers=4):
     ):
         raise ValueError("Unverified source analysis")
     count = meta["frames"]
-    target = folder / "detail"
+    target = folder / name
     if target.exists():
         raise FileExistsError(target)
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
-        stage = Path(tmp) / "detail"
+        stage = Path(tmp) / name
         stage.mkdir()
         path = stage / "delta.npy"
         output = np.lib.format.open_memmap(
@@ -131,7 +135,7 @@ def prepare_detail(root, source, workers=4):
                         i,
                         box,
                         pool.submit(
-                            recover, [buffer[n][box] for n in range(k - 2, k + 3)]
+                            process, [buffer[n][box] for n in range(k - 2, k + 3)]
                         ),
                     )
                 )
@@ -142,10 +146,11 @@ def prepare_detail(root, source, workers=4):
             while pending:
                 store()
         output.flush()
-        (stage / "detail.json").write_text(
+        (stage / f"{name}.json").write_text(
             json.dumps(
                 {
                     "version": 1,
+                    **({"method": "backprojection-v1"} if reconstruction else {}),
                     "source": key,
                     "rate": str(rate),
                     "frames": count,

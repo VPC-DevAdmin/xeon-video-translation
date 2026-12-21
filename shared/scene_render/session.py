@@ -51,8 +51,12 @@ class Session:
             self.x0 = meta["normal_x"]
         depth = self.scene / "defocus.npy"
         p = Profile(**json.loads(profile.read_text()))
-        if (p.key or p.overhead or p.material_light) and self.normals is None:
+        if (
+            p.key or p.overhead or p.material_light or p.sky_light or p.material_shadows
+        ) and self.normals is None:
             raise ValueError("Directional lighting requires source normals")
+        if p.optical_match and not depth.exists():
+            raise ValueError("Optical matching requires a depth map")
         self.finish = Finish(
             p,
             self.shape,
@@ -71,26 +75,36 @@ class Session:
             "perceptual_quality_certified": False,
         }
 
-        self.detail = None
-        if p.temporal_detail:
-            directory = folder / "detail"
-            info = json.loads((directory / "detail.json").read_text())
+        def load_correction(name):
+            directory = folder / name
+            info = json.loads((directory / f"{name}.json").read_text())
             path = directory / "delta.npy"
             if (
                 info["version"] != 1
+                or (
+                    name == "reconstruction"
+                    and info.get("method") != "backprojection-v1"
+                )
+                or (name == "detail" and "method" in info)
                 or info["source"] != key
                 or info["frames"] != self.total
                 or info["alpha_sha256"] != meta["alpha_sha256"]
                 or info["sha256"] != digest(path)
             ):
                 raise ValueError("Detail analysis mismatch")
-            self.detail = np.load(path, mmap_mode="r", allow_pickle=False)
-            if self.detail.dtype != np.int8 or self.detail.shape != (
+            values = np.load(path, mmap_mode="r", allow_pickle=False)
+            if values.dtype != np.int8 or values.shape != (
                 self.total,
                 *self.shape,
             ):
                 raise ValueError("Detail grid mismatch")
-            self.audit["detail"] = info
+            self.audit[name] = info
+            return values
+
+        self.detail = load_correction("detail") if p.temporal_detail else None
+        self.reconstruction = (
+            load_correction("reconstruction") if p.reconstruction else None
+        )
 
     def require_coverage(self, end):
         count = end - self.audit["start"]
@@ -181,6 +195,7 @@ class Session:
                         tiles,
                         i,
                         None if self.detail is None else self.detail[i],
+                        None if self.reconstruction is None else self.reconstruction[i],
                     )
                     write(memoryview(frame))
                     self.index += 1

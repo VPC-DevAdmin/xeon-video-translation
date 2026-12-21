@@ -6,6 +6,7 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 from compare_english import REGIONS, audio, stats, strip, video_packets
+from scene_render.finish import Profile
 from v15 import CONTROLS, VARIANTS
 
 REGIONS.update(eyes=(1245, 353, 1450, 425), strap=(1198, 565, 1270, 733))
@@ -19,15 +20,14 @@ PATCHES = {
 }
 
 
-def verify(names):
-    base = Path("../v14/V14C")
+def verify(names, *, base=Path("../v14/V14C"), controls=CONTROLS, variants=VARIANTS):
     paths = [Path(str(base) + "-English.mp4")]
     original = json.loads(base.with_suffix(".scene.json").read_text())
     if original["profile"]["scale"] != 0.85 or original["windows"] != [
         {"start": 437, "end": 1187, "edit_sha256": []}
     ]:
-        raise ValueError("Expected original English V14C")
-    digest = None
+        raise ValueError(f"Expected original English {base.name}")
+    digest = original.get("detail", {}).get("sha256")
     for name in names:
         audit = json.loads(Path(name + ".scene.json").read_text())
         for k in (
@@ -42,11 +42,19 @@ def verify(names):
                 raise ValueError(f"Mismatch {name} {k}")
         expected = {
             **original["profile"],
-            **dict.fromkeys(CONTROLS, 0),
-            **VARIANTS[name],
+            **dict.fromkeys(controls, 0),
+            **variants[name],
         }
-        if audit["profile"] != expected or audit["scene"] != name:
+        if Profile(**audit["profile"]) != Profile(**expected) or audit["scene"] != name:
             raise ValueError(f"Wrong profile {name}")
+        if expected.get("reconstruction"):
+            data = audit["reconstruction"]
+            if (
+                data["method"] != "backprojection-v1"
+                or data["source"] != original["analysis"]["source"]
+                or data["alpha_sha256"] != original["analysis"]["alpha_sha256"]
+            ):
+                raise ValueError("Reconstruction source changed")
         if expected["temporal_detail"]:
             current = audit["detail"]["sha256"]
             if digest and digest != current:
@@ -63,7 +71,7 @@ def verify(names):
         for t in timing
     ):
         raise ValueError("Frame grid or English track differs")
-    labels = ["V14C", *names]
+    labels = [base.name, *names]
     results = {
         "timing": dict(zip(labels, timing)),
         "audio": hashes[0],

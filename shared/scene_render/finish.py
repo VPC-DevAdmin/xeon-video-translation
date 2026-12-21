@@ -7,7 +7,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from . import optics
+from . import optics, relight
 
 
 @dataclass(frozen=True)
@@ -35,6 +35,12 @@ class Profile:
     material_light: float = 0.0
     camera_finish: float = 0.0
 
+    sky_light: float = 0.0
+    material_shadows: float = 0.0
+    reconstruction: float = 0.0
+    optical_match: float = 0.0
+    shot_calibration: float = 0.0
+
     def __post_init__(self):
         if (
             not all(math.isfinite(x) for x in vars(self).values())
@@ -59,6 +65,11 @@ class Profile:
                     self.local_contrast,
                     self.material_light,
                     self.camera_finish,
+                    self.sky_light,
+                    self.material_shadows,
+                    self.reconstruction,
+                    self.optical_match,
+                    self.shot_calibration,
                 )
             )
             or not 0 <= self.grain <= 3
@@ -195,7 +206,7 @@ class Finish:
         focus = p.focus * (1 - p.plate_detail * (0.30 * floor + 0.13 * far))
         return bg * (1 + p.plate_detail * adjust), focus
 
-    def light(self, rgb, alpha, bg, normals, spill, original):
+    def light(self, rgb, alpha, bg, normals, spill, original, surfaces):
         p = self.p
         h, w = self.shape
         # One smooth gain over eyes, mouth, hands and clothing. Only sampled
@@ -232,6 +243,8 @@ class Finish:
                 tint(wall),
                 p.material_light,
             )
+        if p.sky_light:
+            gain *= surfaces.daylight(nx, ny, left, wall, p.sky_light)
         # Remove only blue contamination close to the matte boundary. Do not
         # desaturate navy fabric, lanyard printing or watch faces in the core.
         if p.blue_spill:
@@ -245,10 +258,14 @@ class Finish:
             rgb[1:2] += delta * (0.0722 / 0.7152)
         if p.navy_detail:
             rgb = self.fabric(rgb, alpha, nx, ny)
+        if p.material_shadows:
+            rgb = surfaces.shadows(rgb, nx, ny, p.material_shadows)
         return rgb * gain
 
     @torch.inference_mode()
-    def frame(self, src, mask, plate, normals, tiles, index, detail=None):
+    def frame(
+        self, src, mask, plate, normals, tiles, index, detail=None, reconstruction=None
+    ):
         p = self.p
         h, w = self.shape
         source = self.tensor(src)
@@ -257,6 +274,9 @@ class Finish:
         alpha = self.tensor(mask)
         spill = self.spill_gain(rgb) if p.skin_spill else None
         daylight = self.daylight(rgb) if p.daylight_balance else None
+        surfaces = None
+        if p.sky_light or p.material_shadows or p.reconstruction or p.shot_calibration:
+            surfaces = relight.Surfaces(rgb, alpha, self.weights, self.rows)
         original = rgb.clone() if p.material_light else None
         if p.temporal_detail:
             if detail is None or detail.shape != self.shape or detail.dtype != np.int8:
@@ -264,18 +284,37 @@ class Finish:
             delta = torch.as_tensor(detail.copy(), device=self.device)[None].float() / (
                 16 * 255
             )
-            rgb = linear(
-                (source + p.temporal_detail * optics.inside(alpha, 4) * delta).clamp(
-                    0, 1
-                )
-            )
+            source = (
+                source + p.temporal_detail * optics.inside(alpha, 4) * delta
+            ).clamp(0, 1)
+        if p.reconstruction:
+            if (
+                reconstruction is None
+                or reconstruction.shape != self.shape
+                or reconstruction.dtype != np.int8
+            ):
+                raise ValueError("Expected native-grid reconstruction")
+            correction = torch.as_tensor(reconstruction.copy(), device=self.device)[
+                None
+            ].float() / (16 * 255)
+            source = surfaces.recover(source, correction, p.reconstruction)
+        if p.temporal_detail or p.reconstruction:
+            rgb = linear(source)
         for rect, tile in tiles:
             apply_tile(rgb, rect, tile)
-        fg = self.light(rgb, alpha, bg, normals, spill, original)
+        fg = self.light(rgb, alpha, bg, normals, spill, original, surfaces)
         if daylight is not None:
             fg *= daylight
         if p.local_contrast:
             fg = optics.local_contrast(fg, alpha, self.weights, p.local_contrast)
+        if p.shot_calibration:
+            fg = surfaces.calibration(fg, p.shot_calibration)
+        if p.optical_match:
+            if self.depth is None:
+                raise ValueError("Optical matching requires a depth map")
+            fg = relight.edge_response(
+                fg, alpha, self.weights, self.rows, p.optical_match
+            )
         rgba = torch.cat((fg * alpha, alpha))
         if p.scale != 1:
             rgba = F.interpolate(
@@ -296,6 +335,8 @@ class Finish:
             if self.depth is not None:
                 mid = torch.lerp(mid, blur(mid, 7), self.depth)
             bg = torch.lerp(bg, mid, focus)
+        if p.optical_match:
+            bg = relight.lens(bg, self.depth, self.rows, p.optical_match)
         x, y = p.x, p.y
         u, v = max(0, -x), max(0, -y)
         dst = bg[:, max(y, 0) : y + self.resize[0], max(x, 0) : x + self.resize[1]]
@@ -314,6 +355,13 @@ class Finish:
             if p.camera_finish:
                 value = (out * self.weights).sum(0, keepdim=True) / 255
                 amplitude *= 1 + p.camera_finish * (3.6 * value * (1 - value) - 0.32)
+            if p.shot_calibration:
+                # Keep the plate grain unchanged and reduce presenter noise.
+                grain_gain = out.new_ones((1, h, w))
+                grain_gain[
+                    :, max(y, 0) : y + self.resize[0], max(x, 0) : x + self.resize[1]
+                ] -= 0.32 * p.shot_calibration * layer[3:]
+                amplitude = amplitude * grain_gain
             out += (
                 torch.randn((1, h, w), device=self.device, generator=generator)
                 * amplitude
