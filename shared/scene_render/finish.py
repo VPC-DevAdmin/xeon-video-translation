@@ -22,6 +22,10 @@ class Profile:
     focus: float = 0.0
     grain: float = 0.0
     contrast: float = 1.0
+    daylight_balance: float = 0.0
+    navy_detail: float = 0.0
+    fabric_top: float = 0.0
+    plate_detail: float = 0.0
 
     def __post_init__(self):
         if (
@@ -34,6 +38,10 @@ class Profile:
             or not 0 <= self.blue_spill <= 1
             or not 0 <= self.focus <= 1
             or not 0 <= self.bounce <= 1
+            or not 0 <= self.daylight_balance <= 1
+            or not 0 <= self.navy_detail <= 1
+            or not 0 <= self.fabric_top < 1
+            or not 0 <= self.plate_detail <= 1
             or not 0.8 <= self.contrast <= 1.2
             or not 0 <= self.grain <= 3
         ):
@@ -78,6 +86,7 @@ class Finish:
         self.resize = tuple(round(v * profile.scale) for v in shape)
         if not (-self.resize[0] < profile.y < h and -self.resize[1] < profile.x < w):
             raise ValueError("Presenter outside frame")
+        self.rows = torch.linspace(0, 1, h, device=device)[None, :, None]
         self.depth = None
         if depth is not None:
             if depth.shape != shape or depth.dtype != np.uint8:
@@ -104,6 +113,69 @@ class Finish:
         return F.interpolate(
             amount[None], self.shape, mode="bilinear", align_corners=False
         )[0]
+
+    def daylight(self, original):
+        """Balance diffuse booth light on skin using broad, source-only samples."""
+        low = blur(F.avg_pool2d(original, 8, 8), 5)
+        r, g, b = low.split(1)
+        skin = ((r - g - 0.004) / 0.045).clamp(0, 1) * ((r - b + 0.012) / 0.057).clamp(
+            0, 1
+        )
+        skin *= ((r - 0.04) / 0.10).clamp(0, 1)
+        # Roll off the broad overhead hotspot, leave fine skin texture intact.
+        value = (low * self.weights).sum(0, keepdim=True)
+        ev = 0.11 - 0.36 * ((value - 0.20) / 0.29).clamp(0, 1)
+        white = low.new_tensor([1.155, 0.94, 0.915])[:, None, None]
+        gain = 1 + blur(skin) * self.p.daylight_balance * (white * torch.exp2(ev) - 1)
+        return F.interpolate(
+            gain[None], self.shape, mode="bilinear", align_corners=False
+        )[0]
+
+    def fabric(self, rgb, alpha, nx, ny):
+        """Shape navy cloth from the measured normals and its recorded weave."""
+        low = blur(rgb, 5)
+        r, _g, b = low.split(1)
+        y = (rgb * self.weights).sum(0, keepdim=True)
+        base = (low * self.weights).sum(0, keepdim=True)
+        navy = ((b - r - 0.002) / 0.009).clamp(0, 1)
+        navy *= ((0.085 - base) / 0.042).clamp(0, 1) * ((base - 0.008) / 0.011).clamp(
+            0, 1
+        )
+        # Avoid boosting matte edges, highlights, the lanyard and seam outlines.
+        inside = -F.max_pool2d(-alpha, 9, 1, 4)
+        peak = F.max_pool2d(y, 7, 1, 3)
+        keep = blur(navy * ((0.135 - peak) / 0.07).clamp(0, 1)) * inside
+        # A calibrated lower bound keeps hair and eye shadows completely out
+        # of the fabric treatment for this locked shot. Fade in over the shoulder.
+        if self.p.fabric_top:
+            keep *= ((self.rows - self.p.fabric_top) / 0.055).clamp(0, 1)
+        weave = (y - blur(y)) / (base + 0.008)
+        texture = (1.65 * weave).clamp(-0.36, 0.48)
+        sky = (0.36 * ny - 0.14 * nx - 0.088).clamp(-0.24, 0.38)
+        return rgb * (
+            1 + self.p.navy_detail * keep * (torch.exp2(sky) * (1 + texture) - 1)
+        )
+
+    def plate(self, bg):
+        """Match the near brickwork and ground while preserving the far focus plane."""
+        p = self.p
+        far = self.depth if self.depth is not None else 0.0
+        y = (bg * self.weights).sum(0, keepdim=True)
+        # Recover mid-scale structure from the moving plate, never from a still.
+        coarse = blur(F.avg_pool2d(y, 4, 4), 5)
+        coarse = F.interpolate(
+            coarse[None], self.shape, mode="bilinear", align_corners=False
+        )[0]
+        floor = ((self.rows - 0.58) / 0.21).clamp(0, 1)
+        contrast = ((y - coarse) / (coarse + 0.06)).clamp(-0.49, 0.49)
+        relief = contrast * (0.10 + 0.79 * floor)
+        # Let the lit brick return some warmth. Keep the distant sky neutral.
+        tint = y.new_tensor([0.125, 0.058, 0.026])[:, None, None]
+        adjust = (tint + relief) * (1 - far) - 0.058 * far
+        # Preserve the focus falloff on brick. Open up the paving detail
+        # independently, with only a small change at the bridge.
+        focus = p.focus * (1 - p.plate_detail * (0.30 * floor + 0.13 * far))
+        return bg * (1 + p.plate_detail * adjust), focus
 
     def light(self, rgb, alpha, bg, normals, spill):
         p = self.p
@@ -141,6 +213,8 @@ class Finish:
             delta = rgb[2:] * spill
             rgb[2:] -= delta
             rgb[1:2] += delta * (0.0722 / 0.7152)
+        if p.navy_detail:
+            rgb = self.fabric(rgb, alpha, nx, ny)
         return rgb * gain
 
     @torch.inference_mode()
@@ -151,9 +225,12 @@ class Finish:
         bg = linear(self.tensor(plate))
         alpha = self.tensor(mask)
         spill = self.spill_gain(rgb) if p.skin_spill else None
+        daylight = self.daylight(rgb) if p.daylight_balance else None
         for rect, tile in tiles:
             apply_tile(rgb, rect, tile)
         fg = self.light(rgb, alpha, bg, normals, spill)
+        if daylight is not None:
+            fg *= daylight
         rgba = torch.cat((fg * alpha, alpha))
         if p.scale != 1:
             rgba = F.interpolate(
@@ -163,11 +240,14 @@ class Finish:
                 align_corners=False,
                 antialias=True,
             )[0]
+        focus = p.focus
+        if p.plate_detail:
+            bg, focus = self.plate(bg)
         if p.focus:
             mid = blur(bg)
             if self.depth is not None:
                 mid = torch.lerp(mid, blur(mid, 7), self.depth)
-            bg = torch.lerp(bg, mid, p.focus)
+            bg = torch.lerp(bg, mid, focus)
         x, y = p.x, p.y
         u, v = max(0, -x), max(0, -y)
         dst = bg[:, max(y, 0) : y + self.resize[0], max(x, 0) : x + self.resize[1]]

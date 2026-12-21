@@ -62,3 +62,30 @@ Standalone renders are unbadged review files. In production, the scene writer ap
 * Each selected edit has an absolute start, rectangles and a checksum. Retakes, cache reuse and outgoing face tails preserve the chosen edit. Silent gaps use the same original source, matte and moving background. A single session retains illumination history across publishes. Grain uses the absolute frame number.
 * Bounds, duration, checksum and final timing checks fail closed. The job's `scene.json` records analysis hashes, placement, plate and depth hashes, edit windows and watermark status. Optional final visual checks render an original-speech control with the same lighting and project face crops into the output coordinates.
 * Compare native crops at 4.8, 10, 20 and 26.72 seconds. Check eyes, hair, hands, sweater and lanyard, then watch lip closure, teeth and the joins at normal speed. Compression can produce small decoded differences outside the edit. The review metrics measure those differences and frame timing. They cannot certify realism, audio sync or identity.
+
+## V14 London English comparison
+
+These cumulative profiles leave V13 unchanged. All three use original speech, an 85% scale and the same 30 seconds of background motion. The renderer has no access to the photographic reference. The comparison script uses it only for display and measurements.
+
+| Profile | Incremental change | Review focus |
+| --- | --- | --- |
+| V14A | `daylight_balance` uses broad samples from the original to warm skin and reduce bright overhead illumination. | Check forehead highlights, cheek shadows and hands. |
+| V14B | `navy_detail` uses surface normals and recorded knit texture. The London `fabric_top` excludes the upper 38.5% of the native frame and fades in over the shoulders. | Check dark folds, the left sleeve in motion and any weave shimmer. Recalibrate the exclusion for another camera. |
+| V14C | `plate_detail` adjusts wall and ground exposure, local contrast and the amount of blur on the floor and distant bridge. | Compare masonry and pavement detail with the sweater, then check the hairline. |
+
+To reproduce, start from the prepared V13 assets described above. Use a new review folder with the original V13 English video and control manifest in the adjacent `v13/final` folder and the photographic guide in the adjacent `reference` folder. Run the profile staging step in a writable scene root. Its links point at the existing V13 assets.
+
+```sh
+python "$EXP/variants.py" "$ROOT"
+for version in V14A V14B V14C
+do
+  python -m scene_render --root "$ROOT" --source "$SOURCE" render --scene "$version" \
+    --start 437 --frames 750 --device cuda --out "$version.mp4"
+  ffmpeg -i "$version.mp4" -i ../v13/final/V13-English.mp4 -map 0:v -map 1:a \
+    -c copy -movflags +faststart "$version-English.mp4"
+done
+python "$EXP/compare_english.py" .
+cp "$EXP/compare.html" index.html
+```
+
+The review checks matching source and plate hashes, placement, the absence of speech edits, audio payloads and the 25 fps grid. It compares fixed patches at frame 120 at the reference resolution. Fine detail is the standard deviation of luminance after subtracting a one-pixel Gaussian blur. The quiet-motion check uses the lowest quartile of V13 frame-to-frame changes in a fixed sweater patch. Higher texture contrast can increase these measurements even when the garment moves naturally. Use these diagnostics alongside visual review.

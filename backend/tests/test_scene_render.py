@@ -237,3 +237,56 @@ def test_scene_badge_survives_stream_copy(scene, tmp_path):
     assert result.watermark and payload(master) == payload(out)
     with reader(out) as read:
         assert (read().min(2) > 200).any()
+
+
+@pytest.mark.parametrize("setting", ["daylight_balance", "navy_detail", "plate_detail"])
+def test_material_controls_are_bounded(setting):
+    for bad in (-0.01, 1.01, float("nan")):
+        with pytest.raises(ValueError, match="calibration"):
+            Profile(0.85, 2, 7, **{setting: bad})
+
+
+def test_london_treatments_respect_material_and_alpha():
+    src = np.zeros((120, 200, 3), np.uint8)
+    src[:, :75] = [202, 161, 130]
+    src[:, 75:150] = [25, 31, 44]
+    src[::2, 75:150] += 6
+    src[:, 150:] = [110, 195, 210]
+    mask = np.full((120, 200, 1), 255, np.uint8)
+    mask[95:] = 0
+    bg = np.full_like(src, 118)
+
+    def render(**kwargs):
+        f = Finish(Profile(1, 0, 0, **kwargs), src.shape[:2], "cpu")
+        return f.frame(src, mask, bg, None, [], 8)
+
+    base = render()
+    light = render(daylight_balance=1)
+    weave = render(navy_detail=1)
+    plate = render(plate_detail=1)
+    assert light[25, 25, 1] < base[25, 25, 1]
+    assert np.array_equal(light[:, 120:], base[:, 120:])
+    assert np.array_equal(weave[:, :65], base[:, :65])
+    assert np.array_equal(weave[:, 160:], base[:, 160:])
+    assert weave[:80, 100, 1].std() > base[:80, 100, 1].std()
+    assert np.array_equal(plate[:95], base[:95])
+    assert plate[110, 50, 0] > base[110, 50, 0]
+    assert np.array_equal(weave[95:], base[95:])
+    assert np.array_equal(light[95:], base[95:])
+
+
+def test_london_knit_correction_excludes_hair():
+    image = np.full((120, 160, 3), [25, 31, 44], np.uint8)
+    image[::2] += 5
+    mask = np.full((120, 160, 1), 255, np.uint8)
+
+    def output(amount):
+        finish = Finish(
+            Profile(1, 0, 0, navy_detail=amount, fabric_top=0.385), image.shape[:2], "cpu"
+        )
+        return finish.frame(image, mask, image, None, [], 0)
+
+    source = output(0)
+    detailed = output(1)
+    assert np.array_equal(source[:46], detailed[:46])
+    assert not np.array_equal(source[55:], detailed[55:])
