@@ -139,6 +139,9 @@ def composite(source, generated, roi, feather=24, lower_face=None, limit=None):
         low=lambda image: F.interpolate(F.interpolate(image,size=small,mode='area'),size=image.shape[-2:],mode='bicubic',align_corners=False)
         render_low,source_low=low(resized),low(region)
         mixed=region+mask*(render_low-source_low)+fine*((resized-render_low)-(region-source_low))
+        import os
+        if os.environ.get('TBDUB_SOURCE_TEXTURE','1')=='1':
+            mixed=mixed+source_texture_weight(resized,region,fine,lower_face,left,top)*((region-gaussian_blur(region,2.))-(resized-gaussian_blur(resized,2.)))
     else:
         mixed=resized*mask+region*(1-mask)
     output[:,:,top:bottom,left:right]=mixed.round().clamp(0,255).to(source.dtype)
@@ -307,3 +310,32 @@ def blend_weights(weight, discs, height, width, device, quick_mouth=False):
     # there shows as a snap, and fading it for as long as the skin shows as ghosted teeth.
     switch = ((weight-.5)*3+.5).clamp(0, 1) if quick_mouth else (weight > .5).float()
     return weight*(1-mouth)+switch*mouth
+
+
+def gaussian_blur(image, sigma):
+    """Separable Gaussian blur of an NCHW float batch, edges mirrored."""
+    import torch
+    import torch.nn.functional as F
+    k=int(sigma*6)|1
+    ax=torch.arange(k,dtype=torch.float32,device=image.device)-k//2
+    g=torch.exp(-ax**2/(2*sigma*sigma)); g=g/g.sum()
+    c=image.shape[1]
+    image=F.pad(image,(k//2,k//2,k//2,k//2),mode='reflect')
+    image=F.conv2d(image,g.view(1,1,1,k).repeat(c,1,1,1),groups=c)
+    return F.conv2d(image,g.view(1,1,k,1).repeat(c,1,1,1),groups=c)
+
+
+def source_texture_weight(render, source, fine, lower_face, left, top):
+    """Where the source's own finest skin texture (under about 2 px) replaces the render's.
+
+    The restorer's fine detail is a different texture from the person's skin and stubble.
+    Where the render's local picture agrees with the source (the skin has not moved or
+    changed shade) and away from the lips, the source's texture is kept instead. `render`
+    and `source` are the pasted region, 0..255 NCHW; `fine` is the fine-texture paste mask.
+    """
+    import torch
+    luma=lambda t: .299*t[:,0:1]+.587*t[:,1:2]+.114*t[:,2:3]
+    agree=torch.exp(-((luma(gaussian_blur(render,3.))-luma(gaussian_blur(source,3.))).abs()/10)**2)
+    discs=[[d[0]-left,d[1]-top,d[2]] for d in lower_face]
+    lips=mouth_weights(discs,render.shape[-2],render.shape[-1],render.device)
+    return gaussian_blur((fine*agree*(1-lips)).clamp(0,1),4.)

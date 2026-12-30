@@ -123,3 +123,18 @@ def test_review_that_imports_context_is_rejected_and_draft_kept(tmp_path, monkey
     assert result.segments[0].text == "Mantenemos la voz."
     audit = json.loads(out.with_suffix(".review.json").read_text())["segments"][0]
     assert audit["rejected_revision"] == bloated and "expanded" in audit["rejection"]
+
+
+def test_cut_off_review_keeps_a_complete_translation():
+    from app.pipeline.translate import _parse_review
+    raw = '{\n  "translation": "நான் \\"Dell\\" வாங்க விரும்புகிறேன்.",\n  "changes": [\n    "first note",\n    "second note that is cut'
+    out = _parse_review(raw)
+    assert out["translation"] == 'நான் "Dell" வாங்க விரும்புகிறேன்.'
+    assert out["changes"] == [] and out["unresolved_issues"]
+
+
+def test_review_cut_off_inside_the_translation_still_fails():
+    import pytest
+    from app.pipeline.translate import _parse_review
+    with pytest.raises(ValueError):
+        _parse_review('{"translation": "நான் வாங்க')

@@ -104,6 +104,10 @@ class Settings(BaseSettings):
     enable_background_audio: bool = False
     background_gain: float = Field(0.35, ge=0, le=1)
     audio_quality_url: str = "http://audio-quality:8000"
+    # Voice isolator service (services/voice-isolator). When set, background audio splits the
+    # source into the speaker and the room with it: the voice is cloned from the clean
+    # speaker, and the room plays on under the translation at its own level.
+    voice_isolator_url: str = ""
     model_revision: str | None = None
 
     # Limits
@@ -238,6 +242,12 @@ class Settings(BaseSettings):
     tts_maya_url: str = "http://tts-maya:8000"
     tts_maya_timeout_seconds: int = Field(300, ge=30)
     tts_maya_revision: str = "87a83efdd6551e038246b6b37836a6264713eec3"
+    # Two-GPU systems: the service that trades the second MOSS replica for the maya2 voice
+    # when a job needs it (see pipeline/voice_swap.py). Empty: every voice stays loaded.
+    tts_voice_swap_url: str = ""
+    tts_voice_swap_timeout_seconds: int = Field(300, ge=30)
+    # How long after the last maya2 job the MOSS replica is put back.
+    tts_voice_swap_idle_seconds: float = Field(20.0, ge=0)
     # Comma-separated identical replicas. Empty retains the single service.
     # A line's initial takes are generated at once, one per replica.
     tts_moss_urls: str = ""
@@ -264,6 +274,9 @@ class Settings(BaseSettings):
     tts_near_match_ratio_single: float = Field(0.85, ge=0.5, le=1.0)
     # Extra attempts for a line spoken by the maya2 voice (in place of tts_candidate_retry_budget).
     tts_maya_retry_budget: int = Field(9, ge=0, le=20)
+    # A maya2 line stops looking for a take once this many have been heard and one is
+    # complete, without waiting for one that also matches the speaker's timing. 0: wait.
+    tts_maya_settle_takes: int = Field(0, ge=0, le=20)
     # True: a delivered line outside the timing or screening tolerances fails the job.
     # False (default): the job completes and delivery_review.json records the lines to review.
     delivery_gate_strict: bool = False
