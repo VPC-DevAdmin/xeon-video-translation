@@ -18,6 +18,8 @@ Maintain one implementation with separately pinned runtime images for each platf
 
 ## First milestone — relight the river presenter
 
+For offline background generation, timeline checks and the Fuji pilot, follow the [layered motion implementation plan](../../experiments/scene_backgrounds/layered-motion-plan.md). Qualify background playback and compositing separately from Wan generation.
+
 For scene quality, follow the [realism plan](../../scripts/scene/realism-plan.md)
 and [image and video review](../../scripts/scene/realism-review.md). Compare
 each target device against the same accepted frames and continuous clips.

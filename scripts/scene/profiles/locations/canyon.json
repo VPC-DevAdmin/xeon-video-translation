@@ -1,0 +1,30 @@
+{
+  "yaw": -44,
+  "pitch": 0,
+  "hfov": 52,
+  "vfov": 30.68,
+  "daylight": {
+    "scene": "canyon",
+    "archived_camera": [
+      -44,
+      0,
+      52,
+      30.68
+    ],
+    "plate_sha256": "1bb5325e320e87292d5006eafca2e65e23d43ba4c916d5dd45898fe74dc74dd2",
+    "source_sha256": "d45428b244cdf589d056269087de2b0ce8d14704ad1b5d5ffa306947c1ebc800",
+    "lighting_sha256": "240ae3c06f7f9f1e5476779ac762b132b0f1ae3750a03df667e03eb63cbf6dfb",
+    "lighting_note": "Approximate HDR direction for a generated 2D scene. No measured lens or light probe.",
+    "framing": {
+      "horizon": 292,
+      "target": 249,
+      "max_top": 110,
+      "anchor": 0.5
+    }
+  },
+  "key": 0.54,
+  "edge_sigma": 1.12,
+  "bounce": 1.05,
+  "defocus": 2.85,
+  "presenter_x": 234
+}

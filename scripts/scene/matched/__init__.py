@@ -9,7 +9,7 @@ from pathlib import Path
 import cv2
 import torch
 
-from . import daylight, light, media, refine, response
+from . import daylight, estimate, light, media, optics, refine, response
 from .composite import Indoor, composite, linear, matte
 from .geometry import Geometry, blur, regions
 
@@ -64,6 +64,33 @@ def parse(argv):
         choices=("source", "edges", "shared", "rim", "color"),
         help="Cumulative scene refinements with a calibrated G10 profile and HDR.",
     )
+    p.add_argument(
+        "--delight",
+        action="store_true",
+        help="Reduce residual studio light and local cool spill on skin (#7)",
+    )
+    p.add_argument(
+        "--estimate-light",
+        action="store_true",
+        help="Estimate outdoor lighting from the prepared plate instead of an HDR (#8)",
+    )
+    p.add_argument(
+        "--optics",
+        type=Path,
+        nargs=2,
+        metavar=("SHARP_PNG", "DEPTH_NPZ"),
+        help="Frame a sharp plate and apply relative depth defocus (#9)",
+    )
+    p.add_argument(
+        "--focus-only",
+        action="store_true",
+        help="Use depth defocus at the original field of view and horizon",
+    )
+    p.add_argument(
+        "--ambient",
+        action="store_true",
+        help="Add scene-specific motion behind the presenter with --focus-only",
+    )
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = p.parse_args(argv)
     if args.out.suffix.lower() != ".mp4" or any(
@@ -72,7 +99,25 @@ def parse(argv):
         if k != "out" and isinstance(v, Path)
     ):
         p.error("Choose a separate MP4 output")
-    if args.skin == "G10" and args.lighting is None:
+    if args.ambient and not args.focus_only:
+        p.error("--ambient requires the original framing with --focus-only")
+    if args.focus_only and not args.optics:
+        p.error("--focus-only requires --optics SHARP_PNG DEPTH_NPZ")
+    if args.optics and (
+        args.refine not in ("shared", "rim", "color")
+        or args.out.resolve() in [p.resolve() for p in args.optics]
+    ):
+        p.error(
+            "--optics requires a separate output and shared, rim or color refinement"
+        )
+    if args.delight and args.refine not in ("shared", "rim", "color"):
+        p.error("Selective de-lighting requires shared, rim or color refinement")
+    if args.estimate_light:
+        if args.lighting or args.refine not in ("shared", "rim", "color"):
+            p.error(
+                "--estimate-light needs shared, rim or color refinement without --lighting"
+            )
+    elif args.skin == "G10" and args.lighting is None:
         if args.background.suffix.lower() != ".hdr":
             p.error("G10 needs --lighting when using a prepared plate")
         args.lighting = args.background
@@ -94,13 +139,15 @@ def aligned(path, info):
     return other
 
 
-def plates(stack, args, info, profile, start, count):
+def plates(stack, args, info, profile, start, count, prepared=None, motion=None):
     suffix = args.background.suffix.lower()
     size = media.dimensions(info)
     if suffix in {".hdr", ".png", ".jpg", ".jpeg"}:
         if args.background_start is not None:
             raise ValueError("--background-start applies to video only")
-        if suffix == ".hdr":
+        if prepared is not None:
+            frame = prepared
+        elif suffix == ".hdr":
             frame = media.project(args.background, size, profile)
         else:
             frame = cv2.imread(str(args.background))
@@ -114,8 +161,14 @@ def plates(stack, args, info, profile, start, count):
                 raise ValueError("Control plate size mismatch")
             reflected = linear(color(original, args.device))
         env = blur(reflected, 29)
-        for _ in range(count):
-            yield plate, env
+        # Retain a shot-constant lighting reference when adding distant activity.
+        if motion is None:
+            for _ in range(count):
+                yield plate, env
+        else:
+            fps = float(media.rate(info))
+            for i in range(count):
+                yield linear(color(motion.frame(i / fps), args.device)), env
     else:
         first = start if args.background_start is None else args.background_start
         bg = aligned(args.background, info)
@@ -136,10 +189,13 @@ def verify(out, expected, masks, a, index):
 @torch.inference_mode()
 def render(args):
     params = json.loads(args.profile.read_text()) if args.profile else {}
+    offset = params.pop("presenter_x", 0)
     scene = params.pop("daylight", None)
     profile = Indoor(**params)
     info = media.probe(args.fg)
     size = media.dimensions(info)
+    if type(offset) is not int or (offset and abs(offset) + 32 >= size[0]):
+        raise ValueError("Invalid presenter_x pixel offset")
     if args.refine and (
         scene is None
         or args.skin != "G10"
@@ -151,7 +207,19 @@ def render(args):
             "Refinement requires Trees B or another aligned G10 profile with direct light"
         )
     sun = None
-    if scene is not None:
+    estimated = None
+    if args.estimate_light:
+        if scene.get("room") or args.background.suffix.lower() != ".png":
+            raise ValueError("Light estimation needs a prepared outdoor PNG")
+        daylight.check_camera(scene, profile, size)
+        daylight.check_file(args.background, scene["plate_sha256"])
+        sun, estimated, profile = estimate.estimate(
+            cv2.imread(str(args.background)),
+            profile,
+            args.device,
+            args.refine in ("rim", "color"),
+        )
+    elif scene is not None:
         if not args.lighting or args.background.suffix.lower() != ".png":
             raise ValueError("Daylight requires a prepared PNG and --lighting HDR")
         if args.frozen_light and (args.shade or args.ground_bounce):
@@ -159,6 +227,19 @@ def render(args):
         sun = daylight.prepare(scene, profile, args, size)
     elif args.frozen_light or args.shade or args.ground_bounce:
         raise ValueError("Outdoor options require a daylight profile")
+    prepared = None
+    framing = None
+    if args.optics:
+        if scene.get("room"):
+            raise ValueError("Depth optics require a generated outdoor profile")
+        prepared, framing = optics.prepare(
+            args.optics, scene, size, profile.defocus, focus_only=args.focus_only
+        )
+    motion = None
+    if args.ambient:
+        from .ambient import Ambient
+
+        motion = Ambient(prepared, scene)
     if any(v % 2 for v in size) or media.rate(info) <= 0:
         raise ValueError("Expected even dimensions and positive frame rate")
     alpha = aligned(args.alpha, info)
@@ -203,8 +284,8 @@ def render(args):
     features = hashlib.sha256()
     feature_count = 0
     active = args.refine if correction is not None else None
-    finish = None
-    if active in ("rim", "color"):
+    finish = estimated if active else None
+    if finish is None and active in ("rim", "color"):
         finish = response.Response.from_hdr(
             light.read_hdr(args.lighting), profile, sun.direction
         )
@@ -214,7 +295,7 @@ def render(args):
         ExitStack() as stack,
     ):
         frames, alphas = streams(stack)
-        backgrounds = plates(stack, args, info, profile, first, count)
+        backgrounds = plates(stack, args, info, profile, first, count, prepared, motion)
         for i, (raw, window, bg) in enumerate(
             zip(frames, media.window(map(mask, alphas), count), backgrounds)
         ):
@@ -240,13 +321,21 @@ def render(args):
                     masks,
                     cleanup=bool(active),
                     shared=shared,
-                    tint=finish if active == "color" else None,
+                    tint=finish if active == "color" or args.estimate_light else None,
+                    delight=args.delight,
                 )
                 expected = (
                     ((reference[0].permute(1, 2, 0).clamp(0, 1) ** (1 / 2.2)) * 255)
                     .round()
                     .byte()
                 )
+            if offset:
+                # Work in tracked source coordinates until after pixel checks.
+                # Only empty strips may wrap around the edge.
+                strip = a[..., : 32 - offset] if offset < 0 else a[..., -32 - offset :]
+                if torch.any(strip > 0):
+                    raise ValueError("Presenter too close to the frame edge")
+                bg = tuple(v.roll(-offset, dims=-1) for v in bg)
             out = composite(
                 fg,
                 a,
@@ -279,6 +368,8 @@ def render(args):
                     )
                 features.update(locked.cpu().numpy().tobytes())
                 feature_count += len(locked)
+            if offset:
+                out = out.roll(offset, dims=1)
             writer.write(out.cpu().numpy().tobytes())
     return {
         **(
@@ -308,6 +399,14 @@ def render(args):
             if finish is not None
             else {}
         ),
+        **(
+            {"plate_key": profile.key, "bounce_bgr": estimated.bounce.tolist()}
+            if estimated is not None
+            else {}
+        ),
+        **({"delight": True} if args.delight and active else {}),
+        **({"ambient": scene["scene"]} if motion else {}),
+        **({"framing": framing} if framing else {}),
         "skin": args.skin if correction else "locked",
         "start": first,
         "frames": count,

@@ -15,6 +15,7 @@ class Response:
     source: torch.Tensor
     diffuse: torch.Tensor
     strength: float
+    bounce: torch.Tensor | None = None
 
     @classmethod
     def from_hdr(cls, image, profile, direction):
@@ -41,6 +42,12 @@ class Response:
         return cls(direction, color, sh, strength)
 
     def rim(self, body, alpha, normals, eligible):
+        if self.bounce is not None:
+            sky, ground = self.bounce[:, :, None, None].unbind(0)
+            up = (blur(normals[:, 1:2], 10).clamp(-1, 1) + 1) * 0.5
+            body = body * (1 + torch.lerp(ground, sky, up) * eligible * alpha)
+        if self.strength == 0:
+            return body
         # Estimate the outward silhouette normal from current-frame coverage.
         # No external dilation, screen-space trailing or uniform edge stroke.
         soft = blur(alpha, 6)

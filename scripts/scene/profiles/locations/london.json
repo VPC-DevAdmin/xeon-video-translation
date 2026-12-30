@@ -1,0 +1,30 @@
+{
+  "yaw": -27,
+  "pitch": 0,
+  "hfov": 52,
+  "vfov": 30.68,
+  "daylight": {
+    "scene": "london",
+    "archived_camera": [
+      -27,
+      0,
+      52,
+      30.68
+    ],
+    "plate_sha256": "e84dbf8debb9529bb390dff378065a631a6c95bfcb6b71c9935bd8b4075011a0",
+    "source_sha256": "c703314a57e11a08244fac99173363af6404a6e7ecb816ed1bd019f5d91dda98",
+    "lighting_sha256": "c0c4e0e7747fb78976de2e43f04a7390b6aa33734c6c4711b0b247d24990b816",
+    "lighting_note": "Approximate HDR direction for a generated 2D scene. No measured lens or light probe.",
+    "framing": {
+      "horizon": 566,
+      "target": 249,
+      "max_top": 108,
+      "anchor": 0.5
+    }
+  },
+  "key": 0.3,
+  "edge_sigma": 1.12,
+  "bounce": 1.05,
+  "defocus": 3.2,
+  "presenter_x": 338
+}

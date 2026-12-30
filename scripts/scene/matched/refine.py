@@ -69,3 +69,25 @@ def incident(normals, alpha, direction):
     # A broad transition keeps the response smooth near grazing incidence.
     key = (cosine + 0.13).clamp(0, 1)
     return ((key - 0.32) * 0.68).clamp(-0.20, 0.32)
+
+
+def selective_delight(src, valid, ref, blue, green, unlight, room, mean):
+    """Suppress residual cool spill and soften strong fitted source shading (#7).
+
+    Inspect the residual AFTER G10 cleanup on a smaller neighborhood. The shot
+    reference comes from the same face. No external skin target or detail blur.
+    """
+    b, g, r = blur(src * valid, 4).split(1, dim=1)
+    support = ((blur(valid, 4) - 0.10) / 0.55).clamp(0, 1)
+    residual = b * blue / (g * green).clamp_min(1e-4)
+    excess = (1 - 1.06 * ref / residual.clamp_min(1e-4)).clamp(0, 0.54)
+    # Strong green/blue without red is more likely a colored accessory.
+    confidence = support * ((r / g.clamp_min(1e-4) - 0.95) / 0.42).clamp(0, 1)
+    spill = blur(confidence * excess, 2)
+    blue = blue * (1 - 0.76 * spill)
+    green = green * (1 + 0.17 * spill)
+    # Neutralize the tails of the fitted studio lobe, not local image contrast.
+    deviation = mean - room
+    weight = ((deviation.abs() - 0.08) / 0.44).clamp(0, 1)
+    extra = (deviation * 0.26).clamp(-0.14, 0.14)
+    return blue, green, unlight + extra * weight

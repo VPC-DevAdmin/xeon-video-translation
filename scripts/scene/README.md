@@ -1,5 +1,7 @@
 # Scene backgrounds
 
+For the Fuji A–E trials, one-minute masters and rollout to London and the Grand Canyon, see the [layered motion implementation plan](../../experiments/scene_backgrounds/layered-motion-plan.md).
+
 Follow the [realism plan](realism-plan.md) for the next camera and lighting tests.
 Use the [realism review](realism-review.md) for every image and clip, including
 the current best version. Report visible issues before recommending a change.
@@ -7,6 +9,7 @@ the current best version. Report visible issues before recommending a change.
 For the outdoor G10 experiment, see [Trees A–D and the eye-level camera test](trees.md).
 For the three cumulative daylight experiments based on B, see [source cleanup, edge refinement and shared lighting](trees-refinements.md).
 For the #3 baseline and the rim, skin color and camera tests on Trees, sunset and the restaurant, see [the three-scene comparison](three-scenes.md).
+For the independent London, Mount Fuji and Grand Canyon tests, see [outdoor experiments 7–9](outdoor-experiments.md).
 The daylight profile uses the same matched command and leaves the warm-room default intact.
 
 Scripts that put the translated speaker into a generated moving scene. They were

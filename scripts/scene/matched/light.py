@@ -180,7 +180,18 @@ class Correction:
         self.history = torch.cat([fg, skin, fields], 1)
         return fields
 
-    def apply(self, raw, fg, normals, m, *, cleanup=False, shared=None, tint=None):
+    def apply(
+        self,
+        raw,
+        fg,
+        normals,
+        m,
+        *,
+        cleanup=False,
+        shared=None,
+        tint=None,
+        delight=False,
+    ):
         src = linear(fg)
         lum = luma(src)
         skin = (m.skin > 0.5).float()
@@ -204,6 +215,17 @@ class Correction:
                 blue, green, unlight = refine.source_fields(
                     src, valid, ratio, self.ref, room[None, None], self.mean, gain
                 )
+                if delight:
+                    blue, green, unlight = refine.selective_delight(
+                        src,
+                        valid,
+                        self.ref,
+                        blue,
+                        green,
+                        unlight,
+                        room[None, None],
+                        self.mean,
+                    )
                 fields = torch.cat([blue, stops, green, unlight * m.face], 1)
                 if shared is not None:
                     fields = torch.cat([fields, shared], 1)

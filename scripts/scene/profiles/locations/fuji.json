@@ -1,0 +1,30 @@
+{
+  "yaw": 112,
+  "pitch": 0,
+  "hfov": 52,
+  "vfov": 30.68,
+  "daylight": {
+    "scene": "fuji",
+    "archived_camera": [
+      112,
+      0,
+      52,
+      30.68
+    ],
+    "plate_sha256": "7d6f02bd8c760a3bf01286f6363dc49458be481959a7e17c2cd002352e71f855",
+    "source_sha256": "bf68ae6d2434696a793ee973e956bf2960cfe2559b15db8b8f517f8a41c74e78",
+    "lighting_sha256": "c0c4e0e7747fb78976de2e43f04a7390b6aa33734c6c4711b0b247d24990b816",
+    "lighting_note": "Approximate HDR direction for a generated 2D scene. No measured lens or light probe.",
+    "framing": {
+      "horizon": 569,
+      "target": 249,
+      "max_top": 253,
+      "anchor": 0.31
+    }
+  },
+  "key": 0.52,
+  "edge_sigma": 1.12,
+  "bounce": 1.05,
+  "defocus": 2.75,
+  "presenter_x": 374
+}

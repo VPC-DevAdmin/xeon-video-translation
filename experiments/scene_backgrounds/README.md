@@ -2,6 +2,8 @@
 
 Project review and research, 14 December 2026
 
+The [layered motion implementation plan](layered-motion-plan.md) consolidates the river and Fuji findings into the next trials, engineering tasks and release checks.
+
 For the current implementation sequence, see the [GPU software plan](../../docs/gpu/software-plan.md) and [S3b relighting study](relighting.md). The next hardware targets are AMD Instinct followed by Intel Crescent Island.
 
 **Build a 60-second background before rendering the presenter.** For the river, keep the bridge and skyline fixed, animate the water in small regions and let the boat leave once at normal speed. For the busy square, use a continuous recorded crowd or rendered 3D extras behind the presenter. Both can sit inside an AI-designed location. If the whole background must be generated, test a model trained for continuation against this layered version.
