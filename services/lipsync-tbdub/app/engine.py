@@ -335,9 +335,9 @@ class Engine:
             if restored.shape[0]!=generated.shape[0] or restored.shape[1]!=3:
                 raise RuntimeError('restoration returned a different timeline')
             strength=float(os.environ.get('FACE_RESTORE_STRENGTH','1.0'))
-            protect=lambda i: mouth_interior_mask(generated[i:i+8],self.lower_face[i:i+8],roi) if os.environ.get('FACE_RESTORE_PROTECT_MOUTH','1')=='1' else None
+            protect=lambda i: mouth_interior_mask(generated[i:i+8],self.lower_face[i:i+8],roi) if os.environ.get('FACE_RESTORE_PROTECT_MOUTH','0')=='1' else None
             painted=torch.cat([add_restored_detail(generated[i:i+8],restored[i:i+8],strength,protect=protect(i)) for i in range(0,len(generated),8)])
-            return painted,{'applied':True,'strength':strength,'detail_only':True,'mouth_interior':'kept as rendered' if os.environ.get('FACE_RESTORE_PROTECT_MOUTH','1')=='1' else 'restored',**service,'restorer_seconds':service.get('seconds'),'seconds':time.perf_counter()-started}
+            return painted,{'applied':True,'strength':strength,'detail_only':True,'mouth_interior':'kept as rendered' if os.environ.get('FACE_RESTORE_PROTECT_MOUTH','0')=='1' else 'restored',**service,'restorer_seconds':service.get('seconds'),'seconds':time.perf_counter()-started}
         except Exception as error:
             return generated,{'applied':False,'error':f'{type(error).__name__}: {error}','seconds':time.perf_counter()-started}
         finally:
