@@ -130,7 +130,7 @@ def test_timing_fallback_survives_for_existing_translation_rewrite(tmp_path,monk
 
 def test_quality_never_overrides_content_failure(tmp_path,monkeypatch):
     ref,calls,generate=setup_bank(tmp_path,monkeypatch)
-    monkeypatch.setattr(bank,'verify',lambda *a:{'policy':bank.VERIFICATION_POLICY,'passed':False,'review_required':False})
+    monkeypatch.setattr(bank,'verify',lambda *a:{'policy':bank.VERIFICATION_POLICY,'passed':False,'review_required':False,'qwen':{'text':''}})
     def forbidden(path):pytest.fail('Quality must not make incomplete content eligible')
     with pytest.raises(RuntimeError):
         bank.select(tmp_path,'missing',tmp_path/'out.wav','All words','en',ref,generate,lambda p:-100.,quality=True,evaluate=forbidden)
@@ -237,6 +237,7 @@ def test_final_export_rechecks_quality_after_aac_even_without_timing_gate(tmp_pa
     monkeypatch.setattr(bank,'verify',lambda *a:{'passed':True,'review_required':False,'whisper':{'matched':True}})
     monkeypatch.setattr(qc.duration_gate,'activity',lambda *a:source_activity)
     monkeypatch.setattr(qc,'measure',lambda *a:target)
+    monkeypatch.setattr(settings,'delivery_gate_strict',True)
     with pytest.raises(RuntimeError,match='automatic speech screening failures'):delivery_review.review(tmp_path,final)
     result=json.loads((tmp_path/'delivery_review.json').read_text())
     assert result['content_failed_lines']==0 and result['automatic_quality_checked_lines']==1

@@ -11,4 +11,5 @@ numpy==1.26.4
 soundfile==0.14.0
 scikit-learn==1.9.1
 num2words==0.5.14
+anyascii==0.3.3
 opencv-python-headless<4.12
