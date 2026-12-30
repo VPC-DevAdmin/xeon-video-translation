@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang=en>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<title>Budapest · Wan 11 review</title>
+<style>
+*{box-sizing:border-box}body{background:#101418;color:#eaf0f6;margin:0;font:15px/1.45 system-ui}
+main{width:min(96vw,1500px);margin:2vh auto 5vh}header,nav,section,footer{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:clamp(20px,2vw,28px);letter-spacing:-.03em;margin:0}small,footer{color:#abbcc9;font-size:14px}
+nav{margin:16px 0}button,a{font:inherit;color:inherit;cursor:pointer}button{background:#212930;border:1px solid #3a444d;border-radius:6px;padding:7px 12px}
+button:hover{background:#374047}button[aria-pressed=true]{background:#f4c575;color:#11171f;border-color:#f4c575}button:focus-visible{outline:2px solid #77d9e3}
+video{display:block;background:black;width:100%;height:auto;max-height:65vh;object-fit:contain}section{justify-content:space-between;padding:10px 0}
+p{margin:5px 0}#note{max-width:75ch}footer{border-top:1px solid #3a444d;margin-top:12px;padding:12px 0;justify-content:space-between}
+#clock{font-variant-numeric:tabular-nums;color:#f4c575}a{color:#9acfee}
+</style>
+<main>
+<header><h1>Budapest &nbsp; / &nbsp; Wan 11</h1><small>English · 100% · 1920 × 1080 masters · 24 fps</small></header>
+<nav id=variants aria-label=Candidate></nav>
+<video id=player controls playsinline preload=auto></video>
+<section><div id=views></div><span id=clock></span></section>
+<p id=note></p>
+<nav id=positions aria-label="Playback positions"></nav>
+<footer><span>Compare shows the still, 10C and the selected test from left to right. Switch views at the same time.</span>
+<a href="Traffic.mp4">Bridge traffic</a><a href="Architecture.png">All crops</a><a id=direct>Open current video</a><a href="reference.png">Reference still</a><a id="proof">8 s comparison</a></footer>
+</main>
+<script>
+const get=id=>document.getElementById(id), v=get("player");
+const studies={
+ Mix:["Combined","Watch Parth against the city once the tram clears. The bridge traffic is the same in all six tests."],
+ T:["Traffic only","Use this control to isolate the replacement traffic at the original 10C exposure. Watch the vehicles pass through the nearer tower."],
+ A:["Ambient","Compare the buildings beside his hair and the quay under the palace. The sky and lamps retain most of their brightness."],
+ B:["Cool fill","Compare the shaded walls with his collar and the cool light on his hair."],
+ C:["Practicals","Watch the illuminated stone and reflected light in the river. Check the palace window detail."],
+ D:["Promenade","Compare the ironwork and the pavement against his sleeves."]};
+let key="Mix",mode="Compare",pending=0;
+function group(where,items,callback){
+ const div=get(where);
+ for(const [id,name] of items){
+  const b=document.createElement("button");b.textContent=name;b.dataset.id=id;
+  b.onclick=()=>callback(id);div.append(b,document.createTextNode(" "));
+ }
+}
+function change(){
+ const idx=++pending, at=v.currentTime||0, playing=!v.paused&&!v.ended, rate=v.playbackRate;
+ const paths={"Compare":"10C-vs-11"+key+".mp4","Candidate":"Budapest-11"+key+"-English.mp4","10C":"../wan-b-10/Budapest-10C-English.mp4","Close-ups":"Architecture.mp4","Traffic":"Traffic.mp4"};
+ const notes={"Close-ups":"Top row shows the reference, 10C, 11T and 11A. Bottom row shows 11B, 11C, 11D and 11Mix.","Traffic":"The same 2× crop in 10C, 11T and 11Mix, top to bottom. Check the red and white pairs at normal and half speed.","10C":"10C baseline. Switch to Candidate at the same time."};
+ get("note").textContent=notes[mode]||studies[key][1];
+ for(const b of document.querySelectorAll("#variants button, #views button"))b.setAttribute("aria-pressed",b.dataset.id===mode||b.dataset.id===key);
+ get("proof").href="comparison-11"+key+"-192.png";get("direct").href=paths[mode];v.pause();v.src=paths[mode];
+ v.onloadedmetadata=()=>{if(idx!==pending)return;v.currentTime=at>=14.995?0:at;v.playbackRate=rate;if(playing)v.play().catch(()=>{})};
+}
+group("variants",Object.entries(studies).map(([id,s])=>[id,"11"+id+" · "+s[0]]),id=>{key=id;if(mode!=="Candidate")mode="Compare";change()});
+group("views",["Compare","Candidate","10C","Traffic","Close-ups"].map(x=>[x,x]),id=>{mode=id;change()});
+group("positions",[[0,"Start"],[.5,"Broadside"],[1.6,"Rear cab"],[3.5,"Clear"],[5.67,"Deck"],[8,"Castle"],[9.21,"Tower"],[11,"Hillside"],[14,"End view"],[-1,"Half speed"],[-2,"Normal speed"]],t=>{if(t<0)v.playbackRate=t===-1?.5:1;else v.currentTime=t});
+v.ontimeupdate=()=>get("clock").textContent=v.currentTime.toFixed(2)+" s   /   15 s";change();
+</script>
+</html>

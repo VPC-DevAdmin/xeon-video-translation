@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Water study · Trafalgar and Prague</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c141f;color:#e6ebf1;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1510px;width:96%;margin:2vh auto}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+h1{font-size:clamp(18px,2.5vw,26px);margin:0;font-weight:560;letter-spacing:-.025em}
+small,footer{font-size:13px;color:#b6c4d8}nav{justify-content:flex-start;margin:15px 0}
+button,a{cursor:pointer;font:inherit;color:inherit}button{background:#192635;border:1px solid #415266;border-radius:6px;padding:7px 11px}button:hover{background:#26384c}
+button[aria-pressed=true]{background:#342b21;border-color:#f6ca85;color:#ffe1ad}
+video{display:block;width:100%;max-height:74vh;background:#070b12}a{color:#ffe1ad;text-underline-offset:3px}
+footer{margin:12px 0}input{accent-color:#edbd7f}
+</style>
+<main>
+<header><h1>London and Prague &nbsp; / &nbsp; Water study 5</h1><small>15 s &nbsp; · &nbsp; 24 fps &nbsp; · &nbsp; Original English &nbsp; · &nbsp; Parth 100%</small></header>
+<nav id="tabs" aria-label="Select clip"></nav>
+<video playsinline controls preload="auto" poster="Compare.png"></video>
+<footer><a href="Details.png" target="_blank">Compare details</a><span>1–5 select clip &nbsp; · &nbsp; B before / after &nbsp; · &nbsp; G grid &nbsp; · &nbsp; ← → step one frame</span><label><input type="checkbox" id="loop" checked> Loop</label><a id="link" target="_blank">Open MP4</a></footer>
+</main>
+<script>
+const clips=['Compare','Details','Trafalgar-English','Prague-English','../v4/Trafalgar-English','../v4/Prague-English'];
+const labels=['G   Full frames','1   Water crops','2   Trafalgar V5','3   Prague V5','4   Trafalgar V4','5   Prague V4'];
+const v=document.querySelector('video'),buttons=[],loop=document.getElementById('loop');
+let active=-1,when=0,playing=false;
+function select(n){
+ if(active===n)return;
+ if(v.readyState>0){when=v.currentTime;playing=!v.paused}
+ active=n;
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===n));
+ if(n!==0)v.removeAttribute('poster');
+ v.src=clips[n]+'.mp4';document.getElementById('link').href=v.src;
+ v.onloadedmetadata=()=>{v.currentTime=Math.min(when,359/24);if(playing)v.play().catch(()=>{})};
+}
+labels.forEach((l,i)=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>select(i);buttons.push(b);document.getElementById('tabs').append(b)});
+v.loop=true;loop.onchange=()=>v.loop=loop.checked;
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(/^[1-5]$/.test(e.key))select(Number(e.key));
+ else if(e.key.toLowerCase()==='b' && [2,3,4,5].includes(active))select(active>3?active-2:active+2);
+ else if(e.key.toLowerCase()==='g')select(0);
+ else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){v.pause();v.currentTime=Math.max(0,Math.min(359/24,(Math.floor(24*v.currentTime+.01)+(e.key==='ArrowRight'?1:-1)+.05)/24))}
+ else return;
+ e.preventDefault();
+});
+select(0);
+</script></html>

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang=en>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<title>Budapest · Wan 13 · Danube review</title>
+<style>
+*{box-sizing:border-box}body{background:#101418;color:#eaf0f6;margin:0;font:15px/1.45 system-ui}
+main{width:min(96vw,1500px);margin:2vh auto 5vh}header,nav,section,footer{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:clamp(20px,2vw,28px);letter-spacing:-.03em;margin:0}small,footer{color:#abbcc9;font-size:14px}
+nav{margin:16px 0}button,a{font:inherit;color:inherit;cursor:pointer}button{background:#212930;border:1px solid #3a444d;border-radius:6px;padding:7px 12px}
+button:hover{background:#374047}button[aria-pressed=true]{background:#f4c575;color:#11171f;border-color:#f4c575}button:focus-visible{outline:2px solid #77d9e3}
+video{display:block;background:black;width:100%;height:auto;max-height:65vh;object-fit:contain}section{justify-content:space-between;padding:10px 0}
+p{margin:5px 0}#note{max-width:75ch}footer{border-top:1px solid #3a444d;margin-top:12px;padding:12px 0;justify-content:space-between}
+#clock{font-variant-numeric:tabular-nums;color:#f4c575}a{color:#9acfee}
+</style>
+<main>
+<header><h1>Budapest &nbsp; / &nbsp; Wan 13 · Danube</h1><small>English · 100% · 1920 × 1080 masters · 24 fps</small></header>
+<nav id=variants aria-label=Candidate></nav>
+<video id=player controls playsinline preload=auto></video>
+<section><div id=views></div><span id=clock></span></section>
+<p id=note></p>
+<nav id=positions aria-label="Playback positions"></nav>
+<footer><span>Each comparison shows 12Mix, the selected test and Seine F. The lower rows enlarge both river openings.</span>
+<a href="Open-detail.mp4">2× open water</a><a href="Open-river.png">Open still</a><a href="River.png">All at 8 s</a><a id=direct>Open current video</a><a id=proof>Matched still</a><a href="Water.json">Measurements</a></footer>
+</main>
+<script>
+const get=id=>document.getElementById(id), v=get("player");
+const studies={
+ Mix:["Combined","Check the warm paths under the lamps against the cooler open water. Try the open pass to see under the rail."],
+ A:["Broadband","A new surface replaces the repeating waves. Check for patterned motion and the old light blobs."],
+ B:["Perspective","Compare the scale of the ripples near the quay and the railing."],
+ C:["Faster ripples","Check for flicker as small ripples change faster."],
+ D:["Lamp paths","The quay and bridge now supply the reflected light. Look for paths that spread too far."],
+ E:["Reflected colour","Look at the darker water and broken light paths under the bridge."]};
+let key="Mix",mode="Compare",pending=0;
+function group(where,items,callback){
+ const div=get(where);
+ for(const [id,name] of items){
+  const b=document.createElement("button");b.textContent=name;b.dataset.id=id;
+  b.onclick=()=>callback(id);div.append(b,document.createTextNode(" "));
+ }
+}
+function change(){
+ const idx=++pending, at=v.currentTime||0, playing=!v.paused&&!v.ended, rate=v.playbackRate;
+ const paths={"Compare":"12Mix-vs-13"+key+".mp4","Candidate":"Budapest-13"+key+"-English.mp4","12Mix":"../wan-b-12/Budapest-12Mix-English.mp4","Seine F":"SeineF-English.mp4","Clear gaps":"Clear-gaps.mp4","All rivers":"River.mp4","Open pass":key+"/Open.mp4","Open grid":"Open-river.mp4","2× detail":"Open-detail.mp4"};
+ const notes={"Clear gaps":"After 3.25 seconds each tile shows three separate 5× crops of clear water from the finished shots. The top row holds both controls.","All rivers":"Finished shots. Top row shows 12Mix and Seine F. Next come A and B, C and D, E and Mix.","Open pass":"Full-width river before foreground layers, camera and grain. Silent. A–C estimate the older colour field beneath occlusions.","Open grid":"Each tile shows the unobstructed quay water above the bridge water. The lower row uses new light paths.","2× detail":"Unobstructed river under the quay and bridge. Rows show C, E and Mix. All comparisons use 12Mix audio.","12Mix":"Budapest control.","Seine F":"Paris reference with its own audio and framing."};
+ get("note").textContent=notes[mode]||studies[key][1];
+ for(const b of document.querySelectorAll("#variants button, #views button"))b.setAttribute("aria-pressed",b.dataset.id===mode||b.dataset.id===key);
+ get("proof").href=({"Clear gaps":"Clear-gaps.png","Open grid":"Open-river.png","2× detail":"Open-detail.png","All rivers":"River.png"})[mode]||"comparison-13"+key+".png";get("direct").href=paths[mode];v.pause();v.src=paths[mode];
+ v.onloadedmetadata=()=>{if(idx!==pending)return;v.currentTime=at>=14.995?0:at;v.playbackRate=rate;if(playing)v.play().catch(()=>{})};
+}
+group("variants",Object.entries(studies).map(([id,s])=>[id,"13"+id+" · "+s[0]]),id=>{key=id;if(mode!=="Candidate"&&mode!=="Open pass")mode="Compare";change()});
+group("views",["Compare","Candidate","12Mix","Seine F","Open pass","Open grid","2× detail","Clear gaps","All rivers"].map(x=>[x,x]),id=>{mode=id;change()});
+group("positions",[[0,"Start"],[.5,"Broadside"],[1.6,"Rear cab"],[3.5,"Clear"],[4,"River"],[7.5,"Lamp paths"],[9,"Current"],[11,"Late view"],[14,"End view"],[-1,"Half speed"],[-2,"Normal speed"]],t=>{if(t<0)v.playbackRate=t===-1?.5:1;else v.currentTime=t});
+v.ontimeupdate=()=>get("clock").textContent=v.currentTime.toFixed(2)+" s   /   15 s";change();
+</script>
+</html>

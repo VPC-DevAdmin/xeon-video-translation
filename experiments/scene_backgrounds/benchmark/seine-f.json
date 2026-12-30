@@ -1,0 +1,21 @@
+{
+  "id": "seine-f-english",
+  "review": {
+    "decision": "accepted",
+    "basis": "Project owner reports this was the first scene to pass human realism review and the preferred Seine version.",
+    "scope": "15-second original English composite with generated scenery and the repaired railing",
+    "excluded": ["translated mouth edits", "longer timelines", "other locations or presenters", "deployment or rights clearance"]
+  },
+  "delivery": "artifacts/review/scene-benchmarks/seine-f/SeineF-English.mp4",
+  "delivery_sha256": "db9b948a4ace88d32c082c51e7bd9dc3d89a855dbb9f34f945f72eb227cf68cd",
+  "render_record": "SeineF.scene.json",
+  "render_record_sha256": "626c8086a5cd97a9d0f4975080fef27a0854010b0897962d1171b519016af3e5",
+  "reference_frames": [
+    [0, "Opening scale, key direction and depth"],
+    [116, "Departure and trailing reflection"],
+    [138, "Clear water and moving fingers"],
+    [232, "Persistent motion after the transient"],
+    [300, "Open hands, badge and turning face"],
+    [359, "Last frame and continuity"]
+  ]
+}

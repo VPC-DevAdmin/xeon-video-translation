@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>London E5 · Motion review</title>
+<style>
+body{background:#14171a;color:#f8f6ef;font:16px system-ui;margin:2vh auto;width:94vw;max-width:1450px}
+header,nav{display:flex;align-items:center;gap:.7em;flex-wrap:wrap;margin:10px 0}h1{font-size:20px;margin:0 auto 0 0}
+button{background:#292e33;color:inherit;border:1px solid #515963;border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#b5e9d8;color:#12251f}
+main{width:min(94vw,130vh,1450px);aspect-ratio:16/9;position:relative;margin:auto;background:black}
+video{position:absolute;width:100%;height:100%;inset:0;opacity:0}
+video.show{opacity:1}input{flex:1;min-width:100px;accent-color:#b5e9d8}
+output{font-variant-numeric:tabular-nums}p,a{color:#bdd0d8}a{margin-right:1em}
+</style>
+<header><h1>London E5 · 85% · 25 fps</h1>
+<button data-id="0">1 · V8C baseline</button><button data-id="1">2 · V9A focus</button><button data-id="2">3 · V9E combined</button></header>
+<main>
+<video preload="auto" playsinline src="../v8/London-E5-V8C-H.mp4"></video>
+<video preload="auto" muted playsinline src="motion/London-E5-V9A.mp4"></video>
+<video preload="auto" muted playsinline src="motion/London-E5-V9E.mp4"></video>
+</main>
+<nav><button id="play">Play</button><input aria-label="Frame" type="range" id="bar" min="0" max="749" value="0"><output id="count"></output><button id="slow">½ speed</button></nav>
+<nav id="marks"></nav>
+<p>Press 1, 2 or 3 to switch views, Space to pause and the arrow keys to step one frame. The full scene preserves the 36 px shift in V9E.</p>
+<a href="motion/Comparison.mp4">Aligned presenter comparison</a><a href="motion/scenes.jpg">Full scenes at five timestamps</a>
+<script>
+const videos=[...document.querySelectorAll('video')],master=videos[0],buttons=[...document.querySelectorAll('[data-id]')],id=s=>document.getElementById(s)
+function choose(i){videos.forEach((v,k)=>{v.classList.toggle('show',i===k);buttons[k].setAttribute('aria-pressed',i===k)})}
+buttons.forEach((b,i)=>b.onclick=()=>choose(i));choose(2)
+const current=()=>Math.min(749,Math.floor(master.currentTime*25+.00001))
+function seek(n){for(const v of videos)v.currentTime=(Math.min(749,Math.max(0,n))+.1)/25}
+function pause(){videos.forEach(v=>v.pause());id('play').textContent='Play'}
+function toggle(){if(!master.paused)return pause();if(master.ended)seek(0);id('play').textContent='Pause';Promise.all(videos.map(v=>v.play())).catch(e=>{pause();id('count').textContent=e.message})}
+id('play').onclick=toggle;master.onended=pause
+id('bar').oninput=e=>{pause();seek(+e.target.value)}
+id('slow').onclick=()=>{let rate=master.playbackRate===1?.5:1;videos.forEach(v=>v.playbackRate=rate);id('slow').setAttribute('aria-pressed',rate===.5)}
+function tick(){id('bar').value=current();id('count').textContent=(current()/25).toFixed(2)+' s · '+current()
+for(const v of videos.slice(1))if(!v.seeking&&!v.ended&&Math.abs(v.currentTime-master.currentTime)>.06)v.currentTime=master.currentTime
+requestAnimationFrame(tick)}tick()
+for(let t of [0,4.8,8,9.6,12.8,22.4,29.6]){let b=document.createElement('button');b.textContent=t+' s';b.onclick=()=>seek(t*25);id('marks').append(b)}
+document.onkeydown=e=>{if('123'.includes(e.key))choose(+e.key-1);if(e.key===' '){e.preventDefault();toggle()}
+if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();pause();seek(current()+(e.key==='ArrowLeft'?-1:1))}}
+</script></html>

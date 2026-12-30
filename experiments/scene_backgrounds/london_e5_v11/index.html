@@ -1,0 +1,74 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>London E5 · V11 review</title>
+<style>
+:root{color-scheme:dark}body{background:#101720;color:#f3f0ea;font:15px system-ui;margin:2vh auto;width:min(96vw,1450px)}
+header,nav,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}h1{font-size:19px;margin:0 auto 0 0}
+button,select{background:#212e3c;color:inherit;border:1px solid #455261;border-radius:8px;padding:9px 12px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#a3e1cb;color:#101720}
+main{width:min(96vw,117vh,1450px);aspect-ratio:16/9;position:relative;margin:auto;background:black;overflow:hidden}
+video,img{position:absolute;width:100%;height:100%;inset:0;object-fit:fill;transform-origin:0 0}
+#tag{position:absolute;left:10px;top:10px;padding:5px 12px;background:#112d;border-radius:4px}
+input{flex:1;min-width:105px;accent-color:#a3e1cb}output{font-variant-numeric:tabular-nums}
+a{color:#a3e1cb;margin-right:1em}p{color:#c8d4df;margin:5px 0}
+</style>
+<header><h1>London E5 · 85% · 25 fps</h1><div id="choices"></div></header>
+<main>
+<video id="base" preload="auto" playsinline src="../v9/motion/London-E5-V9E.mp4"></video>
+<video id="trial" muted playsinline preload="auto"></video>
+<img id="photo" alt="Generated photographic reference" src="../reference/London-E5-target.png" hidden>
+<span id="tag"></span></main>
+<nav><button id="play">Play</button><input aria-label="Frame" type="range" id="bar" min="0" max="749" value="0"><output id="count"></output>
+<button id="slow">½ speed</button><select id="zoom" aria-label="Magnification"><option>Scene</option><option>Head</option><option>Shoulder</option><option>Knit and mic</option><option>Terrace</option></select></nav>
+<nav id="marks"><button id="baseline">V9E</button><button id="reference">Photo · 4.8 s</button></nav>
+<p id="hint">Hold B to see V9E. Photo pauses both videos at the matching frame. Press Space to play or pause, and use the arrows to step one frame.</p>
+<footer><a href="Comparison.mp4">Six-way video</a><a href="Presenter.mp4">V9E and V11E close-up</a><a id="still" href="compare-V11E.jpg">Matched crops</a><a href="edges.jpg">Edge checks</a><a href="blind.html">Blind viewer test</a></footer>
+<script>
+const el=k=>document.getElementById(k),b=el('base'),v=el('trial'),photo=el('photo'),both=[b,v]
+let name='',view='trial',waiting=false
+const current=()=>Math.min(749,Math.floor(b.currentTime*25+.0001))
+function show(mode){
+ view=mode;photo.hidden=mode!=='photo';v.hidden=mode==='base'
+ el('tag').textContent=mode==='photo'?'Photographic reference':mode==='base'?'V9E':name
+ el('reference').setAttribute('aria-pressed',mode==='photo');el('baseline').setAttribute('aria-pressed',mode==='base')
+ for(let btn of el('choices').children)btn.setAttribute('aria-pressed',mode==='trial'&&btn.dataset.name===name)
+}
+function pause(){both.forEach(x=>x.pause());el('play').textContent='Play'}
+function seek(i){for(let x of both)x.currentTime=(Math.max(0,Math.min(749,i))+.1)/25}
+function choose(key){
+ if(key!==name){pause();name=key;waiting=true;v.src='motion/London-E5-'+key+'.mp4';el('still').href='compare-'+key+'.jpg'}
+ show('trial')
+}
+v.onloadedmetadata=()=>{v.currentTime=b.currentTime;v.playbackRate=b.playbackRate;waiting=false}
+function toggle(){
+ if(view==='photo')show('trial')
+ if(!b.paused)return pause()
+ if(b.ended)seek(0)
+ el('play').textContent='Pause'
+ Promise.all(both.map(x=>x.play())).catch(()=>{pause();el('hint').textContent='Playback interrupted. Press Play to retry or open the six-way video.'})
+}
+for(let [key,title] of Object.entries({V11A:'Focus',V11B:'Fabric',V11C:'Edges',V11D:'Light',V11E:'Combined'})){
+ let btn=document.createElement('button');btn.textContent=key+' · '+title;btn.dataset.name=key;btn.onclick=()=>choose(key);el('choices').append(btn)
+}
+choose('V11E')
+el('baseline').onclick=()=>show(view==='base'?'trial':'base')
+el('reference').onclick=()=>{pause();seek(120);show(view==='photo'?'trial':'photo')}
+el('play').onclick=toggle;b.onended=pause
+el('slow').onclick=()=>{let rate=b.playbackRate===1?.5:1;both.forEach(x=>x.playbackRate=rate);el('slow').setAttribute('aria-pressed',rate===.5)}
+el('zoom').onchange=()=>{let [z,x,y]=[[1,0,0],[2.7,975,173],[3,1235,438],[2,855,540],[2,0,300]][el('zoom').selectedIndex]
+ for(let obj of [...both,photo])obj.style.transform='scale('+z+') translate('+(-x/19.2)+'%,'+(-y/10.8)+'%)'}
+function jump(i){pause();if(view==='photo')show('trial');seek(i)}
+el('bar').oninput=e=>jump(+e.target.value)
+for(let t of [0,4.8,10,12.44,16,18.72,22.4,26.72]){let btn=document.createElement('button');btn.textContent=t+' s';btn.onclick=()=>jump(Math.round(t*25));el('marks').append(btn)}
+function tick(){el('bar').value=current();el('count').textContent=(current()/25).toFixed(2)+' s · '+current()
+ if(!waiting&&!v.seeking&&!v.ended&&Math.abs(v.currentTime-b.currentTime)>.045)v.currentTime=b.currentTime
+ requestAnimationFrame(tick)}
+tick()
+let old=null
+document.onkeydown=e=>{
+ if(e.code==='KeyB'&&!e.repeat){old=view;show('base')}
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggle()}
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();jump(current()+(e.key==='ArrowLeft'?-1:1))}
+}
+function restore(){if(old){show(old);old=null}}
+document.onkeyup=e=>{if(e.code==='KeyB')restore()};window.onblur=restore
+</script></html>

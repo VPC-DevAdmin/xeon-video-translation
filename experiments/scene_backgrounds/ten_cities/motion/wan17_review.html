@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Budapest • Wan 17 stills</title>
+<style>
+:root{color-scheme:dark;--paper:#111518;--line:#354148;--text:#edf0f1;--muted:#a7b4bd;--gold:#ffd18a;--green:#99dfc6}
+*{box-sizing:border-box} body{margin:0 auto;max-width:2100px;padding:24px 3vw 60px;background:var(--paper);font:15px/1.5 system-ui;color:var(--text)}
+header,nav,.bar,.tabs{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}h1{font-size:clamp(25px,3vw,39px);line-height:1.2;letter-spacing:-.045em;margin:.2em 0 .5em}
+h2{font-weight:560;letter-spacing:-.025em;margin:26px 0 6px}small,.tag{color:var(--gold);font-size:12px;letter-spacing:.15em;font-weight:650;text-transform:uppercase}a{color:var(--green);text-decoration:none}p{margin:4px 0 12px;color:var(--muted)}nav{border-block:1px solid var(--line);padding:12px 0;margin:0 0 15px}
+.tabs{gap:4px;justify-content:flex-start}button,select,input{cursor:pointer;background:#1d262c;color:var(--text);border:1px solid #394650;font:inherit;font-size:14px;padding:6px 11px;border-radius:6px}button.sel{color:#142023;background:var(--green);border-color:var(--green);font-weight:640}button:hover{border-color:var(--green)}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+figcaption{padding:7px 12px;font-weight:570;color:var(--text);background:#222c32;display:flex;justify-content:space-between}figcaption span{color:var(--muted);font-weight:400;font-size:13px}
+figure{margin:0} .wide,.crop{display:block;position:relative;overflow:hidden;aspect-ratio:16/9}.crop{margin-top:6px;aspect-ratio:1.9}
+img{position:absolute;width:100%;height:100%;left:0;top:0;display:block}.crop img{max-width:none}
+#story{font-size:16px;color:#d1dbe0;margin:0 0 12px;max-width:1130px}#story b{color:var(--gold)}.bar{margin:13px 0 7px}.bar span{color:var(--muted);font-size:13px}
+#note{padding:12px;border-bottom:1px solid var(--line);background:#192127;margin:8px 0 15px;color:#dbe4e8;font-variant-numeric:tabular-nums}
+table{font-size:14px;min-width:810px;width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:right}td,th{padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap}td:first-child,th:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{position:sticky;top:0;background:#263137;font-weight:600}td:nth-child(6){font-weight:680}tr:hover{background:#202c31;cursor:pointer} .in{color:var(--green)}.out{color:var(--gold)}#table{overflow:auto;max-height:600px}
+.info{color:var(--muted);max-width:1030px}summary{cursor:pointer;color:var(--green)}#focus{color:var(--gold);font-size:14px}.summary{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+@media(max-width:800px){body{padding:15px}figcaption span{display:none}.grid{gap:3px}figcaption{padding:6px;font-size:12px}#story{font-size:14px}button,select{padding:5px 7px}}
+</style>
+<header><div><small>Budapest &nbsp; / &nbsp; English source &nbsp; / &nbsp; 100% scale</small><h1>Wan 17 &nbsp;·&nbsp; Matched stills</h1></div><div><a href="targets.csv">160 targets ↓</a> &nbsp; <a href="measurements.csv">All samples ↓</a> &nbsp; <a href="audit.json">Render checks</a></div></header>
+<nav><div class="tabs" id="versions"></div><div class="tabs" id="frames"></div></nav>
+<section id="comparison">
+<div id="story"></div><div class="grid" id="columns"></div>
+<div class="bar"><div class="tabs" id="crops"></div><span>Open any image for original size</span></div>
+<div class="bar"><span id="focus"></span><label>Left panel &nbsp;<select id="baseline"><option>16Mix</option><option>16A</option></select></label></div>
+<div id="note"></div></section>
+<div class="summary"><h2>Target register</h2><p id="score"></p></div>
+<p>Values are medians of the listed frames. Select a row to inspect its location in all three images. The crop is fixed across versions and follows the speaker between poses.</p>
+<div class="bar"><div class="tabs"><select id="group"><option>All areas</option></select><select id="filter"><option>All checks</option><option>Outside range</option><option>Newly within range</option><option>Newly outside range</option></select></div><span><span class="in" style="color:var(--green)">●</span> Within range &nbsp; <span class="out" style="color:var(--gold)">●</span> Outside range</span></div>
+<div id="table"><table><thead></thead><tbody></tbody></table></div>
+<h2>How to read the study</h2>
+<div class="info">16Mix is the comparison control. 16A supplies the shared hillside grade and the 15Mix facial treatment. Switch the left panel to 16A to isolate each change. All seven candidates use the recorded presenter with the same source timing, scale, placement, camera path and tram. Frame 36 includes the tram, 192 shows the open river and 300 shows the gesture. The three AI photographic interpretations vary in anatomy, exposure and lettering. Only the production ranges guide the comparison. No reference pixels enter the renders.</div>
+<br><details><summary>Measurement method and limits</summary><p>Every image is area-resampled to 1600 × 900 for analysis. Regions follow the original 1080p register. Y is grayscale intensity from 0 to 255. P99 measures the bright tail. Fine is the standard deviation of Y minus a 1 px Gaussian low-pass. Mid uses the difference between 1 and 4 px low-pass results. Warm % counts red minus blue over 24 with Y above 125. The separate sleeve check measures the horizontal 10–90% brightness transition between iron bars in equivalent 1080p pixels. Camera noise, local contrast and texture all affect these measurements. The ranges are correlated diagnostics, not a probability of passing human review. Motion, flicker, audio and speech timing require playback.</p></details>
+<script src="data.js"></script><script src="findings.js"></script>
+<script>
+const el=id=>document.getElementById(id), versions=['17A','17B','17C','17D','17E','17F','17Mix'], frames=[36,192,300], titles=['Edge','Wool','Face & hands','Architecture','River','Detail','Combined'];
+const views={Face:[913,269,734],Sleeve:[1336,673,425],Shoulders:[896,505,940],Hands:[922,880,800],Palace:[367,166,720],Bridge:[1510,335,800],River:[345,583,677],Tram:[1510,477,820],Hair:[909,156,440],Knit:[722,611,419]};
+const defaults=['Sleeve','Shoulders','Face','Palace','River','Hair','Face'];
+let variant='17Mix', frame=192, view='Face', region=null;
+let left=()=>el('baseline').value;
+function buttons(id,items,labels,action){el(id).replaceChildren(...items.map((k,i)=>{let b=document.createElement('button');b.textContent=labels[i];b.dataset.key=k;b.onclick=()=>action(k);return b}))}
+buttons('versions',versions,versions.map((v,i)=>v+' · '+titles[i]),v=>{variant=v;region=null;view=defaults[versions.indexOf(v)];draw()})
+buttons('frames',frames,['1.50 s','8.00 s','12.50 s'],n=>{frame=n;if(region&&!study.regions[n][region.patch])region=null;draw()})
+buttons('crops',Object.keys(views),Object.keys(views),k=>{view=k;region=null;if(k==='Tram')frame=36;if(['Bridge','River'].includes(k)&&frame===36)frame=192;draw()})
+for(const g of new Set(study.rows.map(r=>r.group)))el('group').add(new Option(g,g));
+for(const k of ['group','filter'])el(k).onchange=table;el('baseline').onchange=draw;
+const inside=(r,v)=>r[v]>=r.low&&r[v]<=r.high;
+function table(){
+const b=left(),v=variant;
+let counts=[b,v].map(t=>study.rows.filter(r=>inside(r,t)).length);
+el('score').textContent=b+'   '+counts[0]+' / 160     ·     '+v+'   '+counts[1]+' / 160 within range';
+document.querySelector('thead').innerHTML='<tr>'+['Patch','Measure','Frames','Range',b,v,'AI photo','Change'].map(l=>'<th>'+l+'</th>').join('')+'</tr>';
+const rows=study.rows.filter(r=>(!el('group').selectedIndex||el('group').value===r.group)&&[true,!inside(r,v),inside(r,v)&&!inside(r,b),!inside(r,v)&&inside(r,b)][el('filter').selectedIndex]);
+document.querySelector('tbody').replaceChildren(...rows.map(r=>{let t=document.createElement('tr');t.title=r.note;
+t.innerHTML='<td>'+r.patch+'</td><td>'+r.metric+'</td><td>'+r.frames+'</td><td>'+r.low+' – '+r.high+'</td>'+[b,v,'Ref'].map(k=>'<td class="'+(k==='Ref'?'':inside(r,k)?'in':'out')+'">'+r[k].toFixed(3)+'</td>').join('')+'<td>'+(r[v]-r[b]).toFixed(3)+'</td>';
+t.onclick=()=>{region=r;if(!study.regions[frame][r.patch])frame=+r.frames.split(',')[0];draw();el('comparison').scrollIntoView()};return t}))
+}
+function draw(){
+const b=left(),v=variant;
+for(const [id,sel] of [['versions',v],['frames',frame],['crops',region?'':view]]) for(const btn of el(id).children)btn.classList.toggle('sel',btn.dataset.key==sel);
+let [cx,cy,w]=views[view];
+if(region){let [x,y,a,h]=study.regions[frame][region.patch];cx=x+a/2;cy=y+h/2;w=Math.max(300,a*1.4,h*2.5)}
+const h=w/1.9,x=Math.min(Math.max(0,cx-w/2),1920-w),y=Math.min(Math.max(0,cy-h/2),1080-h);
+el('story').innerHTML='<b>'+v+' &nbsp; / &nbsp; '+titles[versions.indexOf(v)]+'</b> &nbsp; '+findings[v];
+el('columns').innerHTML=[b,v,'Ref'].map((k,i)=>{
+let file=k+'-'+frame+'.png',style='width:'+192000/w+'%;height:'+108000/h+'%;left:'+(-100*x/w)+'%;top:'+(-100*y/h)+'%';
+return '<figure><figcaption>'+(k==='Ref'?'AI photo':k)+'<span>'+[b==='16Mix'?'Control':'Common parent', (frame/24).toFixed(2)+' s · Frame '+frame,'Generated reference'][i]+'</span></figcaption><a class="wide" href="'+file+'"><img alt="'+k+'" src="'+file+'"></a><a class="crop" href="'+file+'"><img style="'+style+'" alt="'+k+' detail" src="'+file+'"></a></figure>'}).join('');
+el('focus').textContent=(region?region.patch+' · '+region.metric:view)+'   /   '+(frame/24).toFixed(2)+' seconds';
+const keys={Face:['Forehead','Y'],Hands:['Hand L','Y'],Hair:['Crown','fine'],Knit:['Knit','fine'],Shoulders:['Shoulder L','Y'],Palace:['Palace','P99'],River:['Upper path','warm%'],Bridge:['Near tower','Y'],Tram:['Windows','Y']};
+const selected=region||study.rows.find(r=>r.patch===keys[view]?.[0]&&r.metric===keys[view]?.[1]&&study.regions[frame][r.patch]);
+const values=region?[b,v,'Ref'].map(k=>study.samples[frame][k][region.patch][region.metric]):[b,v,'Ref'].map(k=>study.edges[frame][k].px);
+el('note').textContent=(region?region.note:'Right sleeve transition across the visible gap between rails. Aim for 4–5 px at rest and up to 6 px in a gesture.')+'     '+[b,v,'AI photo'].map((k,i)=>k+'  '+values[i].toFixed(2)+(region?'':' px')).join('     ·     ');
+if(selected){
+const d=selected, vals=[b,v,'Ref'].map(k=>study.samples[frame][k][d.patch][d.metric]);
+el('note').textContent=d.patch+' · '+d.metric+'  /  '+[b,v,'AI photo'].map((k,i)=>k+'  '+vals[i].toFixed(2)).join('    ·    ')+'    /    Median target '+d.low+' – '+d.high+'   ·   '+d.note;
+}else if(!region&&view!=='Sleeve'){el('note').textContent='This area is occluded or out of frame. Select another time to see the measurements.'}
+table();history.replaceState(null,'','#'+[v,frame,view].join('/'))
+}
+function route(){const [v,n,k]=location.hash.slice(1).split('/');if(versions.includes(v))variant=v;if(frames.includes(+n))frame=+n;view=Object.hasOwn(views,k)?k:defaults[versions.indexOf(variant)];region=null;draw()}
+window.onhashchange=route;route()
+</script></html>

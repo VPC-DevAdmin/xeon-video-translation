@@ -1,0 +1,31 @@
+"""Replace only the bird regions in the finished presenter shot."""
+import numpy as np,cv2 as cv,subprocess as sp
+cv.setNumThreads(4)
+import sys;sys.path.append("v5")
+
+original='v5/original.mp4'
+reader=sp.Popen(['ffmpeg','-v','error','-i',original,'-pix_fmt','bgr24','-f','rawvideo','-'],stdout=sp.PIPE)
+writer=sp.Popen(('ffmpeg -v error -y -f rawvideo -pix_fmt bgr24 -s 1920x1080 -r 25 -i - -i '+original+' -map 0:v -map 1:a -vf scale=out_color_matrix=bt709 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -pix_fmt yuv420p -crf 14 -preset fast -movflags +faststart -c:a copy v6/London-E5-V6.mp4').split(),stdin=sp.PIPE)
+new=cv.VideoCapture('v6/bg.mp4')
+gain=np.loadtxt('v6/gain.txt')
+rng=np.random.default_rng(25)
+for i in range(375):
+    f=np.frombuffer(reader.stdout.read(1080*1920*3),np.uint8).reshape(1080,1920,3).copy()
+    ok,b=new.read();assert ok
+    if i>=40:
+        # Cover both the new flight corridor and all old actor locations.
+        sl=np.s_[85:1070,:928]
+        r=f[sl]
+        yy,xx=np.ogrid[85:1070,:928]
+        d=np.minimum(np.minimum(yy-85,1070-yy),928-xx)
+        m=np.clip(d.astype('f')/32,0,1)[...,None]*min(1,(i-40)/12)
+        z=(b[sl].astype('f')/255)**2.2
+        w=np.clip((470-yy.astype('f'))/290+1,0,1)[...,None]
+        w=w*w*(3-2*w)
+        z=cv.GaussianBlur(z,(0,0),1.26)*(1-w)+cv.GaussianBlur(z,(0,0),1.85)*w
+        z=.68*z+.32*cv.GaussianBlur(z,(0,0),.84)
+        z=(z*gain[i])**(1/2.2)*255+rng.normal(0,1.95,m.shape)
+        r[:]=np.clip(r*(1-m)+m*z+.5,0,255)
+    writer.stdin.write(f.tobytes())
+writer.stdin.close()
+assert writer.wait()==reader.wait()==0

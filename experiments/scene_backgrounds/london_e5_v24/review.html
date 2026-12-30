@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>London E5 • V24 screening</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1550px;padding:2.7vw;font:16px/1.45 system-ui;color:#eef2f2;background:#10161e}
+h1{font-weight:500;font-size:clamp(23px,3vw,36px);letter-spacing:-.04em;margin:4px 0 14px}
+small{letter-spacing:.16em;color:#9eb5bd;font-size:12px}nav,footer{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+button{font:inherit;cursor:pointer;border:1px solid #455262;padding:7px 13px;border-radius:5px;background:#18232e;color:inherit}
+button:hover{background:#32485a}button[aria-pressed=true]{background:#b9efdd;color:#0c362d;border-color:#b9efdd}
+video,img{width:100%;max-height:70vh;background:#070b10;object-fit:contain}img{max-height:none}
+a{color:#aae2d9;text-underline-offset:4px;margin-right:15px}p{color:#c2d0da;margin:12px 0}#note{max-width:1000px}strong{font-weight:600;color:white}
+</style>
+<header><small>LONDON E5 &nbsp; / &nbsp; ORIGINAL ENGLISH &nbsp; / &nbsp; 85% &nbsp; / &nbsp; 24 FPS</small><h1>Parth at Tower Bridge</h1></header>
+<nav id="cuts" aria-label="Treatment"></nav><nav id="modes" aria-label="View"></nav>
+<video controls playsinline preload="metadata" id="screen"></video><img hidden id="proof" alt="Synchronized still with V23I on left, trial in middle and AI reference on right">
+<nav id="jumps" aria-label="Jump to a time"></nav><p id="note"></p>
+<p id="guide">The left and center videos share a timecode. The AI reference is a still with a different expression. Comparison audio follows the selected treatment. Use the full clip to judge grain.</p>
+<footer><a id="full">Open full clip</a><a id="still">Open still comparison</a><a href="../v23/V23I-English.mp4">V23I control</a><a href="../reference/London-E5-target.png">AI reference</a><a href="V24Mix-Quiet-English.mp4">Mix with V23I audio</a><a href="summary.json">Measurements</a></footer>
+<script>
+const choices={
+ V24Mix:['Mix · Combined','All six changes. Check the hairline, cheek, brickwork and moving hand shadow. The final leaf still crosses the sleeve.'],
+ V24A:['A · Hair and sleeves','The purple hairline is reduced. The sleeve change is small and the lanyard retains its color.'],
+ V24B:['B · Badge','Watch the lower half of the badge as the fingers open at 5.67 seconds. The hard shadow remains visible.'],
+ V24C:['C · Cheek','Compare the image-right cheek during speech at 4.21 seconds. Reduced restoration leaves the original expression intact.'],
+ V24D:['D · Brickwork','Inspect the drainpipe and the wall below the steel. Mortar is more coherent, though regular beside the old brickwork.'],
+ V24E:['E · Leaves','Follow the first two leaves in the wide view. The close view shows the unchanged elbow pass near 12 seconds.'],
+ V24F:['F · Sound','Identical video. Switch between V23I playback and Full clip during speech pauses to audition the 3 dB ambience lift.']
+};
+const el=id=>document.getElementById(id), player=el('screen'), proof=el('proof')
+let cut='V24Mix', mode='Compare', position=0, resume=false
+function buttons(id, names, select){
+ for(const [key,label] of names){const b=document.createElement('button'); b.textContent=label;b.dataset.key=key;b.onclick=()=>select(key);el(id).appendChild(b)}
+}
+function show(name,view){
+ if(!player.hidden&&player.readyState){position=player.ended?0:player.currentTime;resume=!player.paused}
+ player.pause();cut=name;mode=view
+ for (const b of document.querySelectorAll('button')) b.setAttribute('aria-pressed',String([cut,mode].includes(b.dataset.key)))
+ el('note').textContent=mode==='V23I'?'V23I control. Choose Full clip to return to the selected treatment.':choices[cut][1];el('full').href=cut+'-English.mp4';el('still').href=cut+'-comparison.png'
+ player.hidden=mode==='Still';proof.hidden=!player.hidden
+ if(player.hidden){proof.src=el('still').href;resume=false;return}
+ player.onloadedmetadata=()=>{player.currentTime=position;if(resume)player.play().catch(()=>{})}
+ player.src=mode==='Compare'?cut+'-comparison.mp4':mode==='V23I'?'../v23/V23I-English.mp4':el('full').href
+}
+buttons('cuts',Object.entries(choices).map(([k,v])=>[k,v[0]]),k=>show(k,mode==='V23I'?'Full':mode))
+buttons('modes',[['Compare','Three-way motion'],['Full','Full clip'],['V23I','V23I playback'],['Still','Matched stills']],k=>show(cut,k))
+for(const [t,name] of [[1.85,'First leaf'],[4.21,'Skin'],[5.67,'Badge'],[7.42,'Takeoff'],[11.96,'Elbow']]){
+ const jump=document.createElement('button');jump.textContent=name+' · '+t+'s';jump.onclick=()=>{if(mode==='Still')show(cut,'Compare');position=t;player.currentTime=t};el('jumps').appendChild(jump)
+}
+show(cut,mode)
+</script></html>

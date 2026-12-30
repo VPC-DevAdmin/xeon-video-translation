@@ -19,7 +19,7 @@ def db(a):
     return 20 * np.log10(max(1e-10, rms(a)))
 
 
-def terrace(gusts):
+def terrace(gusts, *, departures=None):
     # Diffuse distant road and air, with a more directional river to the left.
     rng = np.random.default_rng(1744)
     t = np.arange(N) / RATE
@@ -56,12 +56,13 @@ def terrace(gusts):
         car = 0.43 * noise(116, 490) + 0.17 * noise(760, 3100) + 0.13 * motor
         bed += (envelope * car)[:, None] * np.sqrt(np.column_stack([1 - pan, 1 + pan]))
     # Original V7b toe-off frames. Rapid, asymmetric air pulses recede with each bird.
-    for frame, pan, period, level in [
+    original = [
         (230, -0.13, 0.144, 0.52),
         (236, -0.34, 0.132, 0.87),
         (241, -0.04, 0.152, 0.98),
         (244, 0.72, 0.141, 0.68),
-    ]:
+    ]
+    for frame, pan, period, level in (original if departures is None else departures):
         for j in range(6):
             first = round((frame / 25 + period * j + rng.uniform(0.004, 0.017)) * RATE)
             n = int(RATE * 0.106)

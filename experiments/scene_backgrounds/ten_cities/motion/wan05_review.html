@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang=en>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<title>Budapest · Wan 05 review</title>
+<style>
+*{box-sizing:border-box}body{background:#101418;color:#eaf0f6;margin:0;font:15px/1.45 system-ui}
+main{width:min(96vw,1500px);margin:2vh auto 5vh}header,nav,section,footer{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:clamp(20px,2vw,28px);letter-spacing:-.03em;margin:0}small,footer{color:#abbcc9;font-size:14px}
+nav{margin:16px 0}button,a{font:inherit;color:inherit;cursor:pointer}button{background:#212930;border:1px solid #3a444d;border-radius:6px;padding:7px 12px}
+button:hover{background:#374047}button[aria-pressed=true]{background:#f4c575;color:#11171f;border-color:#f4c575}button:focus-visible{outline:2px solid #77d9e3}
+video{display:block;background:black;width:100%;height:auto;max-height:65vh;object-fit:contain}section{justify-content:space-between;padding:10px 0}
+p{margin:5px 0}#note{max-width:75ch}footer{border-top:1px solid #3a444d;margin-top:12px;padding:12px 0;justify-content:space-between}
+#clock{font-variant-numeric:tabular-nums;color:#f4c575}a{color:#9acfee}
+</style>
+<main>
+<header><h1>Budapest &nbsp; / &nbsp; Wan 05</h1><small>English · 100% · 1920 × 1080 masters · 24 fps</small></header>
+<nav id=variants aria-label=Candidate></nav>
+<video id=player controls playsinline preload=auto></video>
+<section><div id=views></div><span id=clock></span></section>
+<p id=note></p>
+<nav id=positions aria-label="Playback positions"></nav>
+<footer><span>Side by side shows Wan 03 on the left and plays the candidate audio. Switch views at the same timestamp.</span>
+<a id=direct>Open current video</a></footer>
+</main>
+<script>
+const get=id=>document.getElementById(id), v=get("player");
+const studies={
+ Mix:["Combined","Tram sound, metal, stone, glass and the 05F skyline. The additional 05G car is excluded."],
+ A:["Sound","Compare with Wan 03 from the start. Listen for the rolling sound fading after the cab leaves."],
+ B:["Ironwork","Watch the top of the rail and the two post collars as the lit windows pass."],
+ C:["Shadows","Follow the strip under the wheels and the top of the stone ledge as the rear cab moves right."],
+ D:["Glass","Watch the reflections on the windows move against the passengers and vertical frames."],
+ E:["Steady lights","Watch the four windows above and left of Parth. The bridge traffic and water still move."],
+ F:["Depth","Compare the ridge, castle, dark trees and bridge once the tram clears."],
+ G:["Quay","Watch the far bank under the castle around 8–12 seconds. A small light travels left through gaps."]};
+let key="Mix",mode="Side by side",pending=0;
+function group(where,items,callback){
+ const div=get(where);
+ for(const [id,name] of items){
+  const b=document.createElement("button");b.textContent=name;b.dataset.id=id;
+  b.onclick=()=>callback(id);div.append(b,document.createTextNode(" "));
+ }
+}
+function change(){
+ const idx=++pending, at=v.currentTime||0, playing=!v.paused&&!v.ended, rate=v.playbackRate;
+ const paths={"Side by side":"Wan03-vs-05"+key+".mp4","Candidate":"Budapest-05"+key+"-English.mp4","Wan 03":"../wan-b-03/Budapest-Wan03-English-15s.mp4","All nine":"All-variants.mp4","Close-ups":"Details.mp4","Changes ×8":"Changes.mp4"};
+ const notes={"All nine":"Full 15-second comparison with 05Mix audio.","Close-ups":"Tram details through 3.5 seconds, then four city views. Audio from 05Mix.","Changes ×8":"The right panels amplify pixel differences eightfold around gray. Encoding noise is also amplified. Audio from 05Mix."};
+ get("note").textContent=notes[mode]||studies[key][1];
+ for(const b of document.querySelectorAll("#variants button, #views button"))b.setAttribute("aria-pressed",b.dataset.id===mode||b.dataset.id===key);
+ get("direct").href=paths[mode];v.pause();v.src=paths[mode];
+ v.onloadedmetadata=()=>{if(idx!==pending)return;v.currentTime=at>=14.995?0:at;v.playbackRate=rate;if(playing)v.play().catch(()=>{})};
+}
+group("variants",Object.entries(studies).map(([id,s])=>[id,"05"+id+" · "+s[0]]),id=>{key=id;if(mode!=="Candidate")mode="Side by side";change()});
+group("views",["Side by side","Candidate","Wan 03","All nine","Close-ups","Changes ×8"].map(x=>[x,x]),id=>{mode=id;change()});
+group("positions",[[0,"Start"],[.5,"Broadside"],[1.6,"Rear cab"],[3.5,"Clear"],[8.5,"Quay"],[11.15,"Hillside"],[14,"End view"],[-1,"Half speed"],[-2,"Normal speed"]],t=>{if(t<0)v.playbackRate=t===-1?.5:1;else v.currentTime=t});
+v.ontimeupdate=()=>get("clock").textContent=v.currentTime.toFixed(2)+" s   /   15 s";change();
+</script>
+</html>

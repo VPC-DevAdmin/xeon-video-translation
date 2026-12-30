@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Budapest | Wan 17 motion review</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{font:16px/1.45 system-ui;margin:0 auto;padding:2.4vw 3.4vw 50px;max-width:1590px;background:#111719;color:#eff3f4;color-scheme:dark}h1{font-size:clamp(24px,3vw,38px);margin:4px 0 15px;letter-spacing:-.04em}.eyebrow{color:#b0dacc;font-size:12px;letter-spacing:.14em;font-weight:650}nav,.tools,header,.bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}header,.bar{justify-content:space-between}button,a,select{font:inherit}button,select{background:#1d2629;border:1px solid #344447;color:#edf0f2;border-radius:6px;padding:7px 13px;cursor:pointer;font-size:14px}button:hover{border-color:#8edbc3}button[aria-pressed=true]{background:#a5e1ce;color:#0b2620;font-weight:650}a{color:#a5e1ce;text-decoration:none}video{display:block;width:100%;max-height:64vh;background:#060809;margin:14px auto 12px;object-fit:contain}output{color:#ffc67b;font-variant-numeric:tabular-nums}p,li{color:#c1cdd0}b{color:white}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px}article{padding:14px 18px;border-top:2px solid #45665e;background:#192124}article p{font-size:15px;margin:6px 0 0}small{color:#a8b8bb}summary{color:#a5e1ce;cursor:pointer}details{margin:20px 0}#jump{margin-top:13px}#cue{margin-top:6px}#direct{font-size:14px}@media(max-width:760px){.summary{grid-template-columns:1fr}body{font-size:14px}}
+</style>
+<header><div><div class="eyebrow">BUDAPEST &nbsp; / &nbsp; ORIGINAL ENGLISH &nbsp; / &nbsp; PARTH 100%</div><h1>Wan 17Mix motion review</h1></div><a id="direct" href="../Budapest-17Mix-English.mp4">Open current video ↗</a></header>
+<div class="bar"><nav id="switch"></nav><output id="time">0.00 s / 15.00 s</output></div>
+<video controls playsinline preload="auto" src="../Budapest-17Mix-English.mp4" id="clip" poster="../study/17Mix-36.png"></video>
+<div class="bar"><div class="tools"><button id="back">−1 frame</button><button id="forth">+1 frame</button><select aria-label="Speed" id="rate"><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1" selected>Normal speed</option></select><label><input type="checkbox" id="loop"> Loop clip</label></div><small>Switch views at the same moment. In comparisons, 16Mix is on the left.</small></div>
+<nav id="jump"></nav><p id="cue">Watch the whole clip first. Compare the edge of the dark sweater as the bright tram clears, then check the reflected light between the posts.</p>
+<section class="summary">
+<article><b>Sweater · more texture</b><p>Median knit detail rises from 3.29 to 3.83. Frame-to-frame detail changes are larger around 6.3 and 10.5 seconds. The weave follows the fabric through the wide gesture.</p></article>
+<article><b>Edges · less haze</b><p>Measured across the slope of each sleeve, the transition falls from 6.5 to 5.0 px at image left and 6.7 to 4.5 at right. The left edge stays a little softer.</p></article>
+<article><b>Water · stronger reflections</b><p>The lit left gap gains 48% more frame-to-frame change while the rail stays steady. The warm reflection below the rail sometimes spreads wider than intended.</p></article>
+</section>
+<details><summary>Measurement notes and data</summary>
+<p>All 360 frames were decoded from each 1080p master. The three reference timestamps matched the prior study PNGs pixel for pixel. The original English audio stream is identical across all views. Close-ups and side-by-side videos are re-encoded for viewing. Measurements use the masters.</p>
+<p>Knit detail is the standard deviation of the 1 px high-pass residual at the earlier study’s 1600 × 900 analysis size. Adjacent texture correlation uses the same optical flow from 16Mix for both clips. Fine detail includes grain and cannot independently prove flicker.</p>
+<p>River and rail sampling begins at 3.25 seconds after the tram clears. After correcting for camera movement, each patch is compared to its previous frame using mean absolute luma change. The warm-pixel rule uses red minus blue over 24 and luma over 125 at delivery resolution. Sleeve widths are 10–90% image transitions measured in 1080p pixels, with near fence pickets excluded. A fitted curve corrects for oblique angles. There are 248 paired frames on the left and 265 on the right. Summary arrays give the 5th percentile, median and 95th percentile. Entries ending in “largest” give time and magnitude.</p>
+<a href="temporal.json">Summary data</a> · <a href="16Mix.csv">16Mix frame log</a> · <a href="17Mix.csv">17Mix frame log</a> · <a href="../study/index.html">Photographic still study</a></details>
+<script>
+const $=id=>document.getElementById(id),v=$('clip');
+const files={'17Mix':'../Budapest-17Mix-English.mp4','16Mix':'../../wan-b-16/Budapest-16Mix-English.mp4','Side by side':'Side-by-side.mp4','Knit & edges':'Detail.mp4','River & edges 2×':'Water-and-edges.mp4'};
+let active='17Mix';
+function show(k){for(const b of $('switch').children)b.setAttribute('aria-pressed',b.textContent===k)}
+for(const [k,url] of Object.entries(files)){const b=document.createElement('button');b.textContent=k;b.onclick=()=>{if(active===k)return;let at=v.currentTime,playing=!v.paused;v.pause();active=k;show(k);v.removeAttribute('poster');v.onloadedmetadata=()=>{v.currentTime=Math.min(at,359/24);v.playbackRate=+$('rate').value;if(playing)v.play().catch(()=>{})};v.src=url;$('direct').href=url};$('switch').append(b)}
+show(active);
+function seek(t){v.currentTime=Math.min(359/24,Math.max(0,t))}
+for(const [label,t,info] of [
+['Tram exit',1.7,'Watch the bright cab pass the right sleeve and reveal the bridge.'],
+['Sleeve motion',6,'Check the image-left elbow as his hands rise. The weave briefly loses contrast near 6.3 s.'],
+['Knit',10.15,'Watch the chest in the native crop through 10.6 s. Fine texture varies slightly in both versions.'],
+['Reflection peak',10.8,'Look at the warm column between the left posts around 11.1 s. The ironwork should stay still.'],
+['Wide gesture',12,'Check the silhouette and weave during the open-hand gesture around 12.5 s.']]){
+const b=document.createElement('button');b.textContent=t+'s · '+label;b.onclick=()=>{seek(t);$('cue').textContent=info};$('jump').append(b)}
+function step(d){v.pause();seek((Math.floor(v.currentTime*24+.001)+d+.01)/24)}
+$('back').onclick=()=>step(-1);$('forth').onclick=()=>step(1);$('rate').onchange=()=>v.playbackRate=+$('rate').value;$('loop').onchange=()=>v.loop=$('loop').checked;
+v.ontimeupdate=()=>{$('time').value=v.currentTime.toFixed(2)+' s / 15.00 s'};v.onerror=()=>{$('cue').textContent='Use the Open current video link to play the MP4 in your desktop player.'}
+</script></html>

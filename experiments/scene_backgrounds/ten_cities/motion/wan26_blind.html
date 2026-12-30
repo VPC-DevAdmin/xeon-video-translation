@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budapest · Blind grain test</title>
+<style>
+*{box-sizing:border-box}
+body{background:#101418;color:#f3f4f1;font:15px/1.45 -apple-system,system-ui,sans-serif;margin:0}
+main{margin:auto;max-width:1980px;padding:18px 2.5vw}
+header,nav,footer,section{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+header{justify-content:space-between;margin-bottom:14px}
+h1{font-size:21px;letter-spacing:-.5px;margin:0}
+small,p{font-size:14px;color:#b0bcc5;margin:0}
+nav{margin-bottom:10px}
+button,a{font:inherit;font-weight:550;cursor:pointer;background:#202830;color:#e3edf1;border:1px solid #3a444d;border-radius:7px;padding:7px 15px;text-decoration:none}
+button:hover,a:hover{background:#32404a}
+button:focus-visible,a:focus-visible{outline:2px solid white}
+button[aria-pressed=true]{color:#101418;background:#9ce5d2;border-color:#b6f7df}
+#view{max-width:min(1920px,calc((100vh - 247px)*16/9));margin:auto;background:#06090c;aspect-ratio:16/9;position:relative}
+video{width:100%;height:100%;display:block}
+section{margin-top:12px}
+input{flex:1;min-width:110px;accent-color:#9ce5d2}
+output{font-variant-numeric:tabular-nums;min-width:85px;text-align:right}
+footer{margin-top:14px}
+#source,footer a:first-of-type{margin-left:auto}
+#status{font-size:13px;color:#acc7c5}
+@media(max-width:850px){button,a{font-size:13px;padding:6px 10px}#view{max-width:100%}main{padding:10px}p{font-size:13px}}
+</style>
+<main>
+<header><h1>Budapest &nbsp;·&nbsp; Blind grain test</h1><small>Source 7–12 s &nbsp; / &nbsp; 1080p &nbsp; / &nbsp; 24 fps</small></header>
+<nav id="choices"><button data-id="1">#1</button><button data-id="2">#2</button><button data-id="3">#3</button><button data-id="4">#4</button><button data-id="5">#5</button><button data-id="6">200% crops</button>
+<span id="status"></span><a id="source" href="Budapest-1.mp4">Open clip</a></nav>
+<div id="view"><video id="movie" playsinline loop preload="auto" aria-label="Selected candidate"></video></div>
+<section>
+<button id="play">Play</button><button id="back" aria-label="Previous frame">−1</button><button id="next" aria-label="Next frame">+1</button>
+<input id="slider" aria-label="Frame" type="range" min="0" max="119" step="1" value="0">
+<output id="clock"></output><button id="speed">1×</button><button id="audio">Mute</button><button id="expand">Full screen</button></section>
+<footer>
+<p>Choose at normal size first. Press 1–5 to switch, 6 for crops, space to play, and ← → to step.</p>
+<a href="2x-frame-60.png">Crop still</a><a href="results.html">Reveal results</a>
+</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), v=$('movie'), slider=$('slider')
+let current=0, time=0, playing=false, loading=true, speed=1
+function sync(){
+ if(!loading && !v.seeking)time=v.currentTime
+ slider.value=Math.min(119,Math.floor(time*24+.001))
+ $('clock').textContent=(7+time).toFixed(2)+' s'
+ $('play').textContent=playing?'Pause':'Play'
+}
+function update(){sync();requestAnimationFrame(update)}
+function play(on){
+ playing=on
+ if(!on)v.pause()
+ else if(!loading)v.play().catch(e=>{if(e.name!=='AbortError'){playing=false;$('status').textContent='Press Play to resume'}})
+ sync()
+}
+function seek(n){
+ play(false)
+ time=Math.min(119,Math.max(0,n))/24
+ if(!loading)v.currentTime=time
+ sync()
+}
+function choose(id){
+ if(current===id)return
+ sync()
+ loading=true
+ current=id
+ v.pause()
+ const file=id===6?'Budapest-200pct.mp4':'Budapest-'+id+'.mp4'
+ $('source').href=file
+ $('status').textContent='Loading…'
+ document.querySelectorAll('[data-id]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.id===id))
+ v.onloadedmetadata=()=>{v.playbackRate=speed;v.currentTime=Math.min(time,119/24)}
+ v.oncanplay=()=>{if(!loading)return;loading=false;$('status').textContent='';play(playing)}
+ v.onerror=()=>{$('status').textContent='Unable to load clip'}
+ v.src=file
+ v.load()
+}
+$('choices').onclick=e=>{if(e.target.dataset.id)choose(+e.target.dataset.id)}
+$('play').onclick=()=>play(!playing)
+v.onclick=$('play').onclick
+$('back').onclick=()=>seek(+slider.value-1)
+$('next').onclick=()=>seek(+slider.value+1)
+slider.oninput=()=>seek(+slider.value)
+$('speed').onclick=()=>{speed=speed===1?.5:1;v.playbackRate=speed;$('speed').textContent=speed+'×'}
+$('audio').onclick=()=>{v.muted=!v.muted;$('audio').textContent=v.muted?'Unmute':'Mute'}
+$('expand').onclick=()=>v.requestFullscreen?v.requestFullscreen():v.webkitEnterFullscreen()
+document.onkeydown=e=>{
+ if(e.metaKey||e.altKey||e.ctrlKey)return
+ if(/^[1-6]$/.test(e.key))choose(+e.key)
+ else if(e.key===' ')play(!playing)
+ else if(e.key==='ArrowLeft'||e.key==='ArrowRight')seek(+slider.value+(e.key==='ArrowLeft'?-1:1))
+ else return
+ e.preventDefault()
+}
+choose(1);update()
+</script>
+</html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budapest · Blind still review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111418;color:#eceff1;font:15px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{max-width:1960px;margin:auto;padding:14px 2vw}header,nav,section,.group,footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,nav,footer{justify-content:space-between}h1{font-size:19px;letter-spacing:-.5px;margin:0}p{margin:5px 0;color:#b5bfc8}
+button,a{background:#22282f;color:inherit;border:1px solid #39434d;padding:7px 13px;border-radius:6px;font:inherit;cursor:pointer;text-decoration:none}button:hover,a:hover{border-color:#87c9d7}
+button[aria-pressed=true]{background:#b7e4e9;color:#081f27;border-color:#b7e4e9;font-weight:600}button:focus-visible,a:focus-visible{outline:2px solid #fff}
+nav{margin:12px 0}#stage{margin:auto;display:grid;gap:6px;grid-template-columns:1fr 1fr;max-width:calc((100vh - 218px)*1.77)}
+#stage.single{grid-template-columns:1fr}figure{margin:0;position:relative;cursor:zoom-in;overflow:hidden;background:#191d20;aspect-ratio:16/9}
+figure img{display:block;width:100%;height:100%;object-fit:contain}figcaption{position:absolute;top:6px;left:6px;font-size:13px;background:#111d;border:1px solid #fff4;border-radius:5px;padding:4px 10px;font-weight:650}
+#stage.native{max-width:100%;display:block;overflow:auto;max-height:calc(100vh - 220px)}.native figure{width:1920px;height:1080px;cursor:zoom-out}
+footer{margin:12px 0 5px}small{color:#acb7c3}#answer{margin-top:24px;padding:12px 0;border-top:1px solid #46505b}a{display:inline-block}
+@media(max-width:760px){#stage{max-width:none}nav{gap:8px}button,a{padding:7px 10px}body{font-size:13px}figcaption{top:2px;left:2px;padding:1px 5px}}
+</style>
+<main>
+<header><h1>Budapest &nbsp;·&nbsp; Blind still review</h1><small>1920 × 1080 &nbsp; / &nbsp; 24 fps &nbsp; / &nbsp; Original English</small></header>
+<p>Which looks most like one camera filmed Parth here? Judge the whole picture first. The four numbers stay the same throughout.</p>
+<nav><div class="group" id="time"></div><div class="group" id="view"></div><div class="group"><button id="zoom">100% view</button><a id="open" target="_blank" rel="noopener">Open PNG ↗</a></div></nav>
+<div id="stage"></div>
+<footer><section id="vote"></section><small id="choices"></small></footer>
+<small>← → time &nbsp; · &nbsp; 1–4 switch images &nbsp; · &nbsp; G grid &nbsp; · &nbsp; Z zoom &nbsp; · &nbsp; Click a picture to enlarge it. Picks last while this page is open.</small>
+<div id="answer"><button id="reveal">Reveal assessment and identities</button> <small>Contains spoilers</small></div>
+</main>
+<script>
+const el=id=>document.getElementById(id), times=[96,192,300], labels=['4 s','8 s','12.5 s'], stage=el('stage')
+let t=0,v=0,z=false,picks=[null,null,null]
+const photos=times.map(n=>[1,2,3,4].map(i=>{const a=new Image();a.src='view-'+i+'-'+n+'.png';a.alt='View '+i+' at '+(n/24)+' seconds';return a}))
+function row(id,names,f){
+ const box=el(id);names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>f(i);box.append(b)})
+ return sel=>Array.from(box.querySelectorAll('button')).forEach((b,i)=>b.setAttribute('aria-pressed',i===sel))
+}
+const markT=row('time',labels,i=>{t=i;draw()}),markV=row('view',['Grid',1,2,3,4],change)
+el('vote').append('My pick')
+const markP=row('vote',['Tie',1,2,3,4],i=>{picks[t]=i;votes()})
+function votes(){markP(picks[t]);el('choices').textContent=picks.map((a,j)=>labels[j]+' → '+(a===null?'—':a||'Tie')).join('    /    ')}
+function change(i){v=i;if(!v)z=false;draw()}
+function zoom(){z=!z;change(v||1)}
+el('zoom').onclick=zoom
+el('reveal').onclick=()=>{if(confirm('Show the key and assessment in a separate tab?'))window.open('assessment.html','_blank','noopener')}
+function draw(){
+ const sx=stage.scrollLeft,sy=stage.scrollTop,was=stage.classList.contains('native')
+ markT(t);markV(v);votes()
+ stage.className=z?'native':v?'single':''
+ el('open').style.visibility=v?'visible':'hidden'
+ el('open').href=photos[t][(v||1)-1].src
+ el('zoom').textContent=z?'Fit frame':'100% view'
+ stage.replaceChildren()
+ for(const i of v?[v]:[1,2,3,4]){
+  const f=document.createElement('figure'),c=document.createElement('figcaption')
+  c.textContent=i;f.append(photos[t][i-1],c);stage.append(f)
+  f.onclick=()=>{if(z)zoom();else if(!v)change(i);else change(0)}
+ }
+ if(z){stage.scrollLeft=was?sx:Math.max(0,910-stage.clientWidth/2);stage.scrollTop=was?sy:0}
+}
+document.onkeydown=e=>{if(e.metaKey||e.altKey||e.ctrlKey)return
+ const k=e.key.toLowerCase()
+ if(k==='arrowright'||k==='arrowleft'){e.preventDefault();t=(t+(k==='arrowright'?1:2))%3;draw()}
+ else if(k==='g')change(0);else if(k==='z')zoom();else if(/^[1-4]$/.test(k))change(+k)
+}
+draw()
+</script>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Motion review · Seine F and three locations</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c141f;color:#e6ebf1;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1510px;width:96%;margin:2vh auto}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+h1{font-size:clamp(18px,2.5vw,26px);margin:0;font-weight:560;letter-spacing:-.025em}
+small,footer{font-size:13px;color:#b6c4d8}nav{justify-content:flex-start;margin:15px 0}
+button,a{cursor:pointer;font:inherit;color:inherit}button{background:#192635;border:1px solid #415266;border-radius:6px;padding:7px 11px}button:hover{background:#26384c}
+button[aria-pressed=true]{background:#342b21;border-color:#f6ca85;color:#ffe1ad}
+video{display:block;width:100%;max-height:74vh;background:#070b12}a{color:#ffe1ad;text-underline-offset:3px}
+footer{margin:12px 0}input{accent-color:#edbd7f}
+</style>
+<main>
+<header><h1>Three cities &nbsp; / &nbsp; Motion study 2</h1><small>15 s &nbsp; · &nbsp; 24 fps &nbsp; · &nbsp; Original English &nbsp; · &nbsp; Parth 100%</small></header>
+<nav id="tabs" aria-label="Select clip"></nav>
+<video playsinline controls preload="auto" poster="Compare.png"></video>
+<footer><a href="Rails.png" target="_blank">Compare rails</a><span>1–4 select clip &nbsp; · &nbsp; B before / after &nbsp; · &nbsp; G grid &nbsp; · &nbsp; ← → step one frame</span><label><input type="checkbox" id="loop" checked> Loop</label><a id="link" target="_blank">Open MP4</a></footer>
+</main>
+<script>
+const clips=['Compare','SeineF-English','Budapest-English','Prague-English','Trafalgar-English','Movement','../Budapest-English','../Prague-English','../Trafalgar-English'];
+const labels=['G   All four','1   Seine F','2   Budapest V2','3   Prague V2','4   Trafalgar V2','5   Motion crops','6   Budapest V1','7   Prague V1','8   Trafalgar V1'];
+const v=document.querySelector('video'),buttons=[],loop=document.getElementById('loop');
+let active=-1,when=0,playing=false;
+function select(n){
+ if(active===n)return;
+ if(v.readyState>0){when=v.currentTime;playing=!v.paused}
+ active=n;
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===n));
+ if(n!==0)v.removeAttribute('poster');
+ v.src=clips[n]+'.mp4';document.getElementById('link').href=v.src;
+ v.onloadedmetadata=()=>{v.currentTime=Math.min(when,359/24);if(playing)v.play().catch(()=>{})};
+}
+labels.forEach((l,i)=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>select(i);buttons.push(b);document.getElementById('tabs').append(b)});
+v.loop=true;loop.onchange=()=>v.loop=loop.checked;
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(/^[1-8]$/.test(e.key))select(Number(e.key));
+ else if(e.key.toLowerCase()==='b' && [2,3,4,6,7,8].includes(active))select(active>5?active-4:active+4);
+ else if(e.key.toLowerCase()==='g')select(0);
+ else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){v.pause();v.currentTime=Math.max(0,Math.min(359/24,(Math.floor(24*v.currentTime+.01)+(e.key==='ArrowRight'?1:-1)+.05)/24))}
+ else return;
+ e.preventDefault();
+});
+select(0);
+</script></html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>London E5 • V22 screening</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1550px;padding:2.7vw;font:16px/1.45 system-ui;color:#eef2f2;background:#10161e}
+h1{font-weight:500;font-size:clamp(23px,3vw,36px);letter-spacing:-.04em;margin:4px 0 14px}
+small{letter-spacing:.16em;color:#9eb5bd;font-size:12px}nav,footer{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+button{font:inherit;cursor:pointer;border:1px solid #455262;padding:7px 13px;border-radius:5px;background:#18232e;color:inherit}
+button:hover{background:#32485a}button[aria-pressed=true]{background:#b9efdd;color:#0c362d;border-color:#b9efdd}
+video,img{width:100%;max-height:70vh;background:#070b10;object-fit:contain}img{max-height:none}
+a{color:#aae2d9;text-underline-offset:4px;margin-right:15px}p{color:#c2d0da;margin:12px 0}#note{max-width:1000px}strong{font-weight:600;color:white}
+</style>
+<header><small>LONDON E5 &nbsp; / &nbsp; ORIGINAL ENGLISH &nbsp; / &nbsp; 85% &nbsp; / &nbsp; 24 FPS</small><h1>Parth at Tower Bridge</h1></header>
+<nav id="cuts" aria-label="Treatment"></nav><nav id="modes" aria-label="View"></nav>
+<video controls playsinline preload="metadata" id="screen"></video><img hidden id="proof" alt="Synchronized still with V21 on left, trial in middle and AI reference on right">
+<p id="note"></p>
+<p id="guide">The left and center videos share a timecode. The AI reference is a still with a different expression. Comparison audio follows the selected treatment. Use the full clip to judge grain.</p>
+<footer><a id="full">Open full clip</a><a id="still">Open still comparison</a><a href="../v21/V21-English.mp4">V21 control</a><a href="../reference/London-E5-target.png">AI reference</a><a href="V22Mix-quiet-English.mp4">Mix with quieter ambience</a><a href="bracket.png">Beam before and after</a><a href="regions.png">All detail crops</a><a href="summary.json">Measurements</a></footer>
+<script>
+const choices={
+ V22Pier:['Pier repair','Recommended. The bracket now bears on the brick pier. This keeps the original brick scale, A through D and the quieter exterior. The shadow under the chin still reads a little hard.'],
+ V22Mix:['Mix','All six treatments. The sky and river are more convincing. The finer wall feels too regular and the ambience is prominent in pauses.'],
+ V22A:['A · Grain','The brick has a live noise floor and the sky carries fine texture. The direct encode also reveals more fine variation on the face.'],
+ V22B:['B · Light','Less blue along the temple and sleeve. Skin remains slightly warmer and more directionally lit than the reference. No obvious pulsing during gestures.'],
+ V22C:['C · Focus','The bridge better matches the reference and the ground is calmer. The towers still have a few soft patches.'],
+ V22D:['D · Weather','The band next to the leaves is greatly reduced and the river loses its obvious short repeat. Leaf edges are still softer than the reference.'],
+ V22E:['E · Masonry','Steady finer courses and calmer paving. Smaller bricks lose the variation and scale seen in the reference. The original bracket remains for the controlled test.'],
+ V22F:['F · Sound','Same video packets as V21. Listen around 5 seconds for the continuous exterior sound, which is a little loud.'],
+ V22Select:['Original wall','Mix without the masonry replacement and with the exterior bed down 3 dB. Compare the mounting plate above the left window with Pier repair.']
+};
+const el=id=>document.getElementById(id), player=el('screen'), proof=el('proof')
+let cut='V22Pier', mode='Compare', position=0, resume=false
+function buttons(id, names, select){
+ for(const [key,label] of names){const b=document.createElement('button'); b.textContent=label;b.dataset.key=key;b.onclick=()=>select(key);el(id).appendChild(b)}
+}
+function show(name,view){
+ if(!player.hidden&&player.readyState){position=player.ended?0:player.currentTime;resume=!player.paused}
+ player.pause();cut=name;mode=view
+ for (const b of document.querySelectorAll('button')) b.setAttribute('aria-pressed',String([cut,mode].includes(b.dataset.key)))
+ el('note').textContent=choices[cut][1];el('full').href=cut+'-English.mp4';el('still').href=cut+'-comparison.png'
+ player.hidden=mode==='Still';proof.hidden=!player.hidden
+ if(player.hidden){proof.src=el('still').href;resume=false;return}
+ player.onloadedmetadata=()=>{player.currentTime=position;if(resume)player.play().catch(()=>{})}
+ player.src=mode==='Compare'?cut+'-comparison.mp4':mode==='V21'?'../v21/V21-English.mp4':el('full').href
+}
+buttons('cuts',Object.entries(choices).map(([k,v])=>[k,v[0]]),k=>show(k,mode))
+buttons('modes',[['Compare','Three-way motion'],['Full','Full clip'],['V21','V21 playback'],['Still','Still at 4.79 s']],k=>show(cut,k))
+show(cut,mode)
+</script></html>

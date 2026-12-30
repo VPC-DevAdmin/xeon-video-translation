@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>London E5 · V21 review</title>
+<style>
+:root{color-scheme:dark;background:#101820;color:#edf3f7;font:16px/1.55 system-ui,sans-serif}
+body{margin:0 auto;max-width:1140px;padding:2.8vw}h1{font-size:clamp(22px,3.6vw,37px);margin:5px 0}h2{margin:0 0 8px;font-size:21px}
+small{font:600 12px/1.6 system-ui;letter-spacing:.12em;color:#9ee2cc}p{color:#c3cfdb;margin:6px 0 15px}
+a{color:#9ee2cc}video,img{width:100%;display:block;border-radius:6px}
+nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 22px}
+button,select{font:inherit;background:#1d2a39;color:#e7f2fb;border:1px solid #465762;border-radius:6px;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:#9ee2cc;color:#14222d}
+article{display:grid;grid-template-columns:minmax(250px,1fr) minmax(270px,1fr);gap:28px;align-items:center;margin:26px 0}
+#crop{overflow:hidden;aspect-ratio:360/398;border-radius:6px}
+#crop img{width:300%;max-width:none;transform:translateX(-33.333333%);border-radius:0}
+@media(max-width:700px){article{grid-template-columns:1fr;gap:14px}}
+</style>
+<small>LONDON E5 &nbsp; / &nbsp; ORIGINAL ENGLISH &nbsp; / &nbsp; 85% &nbsp; / &nbsp; 24 FPS</small>
+<h1>V20C and V21 in motion</h1>
+<p>Left to right &nbsp; · &nbsp; V20C at 60% &nbsp; · &nbsp; V21 with motion protection and 35% chin blend &nbsp; · &nbsp; AI reference still</p>
+<video id="movie" src="V21-comparison.mp4" controls loop playsinline preload="auto" poster="pose-115.png"></video>
+<nav>
+<button id="slow" aria-pressed="false">Half speed</button>
+<button data-f="44">Blink · 1.83s</button><button data-f="63">Speech · 2.63s</button>
+<button data-f="115">Reference pose · 4.79s</button><button data-f="238">9.92s</button><button data-f="342">Chin · 14.25s</button>
+</nav>
+<p>Full 1080p video &nbsp; <a href="V21-English.mp4">V21</a> &nbsp; · &nbsp; <a href="V20C-English.mp4">V20C</a> &nbsp; · &nbsp; <a href="V21-comparison.mp4">Synchronized comparison</a></p>
+<article>
+<div id="crop"><img id="pose" src="pose-115.png" alt="Matched presentation frame"></div>
+<div><small>FRAME INSPECTION</small><h2>Compare at the same position</h2>
+<p>Switch between treatments to see the change in chin texture. These crops come directly from the individual deliveries. The AI still has a different expression.</p>
+<nav id="modes"><button aria-pressed="false">V20C</button><button aria-pressed="true">V21</button><button aria-pressed="false">Photo</button></nav>
+<label>Frame <select id="times"></select></label>
+</div></article>
+<h2>Scene and face at 4.79 seconds</h2>
+<a href="V21-comparison.png"><img src="V21-comparison.png" alt="V20C, V21 and photographic reference"></a>
+<p><a href="stability.json">Motion measurements</a> &nbsp; · &nbsp; <a href="reference.json">Reference measurements</a></p>
+<script>
+const movie=document.querySelector('#movie'), pose=document.querySelector('#pose'), times=document.querySelector('#times');
+for(const f of [0,44,63,115,148,190,238,278,303,342,348,359])times.add(new Option(f+'  /  '+(f/24).toFixed(2)+' s',f,false,f===115));
+function inspect(f){movie.pause();movie.currentTime=(Number(f)+.25)/24;times.value=f;pose.src='pose-'+f+'.png'}
+times.onchange=()=>inspect(times.value);
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>inspect(b.dataset.f));
+const modes=[...document.querySelectorAll('#modes button')];
+modes.forEach((b,i)=>b.onclick=()=>{modes.forEach(t=>t.setAttribute('aria-pressed',t===b));pose.style.transform='translateX('+(-100*i/3)+'%)'});
+document.querySelector('#slow').onclick=e=>{movie.playbackRate=movie.playbackRate===1?0.5:1;e.currentTarget.setAttribute('aria-pressed',movie.playbackRate===0.5)};
+</script>
+</html>

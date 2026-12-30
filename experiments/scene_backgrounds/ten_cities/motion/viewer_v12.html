@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budapest · V12 motion review</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#101922;color:#e2edf4;font:15px/1.45 system-ui,sans-serif;max-width:1680px;padding:20px}header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}header{justify-content:space-between}h1{font-size:24px;margin:0}small,footer{color:#b6c6d6}a{color:#9adfd8}button,select{padding:9px 13px;border-radius:6px;background:#1b2a37;border:1px solid #435b68;color:inherit;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#a6e7ce;color:#101922}#stage{position:relative;overflow:hidden;background:black;margin:14px 0;aspect-ratio:16/9;width:min(100%,126vh)}video{width:100%;display:block;transform-origin:0 0}#scrub{flex:1;min-width:120px;accent-color:#a6e7ce}output{font-variant-numeric:tabular-nums}footer{justify-content:space-between}
+</style>
+<header><h1>Budapest · V12 motion review</h1><small>Original English · Parth 100% · 1080p · 24 fps</small></header>
+<nav id="choices" aria-label="Treatment"></nav>
+<div id="stage"><video playsinline preload="auto" loop></video></div>
+<nav aria-label="Playback">
+<button id="play">Play</button><input aria-label="Frame" id="scrub" type="range" min="0" max="359" step="1" value="0">
+<output id="at"></output>
+<select id="view" aria-label="View"><option>Full frame</option><option>Castle</option><option>Bridge deck</option><option>Water and boat</option><option>Hair and shoulders</option></select>
+</nav>
+<footer><span>Pause to compare the same frame. Use 1–6 to switch clips and the arrow keys to step.</span><a href="all-compare.mp4">All six together</a><a id="open">Full video</a></footer>
+<script>
+const labels=['V11C','V12A · Lights','V12B · Depth','V12C · Traffic','V12Mix','Seine F'];
+const files=['../v11-motion/V11C/Budapest-English.mp4',...['V12A','V12B','V12C','V12Mix'].map(k=>k+'/Budapest-English.mp4'),'../../../scene-benchmarks/seine-f/SeineF-English.mp4'];
+const el=id=>document.getElementById(id),v=document.querySelector('video');
+let n=0,active=-1,running=false,loading=false;
+function update(){
+ el('at').textContent=(n/24).toFixed(2)+' s  ·  '+n+'/359';
+ el('scrub').value=n;
+ el('play').textContent=running?'Pause':'Play';
+}
+function seek(){if(!loading)v.currentTime=(n+.25)/24;update()}
+function toggle(play){running=play;if(!loading){if(play)v.play().catch(()=>{running=false;update()});else v.pause()}update()}
+function choose(i){
+ if(i===active)return;
+ active=i;loading=true;v.pause();
+ Array.from(el('choices').children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+ v.onloadedmetadata=()=>{loading=false;seek();toggle(running)};
+ v.src=files[i];el('open').href=files[i];update()
+}
+labels.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>choose(i);el('choices').append(b)});
+function tick(){if(!loading&&running&&!v.seeking){n=Math.min(359,Math.floor(v.currentTime*24));update()}requestAnimationFrame(tick)}
+el('play').onclick=()=>toggle(!running);
+el('view').onchange=()=>{const [x,y,z]=[[0,0,1],[0,0,2.4],[1152,175,2.5],[0,342,2.4],[492,43,2.2]][el('view').selectedIndex];v.style.transform='scale('+z+') translate('+(-x/19.2)+'%,'+(-y/10.8)+'%)'};
+el('scrub').oninput=e=>{n=+e.target.value;toggle(false);seek()};
+document.addEventListener('keydown',e=>{
+ if(e.metaKey||e.ctrlKey||e.altKey||e.target.tagName==='SELECT')return;
+ if(/^[1-6]$/.test(e.key))choose(+e.key-1);
+ else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){toggle(false);n=Math.max(0,Math.min(359,n+(e.key==='ArrowRight'?1:-1)));seek()}
+ else if(e.key===' '){toggle(!running)}
+ else return;
+ e.preventDefault()
+});
+choose(4);tick()
+</script>
+</html>

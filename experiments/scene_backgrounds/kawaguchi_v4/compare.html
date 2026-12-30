@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lake Kawaguchi | 85% portrait study</title>
+<style>
+*{box-sizing:border-box}body{background:#101b22;color:#eff6f5;font:15px/1.5 system-ui;margin:0}main{width:min(96vw,128vh,1920px);margin:2vh auto}
+header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}strong{margin-right:auto;font-size:18px}
+section{position:relative;aspect-ratio:16/9;background:black;overflow:hidden}video{position:absolute;inset:0;width:100%;height:100%}
+#variant{clip-path:inset(0 0 0 var(--x,50%))}i{position:absolute;left:var(--x,50%);height:100%;width:2px;background:white;box-shadow:0 0 6px #0009}
+button,select{border:1px solid #47616e;background:#1a3040;color:inherit;padding:6px 11px;border-radius:6px;cursor:pointer;font:inherit}
+button:hover,button[aria-pressed=true]{color:#101b22;background:#a7e6dc}input{flex:1;accent-color:#a7e6dc}time{font-variant-numeric:tabular-nums}
+footer{color:#c7d8df}a{color:#a7e6dc}
+</style>
+<main>
+<header><strong>Lake Kawaguchi · 85% speaker</strong>
+<select id="pass" aria-label="Cumulative experiment"><option value="A">V4A · Focus</option><option value="B">V4B · Add outdoor light</option><option value="C" selected>V4C · Refine edges</option><option value="D">V4D · Add camera response</option></select>
+<button data-x="100">V3 only</button><button data-x="50">Split</button><button data-x="0">V4 only</button></header>
+<section><video id="base" preload="auto" playsinline src="../kawaguchi-wan-v3/kawaguchi-v3.mp4"></video><video id="variant" muted playsinline preload="auto" src="v4-C.mp4"></video><i></i></section>
+<nav>V3<input type="range" id="wipe" min="0" max="100" step=".1" value="50" aria-label="Comparison divider"><span id="which">V4C</span></nav>
+<nav><button id="play">Play</button><input id="seek" type="range" aria-label="Time" step=".04" max="48.72" value="0"><time>0.00 / 48.72 s</time><button id="mute">Mute</button></nav>
+<nav><button data-t="4.76">Duck arrival</button><button data-t="14">Gesture</button><button data-t="24.96">Hairline</button><button data-t="33.56">Sleeves</button><button data-t="48.68">Last frame</button></nav>
+<footer>Drag the divider over the subject or switch views at the same timecode. <a href="source-check.png">Check source detail</a> <a href="comparison.mp4">Watch all four passes</a></footer>
+</main>
+<script>
+const id=k=>document.getElementById(k),a=id('base'),b=id('variant'),pass=id('pass'),play=id('play'),seek=id('seek'),wipe=id('wipe')
+function split(x){
+  wipe.value=x
+  document.querySelector('section').style.setProperty('--x',x+'%')
+  document.querySelector('i').hidden=(x==0||x==100)
+  document.querySelectorAll('[data-x]').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.x==x))
+}
+function pause(){a.pause();b.pause()}
+function jump(x){a.currentTime=b.currentTime=Number(x)}
+function start(){b.currentTime=a.currentTime;Promise.all([a.play(),b.play()]).catch(pause)}
+pass.onchange=()=>{
+  const t=a.currentTime
+  pause()
+  id('which').textContent='V4'+pass.value
+  b.onloadedmetadata=()=>{b.currentTime=t; play.disabled=false}
+  play.disabled=true
+  b.src='v4-'+pass.value+'.mp4'
+}
+document.querySelectorAll('[data-x]').forEach(btn=>btn.onclick=()=>split(btn.dataset.x))
+document.querySelectorAll('[data-t]').forEach(btn=>btn.onclick=()=>{pause();jump(btn.dataset.t)})
+wipe.oninput=()=>split(wipe.value)
+seek.oninput=()=>jump(seek.value)
+play.onclick=()=>{if(a.paused){if(a.ended)jump(0);start()}else{pause();b.currentTime=a.currentTime}}
+a.onplay=()=>play.textContent='Pause'
+a.onpause=()=>{b.pause();play.textContent='Play'}
+a.ontimeupdate=()=>{
+  seek.value=a.currentTime
+  document.querySelector('time').textContent=a.currentTime.toFixed(2)+' / 48.72 s'
+  if(!b.seeking&&b.readyState>=2&&Math.abs(b.currentTime-a.currentTime)>.055)b.currentTime=a.currentTime
+}
+id('mute').onclick=()=>{a.muted=!a.muted;id('mute').textContent=a.muted?'Unmute':'Mute'}
+split(50)
+</script></html>

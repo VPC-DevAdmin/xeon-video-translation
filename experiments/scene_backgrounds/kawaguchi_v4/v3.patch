@@ -1,0 +1,55 @@
+--- locked_comp.py
++++ render_v4.py
+@@ -151,14 +151,16 @@
+ print("room light fit: up %+.2f toward-camera %+.2f right %+.2f | clean blue/green reference %.3f | most frontal frame %d" % (coef[1], coef[2], coef[3], ref_b, front), flush=True)
+ 
+ def writer(name):
+-    return subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", "25", "-i", "-", "-ss", str(S / 25), "-t", str(n_frames / 25), "-i", fgp,
++    return subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", "25", "-i", "-", "-i", os.environ["V3_CONTROL"],
+         "-map", "0:v", "-map", "1:a?", "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int+bicubic", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+-        "-c:v", "libx264", "-crf", "19", "-preset", "slow", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", f"{outp}-{name}.mp4"], stdin=subprocess.PIPE)
++        "-c:v", "libx264", "-crf", "19", "-preset", "slow", "-pix_fmt", "yuv420p", "-threads", "14", "-c:a", "copy", "-movflags", "+faststart", f"{outp}-{name}.mp4"], stdin=subprocess.PIPE)
+ import os
+ display = cv2.VideoCapture(os.environ.get('DISPLAY_PLATE','scene21.mp4'))
+ assert display.isOpened()
+-fgerr=0.0
+-W_ = {'new':writer('new')}
++from passes import Passes
++passes = Passes(gx, gy, blur, luma, enc)
++assert (S, E, DX, PR['hair_soft']) == (0, 1218, 0, .8)
++W_ = {key: writer(key) for key in 'ABCD'}
+ dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+ def carry(prev, small_cur, small_prev, fg_cur, fg_prev):
+     fl = dis.calc(small_cur, small_prev, None); fl = torch.from_numpy(fl).to(dev).permute(2, 0, 1)[None]; fl = F.interpolate(fl, size=(h, w), mode="bilinear", align_corners=False) * (w / small_cur.shape[1])
+@@ -232,17 +234,18 @@
+     show_bl = lin(t(display8).permute(2,0,1)[None])
+     fl = graded_new*(1-feather) + sn*feather
+     control = fl*a_new + bl*(1-a_new)
+-    result = fl*a_new + show_bl*(1-a_new)
+-    fgerr=max(fgerr,float(((result-control)-(show_bl-bl)*(1-a_new)).abs().max()))
+-    co=enc(control)
+-    o=enc(result)
+-    amp=0.024-0.014*float(co.mean())
+-    o=o+grain*amp*(1-(o.mean(1,keepdim=True)-0.5).abs())*(1-feather)
+-    o8=(o[0].permute(1,2,0).clamp(0,1)*255).round().byte().cpu().numpy()
+-    W_['new'].stdin.write(o8.tobytes())
+-    if i%150==0:print('composited',i,'max residual',fgerr,flush=True)
++    amp = .024 - .014 * float(enc(control).mean())
++    wrap = glow * (PR['wrap'] + PR['hair_wrap'] * hsoft)
++    for key, output in passes.render(show_bl, fg0, fl, a_new, nrm, feather, light_w,
++                                     ft, hsoft, wrap, grain, amp):
++        o8 = (output[0].permute(1, 2, 0).clamp(0, 1) * 255).round().byte().cpu().numpy()
++        W_[key].stdin.write(o8.tobytes())
++    if i % 50 == 0:
++        print("V4 A-D", i, flush=True)
+ assert not display.read()[0]
+-W_['new'].stdin.close()
+-assert W_['new'].wait()==0
+-assert fgerr<1e-5
+-print('all frames',n_frames,'linear blend residual',fgerr,flush=True)
++for proc in W_.values():
++    proc.stdin.close()
++for proc in W_.values():
++    if proc.wait():
++        raise RuntimeError("V4 encode failed")
++print("V4 frames per variant", n_frames, flush=True)

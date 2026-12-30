@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>London E5 · Still comparison</title>
+<style>
+*{box-sizing:border-box}body{background:#101415;color:#f4f4f0;font:15px system-ui;margin:0 auto;padding:16px;max-width:1960px}header,.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:10px}header{justify-content:space-between}h1{font-size:20px;letter-spacing:-.4px;margin:0}small,#note{color:#bcc8c8}button{background:#202629;color:#eee;border:1px solid #42494c;padding:8px 12px;border-radius:6px;font:inherit;cursor:pointer}button[aria-pressed=true]{color:#102920;background:#89dfc4;border-color:#89dfc4}button:hover{border-color:white}#frame{position:relative;overflow:hidden;aspect-ratio:16/9;background:#212425;touch-action:none;user-select:none}#frame img{position:absolute;width:100%;height:100%;pointer-events:none}#line{position:absolute;background:white;width:2px;height:100%;top:0;pointer-events:none}#line:after{content:'↔';position:absolute;top:48%;left:-15px;color:black;text-align:center;line-height:32px;border-radius:50%;background:white;width:32px}.tag{position:absolute;bottom:12px;padding:6px 10px;background:#0a1015da;border-radius:4px;pointer-events:none}#left{left:12px}#right{right:12px}#note{margin:10px 0}.end{margin-left:auto}#mode{border-left:1px solid #555;padding-left:12px} @media(max-width:650px){body{padding:6px}button{font-size:12px;padding:6px}.end{margin-left:0}small{font-size:11px}}
+</style>
+<header><h1>London E5 &nbsp; / &nbsp; Still comparison</h1><small>85% scale &nbsp; · &nbsp; V4C half grain &nbsp; · &nbsp; 1920 × 1080</small></header>
+<div class="row" id="versions"></div>
+<div class="row"><div class="row" id="times" style="margin:0"></div><div class="row end" id="zoom" style="margin-bottom:0"></div><button id="split">Split view</button><button id="toggle">Show V8C</button></div>
+<div id="frame"><img id="base" alt="V8C control"><div id="clip" style="position:absolute;inset:0"><img id="active" alt="Selected experiment"></div><div id="line"></div><div id="left" class="tag">V8C</div><div id="right" class="tag"></div></div>
+<div id="note"></div><small>Drag to move the split. Use the arrow keys to change versions and Space to switch to the control. All frames use the same noise seed and exposure timeline.</small>
+<script>
+const data=__STILLS__;
+const el=id=>document.getElementById(id);
+const variants=['V9A','V9B','V9C','V9D','V9E'], titles=['Depth and focus','Directional lighting','Edges','Camera response','Combined + 36 px'];
+const notes=['Compare the railing, the bricks behind Parth and Tower Bridge.','Compare the open-sky and wall sides of the face, sleeves and hands.','Inspect the hairline and sweater boundary against the window and pavement.','Compare the dark knit, bright sky and corners of the frame.','All four changes, with the presenter shifted 36 pixels right. Switch to full view to judge placement.'];
+const times=[120,200,320,560], views=['Scene','Face','Hands','Rail'], windows=[[1,0,0],[2.8,960,195],[2.2,855,589],[2.3,0,241]];
+let version=4,time=2,view=0,split=false,control=false,pos=50;
+function group(id,items,fn){items.forEach((s,i)=>{let b=document.createElement('button');b.textContent=s;b.onclick=()=>{fn(i);control=false;update()};el(id).append(b)})}
+group('versions',titles.map((s,i)=>variants[i]+'  ·  '+s),i=>version=i);
+group('times',times.map(n=>(n/25).toFixed(1)+' s'),i=>time=i);
+group('zoom',views,i=>view=i);
+function setSplit(){el('clip').style.clipPath=split&&!control?'inset(0 0 0 '+pos+'%)':'none';el('line').style.left=pos+'%'}
+function update(){
+for(let [id,k] of [['versions',version],['times',time],['zoom',view]])Array.from(el(id).children).forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+const [scale,x,y]=windows[view],v=variants[version],t=times[time];
+for(let [id,key] of [['base','V8C'],['active',v]]){
+let im=el(id),src=key+'-'+t;if(im.dataset.frame!==src){im.src=data[src];im.dataset.frame=src}
+im.style.transformOrigin='0 0';im.style.transform='scale('+scale+') translate('+(-x/19.2)+'%,'+(-y/10.8)+'%)'}
+el('active').hidden=control;el('left').hidden=el('line').hidden=!split||control;
+el('right').textContent=control?'V8C':v;el('toggle').textContent=control?'Show '+v:'Show V8C';
+el('split').setAttribute('aria-pressed',split);el('note').textContent=notes[version];
+setSplit()}
+el('split').onclick=()=>{split=!split;control=false;update()};
+el('toggle').onclick=()=>{control=!control;update()};
+const frame=el('frame');
+function drag(e){let box=frame.getBoundingClientRect();pos=Math.max(0,Math.min(100,100*(e.clientX-box.left)/box.width));setSplit()}
+frame.onpointerdown=e=>{if(split){frame.setPointerCapture(e.pointerId);drag(e)}};
+frame.onpointermove=e=>{if(frame.hasPointerCapture(e.pointerId))drag(e)};
+document.onkeydown=e=>{if(e.key===' '){e.preventDefault();if(!e.repeat)el('toggle').click()}if(['ArrowLeft','ArrowRight'].includes(e.key)){version=(version+(e.key==='ArrowLeft'?4:1))%5;control=false;update()}};
+update()
+</script></html>

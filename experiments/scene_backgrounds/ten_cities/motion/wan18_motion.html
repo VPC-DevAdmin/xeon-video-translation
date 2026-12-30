@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Budapest | Wan 18 motion review</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{font:16px/1.45 system-ui;margin:0 auto;padding:2.4vw 3.4vw 50px;max-width:1590px;background:#111719;color:#eff3f4;color-scheme:dark}h1{font-size:clamp(24px,3vw,38px);margin:4px 0 15px;letter-spacing:-.04em}.eyebrow{color:#b0dacc;font-size:12px;letter-spacing:.14em;font-weight:650}nav,.tools,header,.bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}header,.bar{justify-content:space-between}button,a,select{font:inherit}button,select{background:#1d2629;border:1px solid #344447;color:#edf0f2;border-radius:6px;padding:7px 13px;cursor:pointer;font-size:14px}button:hover{border-color:#8edbc3}button[aria-pressed=true]{background:#a5e1ce;color:#0b2620;font-weight:650}a{color:#a5e1ce;text-decoration:none}video{display:block;width:100%;max-height:64vh;background:#060809;margin:14px auto 12px;object-fit:contain}output{color:#ffc67b;font-variant-numeric:tabular-nums}p,li{color:#c1cdd0}b{color:white}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:18px}article{padding:14px 18px;border-top:2px solid #45665e;background:#192124}article p{font-size:15px;margin:6px 0 0}small{color:#a8b8bb}summary{color:#a5e1ce;cursor:pointer}details{margin:20px 0}#jump{margin-top:13px}#cue{margin-top:6px}#direct{font-size:14px}@media(max-width:760px){.summary{grid-template-columns:1fr}body{font-size:14px}}
+</style>
+<header><div><div class="eyebrow">BUDAPEST &nbsp; / &nbsp; ORIGINAL ENGLISH &nbsp; / &nbsp; PARTH 100%</div><h1>Wan 18Mix motion review</h1></div><a id="direct" href="../Budapest-18Mix-English.mp4">Open current video ↗</a></header>
+<div class="bar"><nav id="switch"></nav><output id="time">0.00 s / 15.00 s</output></div>
+<video controls playsinline preload="auto" src="../Budapest-18Mix-English.mp4" id="clip" poster="../native/18Mix-36.png"></video>
+<div class="bar"><div class="tools"><button id="back">−1 frame</button><button id="forth">+1 frame</button><select aria-label="Speed" id="rate"><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1" selected>Normal speed</option></select><label><input type="checkbox" id="loop"> Loop clip</label></div><small>Switch views at the same moment. 17Mix is on the left. Seine F is on the right in the three-way view.</small></div>
+<nav id="jump"></nav><p id="cue">Watch the whole clip first. Compare the edge of the dark sweater as the bright tram clears, then check the reflected light between the posts.</p>
+<section class="summary">
+<article><b>Face and hillside</b><p>Look at the treeline and the buildings on both sides of the head. Compare how the bridge lamps and clouds frame the same expression in Seine F.</p></article>
+<article><b>Contact with the ledge</b><p>Use the bottom row of the three-way view. Watch the soft darkening beyond his watch as the hand opens. Check that the shadow stays on the stone.</p></article>
+<article><b>Sweater and water</b><p>The close-up view uses native crops. Compare the knit above the hands and the river through the rails on both sides as the tram leaves.</p></article>
+</section>
+<details><summary>Measurements and review</summary>
+<p>The masters use the same 360 original English exposures at 24 fps. Measurements use the original 1080p movie files. Split-screen views are re-encoded. English audio in the comparison views is taken from the Budapest test.</p>
+<p>Face-to-surround measurements use a tracked face ellipse and the average brightness of the rectangles beside the head. The open-view comparison starts at 3.25 s. Ledge changes compare camera-stabilized stone patches in the two Budapest versions. High-frequency residuals include sensor grain and compression.</p>
+<a href="assessment.md">Written assessment</a> · <a href="scene.csv">Frame measurements</a> · <a href="temporal.json">Temporal checks</a> · <a href="../native/index.html">Source stills</a></details>
+<script>
+const $=id=>document.getElementById(id),v=$('clip');
+const files={'18Mix':'../Budapest-18Mix-English.mp4','17Mix':'../../wan-b-17/Budapest-17Mix-English.mp4','Seine F':'../../wan-b-13/SeineF-English.mp4','Three-way':'Three-up.mp4','Side by side':'Side-by-side.mp4','Sweater & water':'Sweater-and-water.mp4'};
+let active='18Mix';
+function show(k){for(const b of $('switch').children)b.setAttribute('aria-pressed',b.textContent===k)}
+for(const [k,url] of Object.entries(files)){const b=document.createElement('button');b.textContent=k;b.onclick=()=>{if(active===k)return;let at=v.currentTime,playing=!v.paused;v.pause();active=k;show(k);v.removeAttribute('poster');v.onloadedmetadata=()=>{v.currentTime=Math.min(at,359/24);v.playbackRate=+$('rate').value;if(playing)v.play().catch(()=>{})};v.src=url;$('direct').href=url};$('switch').append(b)}
+show(active);
+function seek(t){v.currentTime=Math.min(359/24,Math.max(0,t))}
+for(const [label,t,info] of [
+['Tram',1.5,'Compare the roofline behind the face and the sleeve edge as the tram leaves.'],
+['Open view',3.25,'The tram has cleared. Watch the hillside and the lights beside the head.'],
+['Sweater',6.25,'Compare detail across the chest and elbows during the gesture.'],
+['Face',8,'Match the same expression across all three views. Compare the face with the hillside beside it.'],
+['River',10.5,'Inspect the reflections through the lower rail in the sweater and water view.'],
+['Open hands',12.5,'Look beyond his watch at the shadow on the ledge and at the contrast beside his face.']]){
+const b=document.createElement('button');b.textContent=t+'s · '+label;b.onclick=()=>{seek(t);$('cue').textContent=info};$('jump').append(b)}
+function step(d){v.pause();seek((Math.floor(v.currentTime*24+.001)+d+.01)/24)}
+$('back').onclick=()=>step(-1);$('forth').onclick=()=>step(1);$('rate').onchange=()=>v.playbackRate=+$('rate').value;$('loop').onchange=()=>v.loop=$('loop').checked;
+v.ontimeupdate=()=>{$('time').value=v.currentTime.toFixed(2)+' s / 15.00 s'};v.onerror=()=>{$('cue').textContent='Use the Open current video link to play the MP4 in your desktop player.'}
+</script></html>

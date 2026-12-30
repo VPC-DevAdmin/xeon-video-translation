@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ten views · Seine F comparison</title>
+<style>
+*{box-sizing:border-box}body{color:#eee;background:#0c1117;margin:0;font:15px/1.5 system-ui,sans-serif}main{width:min(1540px,96%);margin:18px auto 36px}header,.tools,.bar,footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:clamp(20px,2vw,27px);letter-spacing:-.03em;margin:0}header small,footer{color:#a2b1c1}
+button,a{font:inherit;color:inherit;cursor:pointer}button{background:#17222e;border:1px solid #334251;border-radius:6px;font-size:14px;padding:7px 11px}button:hover{background:#253445}
+button[aria-pressed=true]{color:#ffce92;border-color:#f4b875;background:#352a21}a{color:#ffce92;text-underline-offset:4px}
+.tools{margin:14px 0}section{display:flex;gap:5px;flex-wrap:wrap}.display{display:flex;justify-content:center;gap:10px}
+figure{margin:0;width:min(100%,111vh);min-width:0}figcaption{margin:6px 0;color:#c0c9d5;font-size:13px}
+.frame{aspect-ratio:16/9;overflow:hidden;display:block;background:#151c26}img{display:block;width:100%}
+.frame img{transform-origin:0 0}nav{display:grid;grid-template-columns:repeat(10,1fr);gap:7px;margin:14px 0}nav button{padding:3px;text-align:left;font-size:12px;overflow:hidden}nav span{display:block;padding:4px 3px;white-space:nowrap}nav img{border-radius:3px}
+article{border-top:1px solid #364552;margin-top:16px;padding:12px 0;display:grid;grid-template-columns:1fr 1fr;gap:24px}p{margin:3px 0}b{color:#ffce92;font-weight:550}footer{font-size:13px}
+@media(max-width:1000px){nav{grid-template-columns:repeat(5,1fr)}article{grid-template-columns:1fr;gap:8px}.display{flex-wrap:wrap}figure{width:100%}}
+@media(max-width:560px){nav{grid-template-columns:repeat(3,1fr)}button{font-size:12px;padding:6px}}
+</style>
+<main>
+<header><h1 id="name"></h1><small>PARTH &nbsp; / &nbsp; ENGLISH &nbsp; · &nbsp; 100% &nbsp; · &nbsp; 1920 × 1080</small></header>
+<div class="tools"><section id="pose"></section><section id="modes"></section><button id="zoom">Head crop</button></div>
+<div id="stage" class="display"></div>
+<nav aria-label="Locations"></nav>
+<details><summary>Review notes and measurements</summary>
+<article><div><b>Visual assessment</b><p id="note"></p><p id="motion"></p></div><div><b id="read"></b><p id="data"></p><p>Side samples measure background brightness beside the head. Target 60–110. Detail measures the highest local RMS before grain. Target below 1.0.</p></div></article>
+</details>
+<footer><span>← → location &nbsp; · &nbsp; 1–3 pose &nbsp; · &nbsp; H crop &nbsp; · &nbsp; B compare &nbsp; · &nbsp; Select an image for the full PNG</span><span><a href="overview.jpg">Contact sheet</a> &nbsp; <a href="metrics.json">Measurements</a></span></footer>
+</main>
+<script>
+const results=__METRICS__;
+const scenes=[
+["Tower Bridge","London · Tower Bridge","Both towers read clearly. The warehouse softens the outline, though the near bank and lower rail leave little open river. Check warehouse placement against the proposed camera position.","Deck traffic, launch and Thames ripples."],
+["Prague","Prague · Charles Bridge","The arch rhythm, lights and moving-water potential are closest to Seine F. A narrow patch of bright sky still touches the crown. The cathedral spires have little headroom.","Weir foam, a tour boat and downstream reflections. Keep vehicles off the bridge."],
+["Budapest","Budapest · Chain Bridge","The hill fills the space around the hair. River, rail and bridge establish distinct distances. The bright stone portal at right competes for attention.","Subdued deck lights, a sightseeing boat and Danube ripples. Keep the portal lights steady."],
+["Porto","Porto · Ribeira from Gaia","The bridge stays clear of the presenter, with convincing separation at his shoulders. The paired cathedral towers above his hair create an awkward alignment.","Metro on the upper deck, small launch and water. Check deck visibility before animating."],
+["Edinburgh","Edinburgh · Princes Street","The castle and skyline are legible. The dark garden merges with the sleeves, and the spire nearly meets his hair. Limited continuous motion.","Castle flag, garden canopy and distant vehicle lights where a road is visible."],
+["Concorde","Paris · Place de la Concorde","Convincing stone scale and soft contrast near the head. The oblique facade and balustrade need a geography check. The obelisk sits close to the top.","Traffic, fountain jets and damp pavement reflections."],
+["Trafalgar","London · Trafalgar Square","The colonnade frames the hair and the stone rail gives the arms depth. The square is unusually quiet and the rail sits low.","Fountain, a perimeter bus and reflected headlights."],
+["Vienna","Vienna · State Opera","Strongest non-river option. The roof and windows break up the outline, and pale stone separates the sleeves. There is very little visible street for traffic.","Test vehicle lights and passing windows in the exposed left street. Check sight lines before adding a tram."],
+["Lisbon","Lisbon · São Pedro de Alcântara","The hillside and rail give believable depth. Roofs almost meet the crown, and the castle is easy to miss. Little motion at this scale.","Distant headlights, changing windows and subtle cloud movement where visible."],
+["Berlin","Berlin · Brandenburg Gate","Recognizable landmark, weakest foreground connection. The open paving and sparse bollards expose the long sleeve edges. The lifted foliage looks a little flat.","Cross traffic, reflected lights and subtle canopy motion."]
+];
+const $=x=>document.getElementById(x),times=['0.00 s','5.75 s','12.50 s'],frames=['000','138','300'];
+let n=0,t=0,m=0,zoom=false;
+const key=i=>'C'+String(i+1).padStart(2,'0');
+function group(el,labels,action){
+ return labels.map((label,i)=>{let b=document.createElement('button');b.innerHTML=label;b.onclick=()=>{action(i);draw()};el.append(b);return b})
+}
+const nav=group(document.querySelector('nav'),scenes.map((v,i)=>'<img alt="" src="'+key(i)+'-000.png"><span>'+key(i).slice(1)+' · '+v[0]+'</span>'),i=>n=i);
+const pose=group($('pose'),times,i=>t=i),modes=group($('modes'),['Composite','With Seine F','Seine F','Clean plate'],i=>m=i);
+$('zoom').onclick=()=>{zoom=!zoom;draw()};
+function draw(){
+ const scene=scenes[n],r=results[key(n)],s=r.poses[m===3?0:t];
+ $('name').textContent=key(n).slice(1)+'   /   '+scene[1];
+ $('note').textContent=scene[2];$('motion').textContent='Motion to test — '+scene[3];
+ $('read').textContent='Candidate plate · '+times[m===3?0:t];
+ $('data').textContent='Left '+s.left.toFixed(1)+'   ·   Right '+s.right.toFixed(1)+'   ·   Peak detail '+r.worst32.toFixed(2)+'   ·   Flat strips '+s.flat_strips;
+ for(const [a,k] of [[nav,n],[pose,t],[modes,m]])a.forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+ $('pose').style.visibility=m===3?'hidden':'visible';
+ $('zoom').setAttribute('aria-pressed',zoom);$('zoom').textContent=zoom?'Full frame':'Head crop';
+ $('stage').replaceChildren();
+ function card(file,title,x){
+  let f=document.createElement('figure'),a=document.createElement('a'),img=new Image(),label=document.createElement('figcaption');
+  a.href=img.src=file;a.target='_blank';a.className='frame';img.alt=label.textContent=title;
+  if(zoom)img.style.transform='translate('+(50-200*x/1920)+'%,-4%) scale(2)';
+  a.append(img);f.append(a,label);$('stage').append(f);
+ }
+ if(m===3)card(key(n)+'-plate.png','Clean plate · opening camera position',r.x);
+ if(m<2)card(key(n)+'-'+frames[t]+'.png',scene[1]+' · '+times[t],r.x);
+ if(m===1||m===2)card('src'+(t+1)+'.png','Seine F · '+times[t],910);
+}
+document.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;switch(e.key.toLowerCase()){
+case 'arrowleft':n=(n+9)%10;break;case 'arrowright':n=(n+1)%10;break;case '1':case '2':case '3':t=+e.key-1;if(m===3)m=0;break;case 'b':m=m===1?0:1;break;case 'h':zoom=!zoom;break;default:return}e.preventDefault();draw()};
+draw();
+</script></html>

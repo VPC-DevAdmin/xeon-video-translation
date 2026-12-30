@@ -1,0 +1,41 @@
+{
+  "opening": {
+    "forehead_median": 131.291015625,
+    "right_cheek_median": 119.06919860839844,
+    "sleeve_p05": 4.429200172424316,
+    "knit_sigma1_residual_sd": 4.293243885040283,
+    "unobstructed_water_median": 175.3231964111328,
+    "sky_median": 179.42860412597656,
+    "lamp_band_pixels_over_220": 2080
+  },
+  "seconds_7_to_15": {
+    "sky": {
+      "mean_pixel_temporal_sd": 1.3272126913070679,
+      "largest_mean_step": 0.1447601318359375
+    },
+    "stone": {
+      "mean_pixel_temporal_sd": 1.2697415351867676,
+      "largest_mean_step": 0.16767501831054688
+    },
+    "lamp": {
+      "mean_pixel_temporal_sd": 1.1094437837600708,
+      "largest_mean_step": 0.1905670166015625
+    },
+    "traffic": {
+      "mean_pixel_temporal_sd": 27.896387100219727,
+      "largest_mean_step": 3.2181396484375
+    },
+    "water": {
+      "mean_pixel_temporal_sd": 6.260160446166992,
+      "largest_mean_step": 0.2985992431640625
+    },
+    "through_rail": {
+      "mean_pixel_temporal_sd": 2.7626678943634033,
+      "largest_mean_step": 0.647003173828125
+    },
+    "moored": {
+      "mean_pixel_temporal_sd": 3.685779333114624,
+      "largest_mean_step": 0.5393142700195312
+    }
+  }
+}

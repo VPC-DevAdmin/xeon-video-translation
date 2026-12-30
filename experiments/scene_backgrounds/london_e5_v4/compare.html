@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>London E5 · Still comparison</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1920px;padding:18px;background:#11171e;color:#eef2f6;font:16px system-ui}h1{font-size:21px;margin:0 0 12px}nav,header{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:8px 0}button,select{background:#222e3a;border:1px solid #536577;border-radius:6px;color:inherit;padding:9px 12px;font:inherit}button{cursor:pointer}button[aria-pressed=true]{background:#b6e3da;color:#132327}#frame{position:relative;overflow:hidden;aspect-ratio:16/9;touch-action:none;cursor:ew-resize;background:black}img{display:block;position:absolute;width:100%;user-select:none;pointer-events:none}#line{position:absolute;height:100%;border-left:2px solid white;box-shadow:0 0 4px black}#frame.tight img{width:200%;left:-86%;top:-39%}#frame.tight{aspect-ratio:960/760}#frame.face img{width:320%;left:-167%;top:-36%}#frame.face{aspect-ratio:600/500}input{flex:1;accent-color:#b6e3da}small{color:#b9cad6}
+</style>
+<h1>London E5 · Parth at 85%</h1>
+<nav><select id="time" aria-label="Translation time"><option value="587">23.48 s</option><option value="624" selected>24.96 s</option><option value="666">26.64 s</option></select>
+<button data-v="V4A">A · River light</button><button data-v="V4B">B · Brick reflection</button><button data-v="V4C">C · Combined</button>
+<select id="zoom" aria-label="Framing"><option value="">Full scene</option><option value="tight">Speaker</option><option value="face">Face and hair</option></select></nav>
+<header>V3<input type="range" aria-label="V3 coverage" id="split" min="0" max="100" value="66"><span id="variant"></span></header>
+<div id="frame"><img id="left" alt="V3 baseline"><img id="right" alt="Selected treatment"><div id="line"></div></div>
+<nav><button id="baseline">Show V3</button><button id="both">Split</button><button id="test">Show treatment</button><small>Drag across the image or hold Space to see V3.</small></nav>
+<script>
+const el=id=>document.getElementById(id),frame=el('frame'),split=el('split')
+let key='V4C'
+function position(percent){
+ const value=Math.max(0,Math.min(100,percent))
+ split.value=value
+ el('line').style.left=value+'%'
+ el('line').hidden=value===0||value===100
+ const img=el('right')
+ const inset=(frame.clientWidth*value/100-img.offsetLeft)/img.offsetWidth*100
+ img.style.clipPath='inset(0 0 0 '+inset+'%)'
+}
+function load(){
+ const suffix='-'+el('time').value+'.png'
+ el('left').src='V3'+suffix
+ el('right').src=key+suffix
+ el('variant').textContent=key
+ frame.className=el('zoom').value
+ document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===key))
+ position(+split.value)
+}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{key=b.dataset.v;load()})
+el('zoom').onchange=el('time').onchange=load
+split.oninput=()=>position(+split.value)
+function drag(e){position(100*(e.clientX-frame.getBoundingClientRect().left)/frame.clientWidth)}
+frame.onpointerdown=e=>{frame.setPointerCapture(e.pointerId);drag(e)}
+frame.onpointermove=e=>{if(frame.hasPointerCapture(e.pointerId))drag(e)}
+el('baseline').onclick=()=>position(100)
+el('both').onclick=()=>position(frame.className?50:66)
+el('test').onclick=()=>position(0)
+let prior
+window.onkeydown=e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();prior=+split.value;position(100)}}
+window.onkeyup=e=>{if(e.code==='Space'&&prior!==undefined){position(prior);prior=undefined}}
+window.onresize=()=>position(+split.value)
+load()
+</script></html>

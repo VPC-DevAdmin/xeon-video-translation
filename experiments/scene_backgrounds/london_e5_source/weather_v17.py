@@ -11,13 +11,14 @@ import cv2 as cv
 import numpy as np
 
 
-def generate():
+def generate(flock=None):
     sys.path.insert(0, str(Path("v8").resolve()))
     import wind as w
 
     e = w.e
     _, branch, river, _, _ = e.prepare()
-    flock = w.Cast()
+    if flock is None:
+        flock = w.Cast()
     # Drive the clouds in one direction for the full shot. Extract broad
     # luminance structure from the unobstructed section of the Wan sky.
     cloud = []

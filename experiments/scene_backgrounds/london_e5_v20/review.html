@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>London E5 · Facial restoration</title>
+<style>
+:root{color-scheme:dark;background:#101821;color:#eef1f7;font:16px/1.5 system-ui,sans-serif}
+body{max-width:1180px;margin:auto;padding:2.3vw} h1{font-size:clamp(24px,3vw,36px);margin:0}
+p{color:#c3d1dc;margin:8px 0 18px}nav,section{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0}
+button,a{color:#aadfd9;font:inherit}button{background:#1b2a38;border:1px solid #394959;padding:6px 12px;border-radius:7px;cursor:pointer}
+button[aria-pressed=true]{color:#061c26;background:#99e3cd} video,img{display:block;width:100%;border-radius:6px}
+a{margin-right:14px}small{color:#a5b9cd;letter-spacing:.12em}h2{font-size:19px}
+</style>
+<small>LONDON E5 &nbsp; / &nbsp; ORIGINAL ENGLISH &nbsp; / &nbsp; 85% &nbsp; / &nbsp; 24 FPS</small>
+<h1>How much facial detail should we add?</h1>
+<p>Compare a matched V19Mix render on the left with the selected treatment in the center and the AI reference on the right. The photo has a different expression.</p>
+<nav id="tabs"></nav>
+<video id="player" controls playsinline loop preload="auto" src="V20C-comparison.mp4"></video>
+<section><button data-frame="44">Blink · 1.83s</button><button data-frame="63">Teeth · 2.63s</button><button data-frame="115">Photo comparison · 4.79s</button><button id="speed">Half speed</button></section>
+<p id="caption"></p>
+<section><a id="full">Open selected 1080p video</a><a href="V19Mix-English.mp4">V19Mix control</a><a href="motion.mp4">All variants together</a><a href="pose-115.png">All stills</a></section>
+<h2>Full scene and enlarged face at 4.79 seconds</h2>
+<a id="enlarge"><img id="still" alt="Control, selected treatment and reference"></a>
+<p>SeedVR2 generated the added texture from the video. Only the diagnostic full-face test replaces the eyes and mouth. The photographic guide was excluded from inference.</p>
+<script>
+const video=document.querySelector('video'),tabs=document.querySelector('nav');
+const variants=[
+ ['A','20%','Subtle extra skin detail. The difference is hard to see in the full frame.'],
+ ['B','40%','A modest increase in skin contrast. The eyes, teeth and mouth retain the original performance.'],
+ ['C','60%','Strongest protected blend. Cheek detail approaches the photo. Watch the slightly rougher chin.'],
+ ['D','Adaptive','Neighboring frames temper the enhancement. Softer than C, especially on the chin.'],
+ ['E','Full face','Diagnostic only. Watch the stronger stubble, eye contours and tooth edges during speech.']
+];
+function choose(i, change=true){
+ const [letter,,text]=variants[i], name='V20'+letter;
+ Array.from(tabs.children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ document.querySelector('#caption').textContent=text;
+ document.querySelector('#full').href=name+'-English.mp4';
+ document.querySelector('#enlarge').href=document.querySelector('#still').src=name+'-comparison.png';
+ if(!change)return;
+ const t=video.currentTime, resume=!video.paused, rate=video.playbackRate;
+ video.onloadedmetadata=()=>{video.currentTime=t;video.playbackRate=rate;if(resume)video.play()};
+ video.src=name+'-comparison.mp4';
+}
+variants.forEach(([letter,label],i)=>{
+ const b=document.createElement('button');b.textContent='V20'+letter+' · '+label;
+ b.onclick=()=>choose(i);tabs.append(b)
+});
+choose(2,false);
+document.querySelectorAll('[data-frame]').forEach(b=>b.onclick=()=>{video.pause();video.currentTime=(Number(b.dataset.frame)+.25)/24});
+document.querySelector('#speed').onclick=e=>{video.playbackRate=video.playbackRate===1?.5:1;e.target.textContent=video.playbackRate===1?'Half speed':'Normal speed'};
+</script>
+</html>

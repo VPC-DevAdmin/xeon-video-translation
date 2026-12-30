@@ -1,0 +1,2 @@
+set -eu
+docker run --rm --gpus device=5 -v /data/scene-dec10:/work2:ro -v "$PWD":/out -v "$PWD/../london-e5-v13/app":/app/app:ro -v xeon-video-translation_models:/models:ro -e PYTHONPATH=/app:/opt/TBDub -e NVIDIA_DRIVER_CAPABILITIES=compute,utility,video -e TBDUB_ENCODER=cuda -e TBDUB_COMPILE=0 -e TBDUB_VARIANT=student -e TBDUB_CHECKPOINT_DIR=/models/tbdub-oct8 -e OMP_NUM_THREADS=4 --entrypoint python polyglot-demo/lipsync-tbdub:gpu -u /out/lips.py

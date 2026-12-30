@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Budapest · 15Mix and 16</title>
+<style>
+*{box-sizing:border-box} body{color:#eef2f7;background:#101419;font:16px/1.45 system-ui;margin:18px auto;max-width:1920px;padding:0 20px}
+header,nav,section{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+h1{font-size:21px;margin:0 auto 0 0}button,select,a{font:inherit;background:#22303b;border:1px solid #455361;border-radius:6px;color:inherit;padding:6px 12px;text-decoration:none}
+button,select{cursor:pointer}button[aria-pressed=true]{background:#f3c680;color:#172333}
+main{position:relative;overflow:hidden;aspect-ratio:16/9;background:#202429;cursor:ew-resize;touch-action:none;user-select:none}
+img{position:absolute;inset:0;width:100%;pointer-events:none}
+main.close img{width:200%;left:-45%;top:-5%}
+#cover{position:absolute;inset:0;clip-path:inset(0 0 0 var(--cut))}
+i{position:absolute;background:white;width:1px;left:var(--cut);height:100%;opacity:.7}
+input{width:100%;accent-color:#f3c680}
+span{color:#b3c3d2}strong{color:#f3c680}footer{margin-bottom:20px}
+</style>
+<header><h1>Budapest / 15Mix versus 16</h1><select aria-label="Frame" id="time"><option value="36">1.50 s · Tram</option><option value="96">4.00 s · Open view</option><option value="192" selected>8.00 s · Speaking</option><option value="315">13.13 s · Gesture</option></select><button id="zoom">Face and shoulders</button></header>
+<nav><button data-v="16A">A · Hillside</button><button data-v="16B">B · Sky fill</button><button data-v="16C">C · Edge wrap</button><button data-v="16Mix">Mix · All three</button><a id="play">Watch candidate ↗</a></nav>
+<section><b>15Mix</b><span style="flex:1;text-align:center">Drag to compare. Hold Space for 15Mix and release for the selected version.</span><strong id="label"></strong></section>
+<main id="frame"><img id="base" alt="15Mix"><div id="cover"><img id="trial" alt="Candidate"></div><i></i></main>
+<input type="range" min="0" max="100" value="50" id="cut" aria-label="Baseline coverage">
+<footer><button id="old">Show 15Mix</button> <button id="split">Split</button> <button id="new">Show candidate</button> <span>Full 1920 × 1080 output frames · same time and framing</span></footer>
+<script>
+const by=id=>document.getElementById(id), frame=by('frame'), cut=by('cut'), buttons=[...document.querySelectorAll('[data-v]')];
+let current='16Mix';
+function show(p){cut.value=p;frame.style.setProperty('--cut',cut.value+'%')}
+function refresh(){let n=by('time').value;
+ by('base').src='stills/15Mix-'+n+'.png';by('trial').src='stills/'+current+'-'+n+'.png';
+ by('play').href='Budapest-'+current+'-English.mp4';by('label').textContent=current;
+ buttons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===current))}
+buttons.forEach(b=>b.onclick=()=>{current=b.dataset.v;refresh()});
+by('time').onchange=refresh;by('zoom').onclick=()=>{by('zoom').textContent=frame.classList.toggle('close')?'Full scene':'Face and shoulders'};
+cut.oninput=()=>show(cut.value);
+function move(e){const r=frame.getBoundingClientRect();show((e.clientX-r.left)*100/r.width)}
+frame.onpointerdown=e=>{frame.setPointerCapture(e.pointerId);move(e)};
+frame.onpointermove=e=>{if(frame.hasPointerCapture(e.pointerId))move(e)};
+by('old').onclick=()=>show(100);by('split').onclick=()=>show(50);by('new').onclick=()=>show(0);
+window.onkeydown=e=>{if(e.code==='Space' && e.target.tagName!=='SELECT'){e.preventDefault();show(100)}};
+window.onkeyup=e=>{if(e.code==='Space' && e.target.tagName!=='SELECT'){e.preventDefault();show(0)}};
+show(50);refresh()
+</script></html>

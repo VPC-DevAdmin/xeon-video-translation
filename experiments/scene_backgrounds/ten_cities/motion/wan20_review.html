@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budapest · Motion review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0f141a;color:#e9eef4;font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{max-width:1930px;margin:auto;padding:14px 2vw}header,nav,section,footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+h1{font-size:20px;letter-spacing:-.4px;margin:0 auto 0 0}small{font-size:13px;color:#acb8c5}
+nav{margin:14px 0 10px}button,a{color:inherit;text-decoration:none;background:#1d2732;border:1px solid #3d4955;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}button:hover,a:hover{border-color:#8acbd4}button[aria-pressed=true]{background:#b6e8ed;color:#0b1d26;border-color:#b6e8ed}
+#screen{margin:auto;max-width:min(1920px,calc((100vh - 249px)*1.77778));aspect-ratio:16/9;background:black;position:relative}
+video{width:100%;height:100%;object-fit:contain}section{margin-top:10px}footer{margin-top:8px}p{margin:5px 0 0;color:#c9d3df}
+#link{margin-left:auto}#clock{font-variant-numeric:tabular-nums;min-width:115px}
+@media(max-width:800px){#screen{max-width:100%}button,a{font-size:13px;padding:5px 7px}small{font-size:12px}}
+</style>
+<main>
+<header><h1>Budapest &nbsp; / &nbsp; Motion review</h1><small>15 s &nbsp; · &nbsp; 24 fps &nbsp; · &nbsp; 1080p &nbsp; · &nbsp; Original English at 100%</small></header>
+<nav id="tabs" aria-label="Choose version"></nav>
+<div id="screen"><video playsinline preload="auto" controls></video></div>
+<section><span id="clock"></span><button id="reset">Start</button><button id="clear">Tram clear</button><button id="middle">8 s</button><button id="end">12.5 s</button><button id="speed">½ speed</button><button id="loop">Loop after tram</button><a id="link" target="_blank" rel="noopener">Open MP4 ↗</a></section>
+<p id="note"></p>
+<footer><small>Use 1–5 to switch at the same time, 6 for the comparison, space to play or pause, and ← → to step by one frame.</small></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id),v=document.querySelector('video'),tabs=el('tabs');
+const items=[
+['19A','Control','The approved still treatment in motion. Watch the bank and deck after 3.25 seconds.'],
+['20A','Window light','Watch the lit rooms on the left, then the small group above the right bridge span.'],
+['20B','Traffic','Follow traffic between the towers. The near pier and suspension hardware interrupt sight lines.'],
+['20C','Atmosphere','Compare contrast in the tree belt and distant hill at 4 and 12.5 seconds.'],
+['20Mix','Combined','Window light, traffic and atmospheric depth together. Parth and the near tram keep their original timing.'],
+['19A-vs-20Mix','Comparison','Left is 19A. Right is 20Mix. The middle row shows the palace and the lower row shows the bridge at native resolution.']]
+let cur=-1,repeat=false,rate=1,waiting=false;
+const btn=(id,value)=>el(id).setAttribute('aria-pressed',value);
+function play(){v.play().catch(()=>{})}
+function show(i){
+ if(i===cur)return;
+ const time=v.currentTime||0,playing=!v.paused;cur=i;
+ v.pause();waiting=true;
+ [...tabs.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+ el('note').textContent=items[i][2];
+ v.onloadedmetadata=()=>{v.currentTime=Math.min(time,14.98);v.playbackRate=rate;waiting=false;if(playing)play()};
+ v.src=el('link').href=i===5?'19A-vs-20Mix.mp4':'Budapest-'+items[i][0]+'-English.mp4';
+}
+items.forEach(([id,label],i)=>{const b=document.createElement('button');b.textContent=(i+1)+' · '+(i===5?'19A vs 20Mix':id+' '+label);b.onclick=()=>show(i);tabs.append(b)})
+function seek(t){if(!waiting)v.currentTime=Math.max(0,Math.min(t,359/24))}
+for(const [id,time] of [['reset',0],['clear',3.25],['middle',8],['end',12.5]])el(id).onclick=()=>seek(time)
+el('speed').onclick=()=>{rate=rate===1?.5:1;v.playbackRate=rate;btn('speed',rate!==1)}
+el('loop').onclick=()=>{repeat=!repeat;btn('loop',repeat);if(repeat&&v.currentTime<3.25)seek(3.25)}
+v.onended=()=>{if(repeat){seek(3.25);play()}}
+v.ontimeupdate=()=>{el('clock').textContent=v.currentTime.toFixed(2)+' s  /  15 s'}
+document.onkeydown=e=>{if(e.metaKey||e.ctrlKey||e.altKey||waiting)return;
+ if(/^[1-6]$/.test(e.key))show(Number(e.key)-1)
+ else if(e.key===' '){e.preventDefault();v.paused?play():v.pause()}
+ else if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();v.pause();seek((Math.floor(v.currentTime*24+.0001)+(e.key==='ArrowRight'?1:-1)+.001)/24)}
+}
+show(4)
+</script>
+</html>

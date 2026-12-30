@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Budapest • Wan 18 still review</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:2100px;background:#0f151b;color:#ecf1f3;font:16px/1.45 system-ui;padding:2.5vw}header,.bar,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.bar{justify-content:space-between}small,aside,.dim{color:#a9bdc9}h1{font-size:clamp(24px,2.3vw,41px);letter-spacing:-.04em;margin:0}b{color:#f4bf8c}aside{max-width:100ch}button,select{background:#1a2833;color:inherit;font:inherit;border:1px solid #394955;border-radius:7px;padding:7px 14px;cursor:pointer}main.single{display:block;max-width:1520px;margin:auto}main.single figure:not(:nth-child(2)){display:none}button[aria-pressed=true]{background:#f5c08a;color:#122230;border-color:transparent;font-weight:600}a{color:#aed6eb;text-underline-offset:4px}nav{gap:5px}main{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:17px 0}figure{margin:0;min-width:0}figure a{display:block;overflow:hidden;position:relative;background:#080d11}img{display:block;position:absolute;max-width:none}figcaption{font-weight:600;margin:0 0 8px}figure:nth-child(2) figcaption{color:#f4bf8c}.stats{font-variant-numeric:tabular-nums;font-size:14px;color:#aec2ce;padding-top:10px}section{border-top:1px solid #304250;padding:16px 0;margin-top:20px}h2{margin:5px 0;font-size:20px}p{max-width:100ch;margin:.4em 0}.row{gap:18px;font-size:14px}#watch{color:#f6cd9d}summary{cursor:pointer}footer{margin-top:1em} @media(max-width:880px){main{grid-template-columns:1fr}.stats{margin-bottom:10px}}
+</style>
+<header><div><small>ORIGINAL ENGLISH &nbsp; / &nbsp; 100% &nbsp; / &nbsp; 1920 × 1080</small><h1>Budapest &nbsp;·&nbsp; Wan 18</h1></div><b id="mode"></b></header>
+<p class="dim" id="method"></p>
+<section class="bar"><nav id="variants"></nav><nav id="shutters"></nav></section>
+<div class="bar"><nav id="regions"></nav><nav><button id="expand" aria-pressed="false">Enlarge center</button><button id="diagnose" aria-pressed="false">Show change ×12</button><button id="check">Hold for 17Mix</button></nav></div>
+<main></main>
+<div class="bar"><small>Open any panel for the original PNG. Hold Space to see the baseline. Use ← and → to change frames. The ×12 view amplifies absolute RGB differences from 17Mix.</small><a id="plate">Save triptych</a></div>
+<section><h2 id="title"></h2><p id="note"></p><p id="watch"></p></section>
+<aside>After the tram clears, aim for 79–80 beside the head and a face-to-surround ratio of 1.27–1.32. The forehead blue/red goal is 0.70–0.72. The ledge should lose 3–6 display levels near Parth against shadow off. Seine F is the accepted reference in a different environment. Patch counts use Budapest regions only.</aside>
+<footer class="row"><a href="samples.csv">Frame readings</a><a href="targets.csv">160 patch checks</a><a href="README.md">Assessment and method</a><a id="ledge">Shadow comparison</a></footer>
+<script src="data.js"></script>
+<script>
+const el=s=>document.querySelector(s),{local,rows,counts}=window.study;
+const labels={'18A':'Bank light','18B':'Ambient sample','18C':'Ledge shadow','18D':'Sensor grain','18Mix':'Bank light + ledge shadow','Off':'Shadow witness'};
+const notes={'18A':'The treeline opens up beside his temples. The forehead and sweater stay essentially unchanged. The roof still separates from the brighter sky.','18B':'A small move toward cooler skin. The forehead stays warmer than Seine F. Check the tram frame for any double lighting before accepting.','18C':'Look just beyond his watch and below his left sleeve. The key reaches the stone on image right. The weak return remains on the opposite side.','18D':'The added texture is easiest to see in the dark roof and rail. It gives little benefit to the face at presentation size.','18Mix':'Preferred for source verification. A does most of the visible work. C grounds the lower body subtly. The flat frontal light and busy hill behind the head still separate him from the scene.','Off':'Use the ledge view to isolate how much darkening is already present in 17Mix. The local witness reverses the stone term only.'};
+const nativeNotes={
+'18A':'The hillside lifts from 72.5 to 79.7 after the tram. This gives the clearest improvement around the temples. At 12.5 s the face still stands out more than it does in Seine F.',
+'18B':'The forehead blue/red ratio moves from 0.669 to 0.681 after the tram. Skin looks a little cooler. The change is hard to see at normal size and falls short of 0.70–0.72.',
+'18C':'Check the stone below the watch. Shadow loss averages 5.4 levels on image right and 4.5 on image left against Off after the tram. The darkening fades across the ledge.',
+'18D':'Dark roof texture rises from 1.61 to 1.82 in the two unobstructed frames. Seine F reads 1.26 in the same screen area. Surface detail varies by scene. The extra grain offers little visible benefit.',
+'18Mix':'Preferred candidate for a future motion test. A and C improve the background around Parth while keeping the central face, chest and hand samples identical to 17Mix. The brighter hillside helps most at 8 s.',
+'Off':'Diagnostic only. Presenter shadow terms are disabled on the iron and stone. Select Ledge and open Shadow comparison for Off, 18C and 17Mix together.'
+};
+const regions={'Full':[0,0,1920,1080],Face:[608,50,610,485],Hillside:[450,0,935,425],Sleeve:[1070,343,500,600],Ledge:[1060,844,627,236],Texture:[315,0,565,446]};
+let key='18Mix',frame=192,crop='Full',hold=false,diagnose=false;
+el('#mode').textContent=local?'Local previews • source verification pending':'Matched source stills';
+el('#method').textContent=local?'17Mix and Seine F are decoded originals. The 18 variants estimate the pipeline changes on the same 17Mix frames.':'All three panels use the same original English exposure, rendered on the XE7740 before video compression.';
+function buttons(target,items,choose){for(const [id,label] of Object.entries(items)){const b=document.createElement('button');b.textContent=label;b.dataset.id=id;b.onclick=()=>{choose(id);draw()};el(target).append(b)}}
+buttons('#variants',Object.fromEntries(Object.keys(labels).map(k=>[k,k])),s=>key=s);
+buttons('#shutters',{36:'1.5 s',192:'8 s',300:'12.5 s'},n=>frame=+n);
+buttons('#regions',Object.fromEntries(Object.keys(regions).map(k=>[k,k])),s=>crop=s);
+function draw(){
+for(const [id,k] of [['#variants',key],['#shutters',frame],['#regions',crop]])el(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===String(k)));
+const [x,y,w,h]=regions[crop];
+el('main').innerHTML=['17Mix',hold?'17Mix':key,'SeineF'].map(k=>{
+const r=rows.find(r=>r.frame===frame&&r.name===k),diff=diagnose&&k===key&&!hold,url=(diff?'changes/':'')+k+'-'+frame+'.png';
+return '<figure><figcaption>'+(diff?'Absolute difference ×12 · '+key:k.replace('SeineF','Seine F'))+'</figcaption><a target="_blank" href="'+url+'" style="aspect-ratio:'+w+'/'+h+'"><img alt="'+k+' '+frame+'" src="'+url+'" style="width:'+192000/w+'%;left:'+(-100*x/w)+'%;top:'+(-100*y/h)+'%"></a><div class="stats">Face '+r.face.toFixed(1)+' · Surround '+r.bank.toFixed(1)+' · Ratio '+r.ratio.toFixed(3)+'<br>Forehead B/R '+r.foreheadBR.toFixed(3)+(counts[k]?' · '+counts[k]+'/160 in range':'')+'</div></figure>'}).join('');
+el('#title').textContent=key+'   /   '+labels[key];el('#note').textContent=local?notes[key]:nativeNotes[key];
+el('#watch').textContent=frame===36?'The tram covers much of the surround. Exclude this frame from the hillside average.':'';
+el('#ledge').href='plates/ledge-'+frame+'.png';el('#plate').hidden=key==='Off';el('#plate').href='plates/'+key+'-'+frame+'.png';el('#plate').download=key+'-'+frame+'.png';
+}
+el('#expand').onclick=()=>{const large=el('main').classList.toggle('single');el('#expand').setAttribute('aria-pressed',large);el('#expand').textContent=large?'Show all three':'Enlarge center'};
+el('#diagnose').hidden=local;
+el('#diagnose').onclick=()=>{diagnose=!diagnose;el('#diagnose').setAttribute('aria-pressed',diagnose);el('#diagnose').textContent=diagnose?'Show original color':'Show change ×12';draw()};
+function toggle(v){if(hold!==v){hold=v;draw()}}
+el('#check').onpointerdown=()=>toggle(true);window.onpointerup=window.onpointercancel=window.onblur=()=>toggle(false);
+window.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();toggle(true)}else if(['ArrowLeft','ArrowRight'].includes(e.key)){const ns=[36,192,300];frame=ns[(ns.indexOf(frame)+(e.key==='ArrowRight'?1:2))%3];draw()}};
+window.onkeyup=e=>{if(e.code==='Space')toggle(false)};draw();
+</script></html>

@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>London · Location review</title>
+<style>body{background:#131c24;color:#fff;font:17px system-ui;width:min(94vw,1280px);margin:3vh auto}video{width:100%;max-height:68vh;background:#000;aspect-ratio:16/9}button{font:inherit;padding:.6em;border:0;border-radius:6px;cursor:pointer}button:enabled{background:#a3e1cb}h1{font-size:23px}</style>
+<h1 id="heading">Clip 1 of 2</h1>
+<video controls playsinline></video>
+<p id="ask">Watch at normal size. Where does the speaker seem to be? What, if anything, looks unnatural? Record the first thing you noticed and when.</p>
+<button disabled>Next clip</button>
+<script>
+const order=['../v9/motion/London-E5-V9E.mp4','motion/London-E5-V11E.mp4']
+if(Math.random()<.5)order.reverse()
+let step=0
+const video=document.querySelector('video'),next=document.querySelector('button')
+video.src=order[0];video.onended=()=>next.disabled=false
+next.onclick=()=>{
+if(!step){step++;next.disabled=true;video.src=order[1];document.getElementById('heading').textContent='Clip 2 of 2';next.textContent='Compare';return}
+if(step===1){step++;document.getElementById('ask').textContent='Which looked more like a real location shoot? Record clip 1, clip 2 or a tie before revealing the order.';next.textContent='Reveal order';return}
+document.getElementById('ask').textContent=order.map((p,i)=>'Clip '+(i+1)+' · '+p.split('-').pop().split('.')[0]).join('    /    ');next.textContent='New review';next.onclick=()=>location.reload()
+}
+</script></html>

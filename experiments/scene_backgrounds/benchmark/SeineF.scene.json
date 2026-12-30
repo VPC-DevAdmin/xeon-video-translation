@@ -1,0 +1,124 @@
+{
+  "analysis": {
+    "version": 1,
+    "source": "c185c02bca39e2deb1cfdd12a3cc1bdf18f2b2c8b06682d101a30831605fa22f",
+    "height": 1080,
+    "width": 1920,
+    "frames": 1218,
+    "fps": 25,
+    "alpha_sha256": "11705c7b2e1c6c96d574754e8390923aad046c7032bbf2298e34f1bdcc5a73c8",
+    "normal_x": 415,
+    "normals_sha256": "e38b5b006b09e4dd574dcac0175525af69f7fdd085e06c9028c116be7a101fd1"
+  },
+  "scene": "SeineF",
+  "profile": {
+    "scale": 1.0,
+    "x": 0,
+    "y": 0,
+    "exposure": -0.115,
+    "key": 0.23,
+    "overhead": 0.115,
+    "bounce": 0.22,
+    "blue_spill": 0.86,
+    "skin_spill": 0.92,
+    "focus": 0.85,
+    "grain": 1.48,
+    "contrast": 1.08,
+    "daylight_balance": 0.55,
+    "navy_detail": 1.0,
+    "fabric_top": 0.385,
+    "plate_detail": 0,
+    "bicubic": 1,
+    "temporal_detail": 0.52,
+    "local_contrast": 0.8,
+    "material_light": 0.27,
+    "camera_finish": 0.33,
+    "sky_light": 0.28,
+    "material_shadows": 0.75,
+    "reconstruction": 0.0,
+    "optical_match": 1.0,
+    "shot_calibration": 0.28,
+    "stable_materials": 0.9,
+    "shared_sensor": 0.78,
+    "stable_edges": 0.85,
+    "face_light": 0.78,
+    "supported_texture": 1.0,
+    "cloth_depth": 0.8
+  },
+  "plate_sha256": "0ce1c78689c77a7cf8324da92131155956c5a235752fb2732f09cad9ad4a7711",
+  "depth_sha256": "6ec21f11f5f3b92d03366502d0b5abf592fb70bfe4b82363fa0bc42f9466ae91",
+  "start": 437,
+  "plate_start": 0,
+  "windows": [
+    {
+      "start": 437,
+      "end": 812,
+      "edit_sha256": []
+    }
+  ],
+  "perceptual_quality_certified": false,
+  "detail": {
+    "version": 1,
+    "source": "c185c02bca39e2deb1cfdd12a3cc1bdf18f2b2c8b06682d101a30831605fa22f",
+    "rate": "60",
+    "frames": 1218,
+    "alpha_sha256": "11705c7b2e1c6c96d574754e8390923aad046c7032bbf2298e34f1bdcc5a73c8",
+    "sha256": "b0b4780a31863b7720e6ba5de5aed74c5eb518072269e6b2cae45ff09a63010d"
+  },
+  "restoration": {
+    "model": "seedvr2_ema_3b_fp16.safetensors",
+    "model_sha256": "2fd0e03a3dad24e07086750360727ca437de4ecd456f769856e960ae93e2b304",
+    "vae_sha256": "20678548f420d98d26f11442d3528f8b8c94e57ee046ef93dbb7633da8612ca1",
+    "source": "c185c02bca39e2deb1cfdd12a3cc1bdf18f2b2c8b06682d101a30831605fa22f",
+    "track": "d9ebe0d9ffd9f1ebb850f7bd652768ee8a6debe98103fab106003219af3634f4",
+    "restored_sha256": "0701cbf29816d0467f01a4c9fd01a224f7946d730c841926bcaa9f13882b880e",
+    "source_matches": 375,
+    "mean_error": 3.7087568276723224,
+    "max_error": 4.1802978515625,
+    "combined_settings": {
+      "skin": 0.6,
+      "chin": 0.35,
+      "protect_below": 0.9,
+      "full_protection": 0.45
+    },
+    "audit_sha256": "427e6a1cc11d6b3654501a4809b428fec1d93d60aa8ba4af1e93cabb4f3a7455",
+    "weight": "combined"
+  },
+  "source_assets": {
+    "quay.png": "ef1e2c3331dee1abc3cd36942a4eb38031c205072bc292feb547a8cd543272db",
+    "cruise.png": "02864244b4fd0342b4149029eac6fc3b4e0fdafff6c8ee02e47e2712a1e7eac5",
+    "aligned.npy": "754e0a8f4e52e134af4d2dcca78baca8d31cf411862a2e64fc2d7137d9b35d78",
+    "badge.npy": "1d1007814476f0efe6ad0b8a69a7aa4889963165ae977ce820d65d906997495e",
+    "river.py": "2fc38fccd3099a28a9ab5f7e103ec77bb73ce8adc8bb1029d019c4761e3e1a97",
+    "presenter.py": "001f5e7917184e3829af8fc4f58990a50d9b6122a8db51d615f466fa1fc8195a",
+    "seine_c.py": "346b7425b4555626564da7f12e176da90d45615fe789de9fd043521a4d34f098",
+    "seine_d.py": "fbc934e29c77089d1fb77d2d0d86a6376d8a3e80747a4ed7cf1df29055165451",
+    "seine_rail.py": "281256b7b0713938076dafa861479d48c5a24ac3017133e0dcb44ef571b65a35",
+    "seine_finish.py": "7123934edae643c06a848e977bfc82a8b43025e52980ad5fb47e34ea1cffc1e4",
+    "seine_skin.py": "2abc482601e2be7846ea1faebbe59fd7e483a36a53941748e3558ae9fa6ce499",
+    "skin.npy": "afd1a80a3b3b158a7db1195cb97743d1b06e0e0245a521075b3b64aa60b28478"
+  },
+  "motion": [
+    "two-way deck traffic",
+    "cruise departure and wake",
+    "moored launch",
+    "river and reflections",
+    "shared camera"
+  ],
+  "baseline": "SeineEFlare",
+  "presenter_test": {
+    "exposure_delta_ev": -0.3333333333333333,
+    "shadow": "EFlare",
+    "shared_camera": true,
+    "sleeve_width_before_after": [
+      [
+        2.325221061706543,
+        2.2960000038146973
+      ],
+      [
+        3.6586666107177734,
+        3.5918033123016357
+      ]
+    ]
+  }
+}
