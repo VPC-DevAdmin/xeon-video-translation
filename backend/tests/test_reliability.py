@@ -173,13 +173,15 @@ def test_mode_and_idempotent_submission(tmp_path, monkeypatch):
         assert first.status_code == second.status_code == 201
         assert first.json()["job_id"] == second.json()["job_id"]
         state = o.get_job("c" * 32)
-        assert state.lipsync_backend == "latentsync"
+        assert state.lipsync_backend == "tbdub"
         assert state.enable_output_stabilization is False
         assert client.get("/jobs/bad").status_code == 400
 
 
 def test_timeline_preserves_second_onset(tmp_path):
-    import subprocess, wave, array
+    import subprocess
+    import numpy as np
+    import soundfile as sf
 
     files = []
     for i, frequency in enumerate([400, 800]):
@@ -203,10 +205,10 @@ def test_timeline_preserves_second_onset(tmp_path):
         files.append(path)
     output = tmp_path / "timeline.wav"
     tts._assemble_timeline(files, [{"start": 1, "end": 2}, {"start": 4, "end": 5}], output)
-    with wave.open(str(output)) as audio:
-        samples = array.array("h", audio.readframes(audio.getnframes()))
-    assert max(abs(s) for s in samples[24000 : 2 * 24000]) == 0
-    assert max(abs(s) for s in samples[3 * 24000 : 3 * 24000 + 2000]) > 100
+    samples, rate = sf.read(str(output), dtype="float32")     # the timeline is written as 32-bit float
+    assert rate == 24000
+    assert np.abs(samples[24000 : 2 * 24000]).max() == 0
+    assert np.abs(samples[3 * 24000 : 3 * 24000 + 2000]).max() > 100 / 32768
 
 
 @pytest.mark.asyncio
