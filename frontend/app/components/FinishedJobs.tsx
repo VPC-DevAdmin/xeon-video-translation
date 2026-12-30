@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { artifactUrl, listJobs, API_BASE_URL, type JobRecord } from "../lib/api";
+import { artifactUrl, finalVideoPath, listJobs, API_BASE_URL, type JobRecord } from "../lib/api";
 import { LANGUAGES } from "./LanguagePicker";
 
 const MODE_LABEL: Record<string, string> = { stream: "Streaming", fast: "Fast", quality: "Quality", dub: "Audio only" };
@@ -42,7 +42,7 @@ export function FinishedJobs({ refreshKey }: { refreshKey?: string }) {
           setError("");
         }
       } catch (e) {
-        if (alive) setError(String(e));
+        if (alive) setError(e instanceof Error ? e.message : String(e));
       }
     }
     void load();
@@ -65,6 +65,7 @@ export function FinishedJobs({ refreshKey }: { refreshKey?: string }) {
           const lang = LANGUAGES.find(l => l.code === job.target_language);
           const base = `${stem(job.input_filename)} · ${job.target_language} · ${job.mode || "job"}`;
           const isAudioOnly = job.mode === "dub";
+          const videoPath = finalVideoPath(job);
           return (
             <li key={job.job_id} className="p-3">
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -75,13 +76,13 @@ export function FinishedJobs({ refreshKey }: { refreshKey?: string }) {
                 </span>
               </div>
               <div className="flex flex-wrap gap-4 mt-2 text-sm">
-                {!isAudioOnly && (
+                {!isAudioOnly && videoPath && (
                   <button className="text-accent-soft underline" onClick={() => setOpen(open === job.job_id ? null : job.job_id)}>
                     {open === job.job_id ? "Hide" : "Watch"}
                   </button>
                 )}
-                {!isAudioOnly && (
-                  <a className="text-accent-soft underline" href={artifactUrl(job.job_id, "final.mp4")} download={`${base}.mp4`}>
+                {!isAudioOnly && videoPath && (
+                  <a className="text-accent-soft underline" href={artifactUrl(job.job_id, videoPath)} download={`${base}.mp4`}>
                     Download video
                   </a>
                 )}
@@ -91,10 +92,10 @@ export function FinishedJobs({ refreshKey }: { refreshKey?: string }) {
                 <a className="text-accent-soft underline" href={`${API_BASE_URL}/jobs/${job.job_id}/subtitles/srt`} download={`${base}.srt`}>
                   Subtitles (SRT)
                 </a>
-                <a className="text-ink-400 underline" href={`/studio`}>Open in studio</a>
+                <a className="text-ink-400 underline" href={`/studio?job=${encodeURIComponent(job.job_id)}`}>Open in studio</a>
               </div>
-              {open === job.job_id && (
-                <video controls preload="metadata" className="w-full mt-3 rounded bg-black" src={artifactUrl(job.job_id, "final.mp4")} />
+              {open === job.job_id && videoPath && (
+                <video controls preload="metadata" className="w-full mt-3 rounded bg-black" src={artifactUrl(job.job_id, videoPath)} />
               )}
             </li>
           );

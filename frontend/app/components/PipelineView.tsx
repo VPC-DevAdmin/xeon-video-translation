@@ -11,12 +11,12 @@ interface StageMeta {
 }
 
 const STAGES: StageMeta[] = [
-  { key: "audio", title: "Audio extract", blurb: "ffmpeg → 16 kHz mono WAV" },
-  { key: "transcribe", title: "Transcribe", blurb: "whisper large-v3" },
-  { key: "translate", title: "Translate", blurb: "LLM, per segment" },
+  { key: "audio", title: "Prepare audio", blurb: "Separate speech from your video" },
+  { key: "transcribe", title: "Transcribe", blurb: "Recognize the source dialogue" },
+  { key: "translate", title: "Translate", blurb: "Match meaning and speaking time" },
   { key: "tts", title: "Voice clone", blurb: "Cloned voice, checked per sentence" },
-  { key: "lipsync", title: "Lip sync", blurb: "LatentSync; streaming renders speech spans only" },
-  { key: "mux", title: "Mux & watermark", blurb: "ffmpeg + overlay" },
+  { key: "lipsync", title: "Lip sync", blurb: "Match mouth movement to speech" },
+  { key: "mux", title: "Finish video", blurb: "Combine and check the final result" },
 ];
 
 const STATUS_LABEL: Record<StageStatus, string> = {
@@ -42,7 +42,7 @@ export function PipelineView({ job }: { job: JobRecord | null }) {
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div className="project-pipeline grid grid-cols-1 md:grid-cols-3 gap-4">
       {STAGES.map((meta) => {
         const stage = byName.get(meta.key);
         const status: StageStatus = stage?.status ?? "pending";

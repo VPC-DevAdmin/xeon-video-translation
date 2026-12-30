@@ -34,3 +34,49 @@ test("Aurora keeps setup in drawers and requests audio without camera for a call
   expect(requests[0].audio).toBeTruthy();
   expect(requests[0].video).toBe(false);
 });
+
+test("ending during microphone permission stops the late microphone", async ({ page }) => {
+  await page.route("**/api/personas", route => route.fulfill({ json: { personas: [{ id: "alex", name: "Alex", language: "en" }] } }));
+  let sessions = 0;
+  await page.route("**/ingest/assistant/sessions", route => { sessions++; return route.fulfill({ json: { session_id: "unexpected" } }); });
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.stopped = false;
+    navigator.mediaDevices.getUserMedia = () => new Promise(resolve => {
+      w.releaseMic = () => resolve({ getTracks: () => [{ stop: () => { w.stopped = true; } }] } as unknown as MediaStream);
+    });
+  });
+  await page.goto("/assistant");
+  await page.getByRole("button", { name: "Start conversation" }).click();
+  await page.getByRole("button", { name: "End conversation" }).click();
+  await page.evaluate(() => (window as any).releaseMic());
+  await expect.poll(() => page.evaluate(() => (window as any).stopped)).toBe(true);
+  await expect(page.getByRole("button", { name: "Start conversation" })).toBeEnabled();
+  expect(sessions).toBe(0);
+});
+
+test("ending during session creation deletes the late server session", async ({ page }) => {
+  await page.route("**/api/personas", route => route.fulfill({ json: { personas: [{ id: "alex", name: "Alex", language: "en" }] } }));
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] } as unknown as MediaStream);
+  });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let entered = false, deleted = false;
+  await page.route("**/ingest/assistant/sessions", async route => {
+    entered = true;
+    await pending;
+    await route.fulfill({ json: { session_id: "late-session" } });
+  });
+  await page.route("**/ingest/assistant/sessions/late-session", route => {
+    deleted = route.request().method() === "DELETE";
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/assistant");
+  await page.getByRole("button", { name: "Start conversation" }).click();
+  await expect.poll(() => entered).toBe(true);
+  await page.getByRole("button", { name: "End conversation" }).click();
+  release();
+  await expect.poll(() => deleted).toBe(true);
+  await expect(page.getByRole("button", { name: "Start conversation" })).toBeEnabled();
+});

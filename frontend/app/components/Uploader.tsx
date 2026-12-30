@@ -49,7 +49,7 @@ export function Uploader({
   return (
     <div
       {...getRootProps()}
-      className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer
+      className={`project-uploader border-2 border-dashed rounded-lg p-8 text-center cursor-pointer
         transition-colors
         ${
           isDragActive
@@ -76,13 +76,14 @@ export function Uploader({
         </div>
       ) : (
         <div className="text-ink-300">
+          <svg className="project-upload-icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg>
           <p className="font-medium">Drop a video here, or click to browse</p>
           <p className="text-sm text-ink-400 mt-1">
             mp4 / mov / webm / mkv · up to {MAX_UPLOAD_MB / 1024} GB · ≤ {MAX_UPLOAD_MINUTES} min
           </p>
-          {rejected && <p className="text-sm text-red-400 mt-2">{rejected}</p>}
         </div>
       )}
+      {rejected && <p role="alert" className="project-error">{rejected}</p>}
     </div>
   );
 }
