@@ -277,6 +277,18 @@ class Settings(BaseSettings):
     # A maya2 line stops looking for a take once this many have been heard and one is
     # complete, without waiting for one that also matches the speaker's timing. 0: wait.
     tts_maya_settle_takes: int = Field(0, ge=0, le=20)
+    # Languages (of tts_maya_languages) spoken with the model's own pronunciation instead of
+    # the accent of the speaker's reference clip: a short sentence of the language, made from
+    # the speaker's voice print alone, leads every prompt in place of the clip (see
+    # pipeline/tts_maya.py). Only languages with a priming sentence there. Empty: off.
+    tts_maya_native_accent_languages: str = ""
+    # The service that gives those takes the speaker's voice back (services/voice-convert).
+    # Without it they keep the weaker likeness of the voice print.
+    voice_convert_url: str = ""
+    voice_convert_timeout_seconds: int = Field(120, ge=10)
+    # A maya2 line keeps, of its complete takes, only those heard within this much of the
+    # clearest one before the usual timing score picks among them. 0: the score alone picks.
+    tts_maya_clarity_margin: float = Field(0.0, ge=0.0, le=0.2)
     # True: a delivered line outside the timing or screening tolerances fails the job.
     # False (default): the job completes and delivery_review.json records the lines to review.
     delivery_gate_strict: bool = False
