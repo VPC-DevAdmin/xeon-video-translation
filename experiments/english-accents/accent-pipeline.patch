@@ -1,0 +1,133 @@
+diff -ru a/backend/app/config.py b/backend/app/config.py
+--- a/backend/app/config.py	2026-12-30 20:57:05.053497213 +0000
++++ b/backend/app/config.py	2026-12-30 20:57:05.041497259 +0000
+@@ -296,6 +296,17 @@
+     # Without it they keep the weaker likeness of the voice print.
+     voice_convert_url: str = ""
+     voice_convert_timeout_seconds: int = Field(120, ge=10)
++    # A recording of another speaker (inside the job volume, 1-30 s) whose accent the MOSS
++    # voice takes on: each line is spoken from this recording and then given the job's own
++    # speaker's voice by the conversion service above, which must be set. Empty: off.
++    # Written instructions ("speak with a Southern accent") were tried on MOSS and CosyVoice3
++    # on 19 Dec 2026 and gave no audible accent.
++    tts_accent_reference_path: str = ""
++    # The way of speaking a job in its own language is reworded into, in plain words
++    # ("Southern American English, as spoken in Tennessee"): each line keeps its meaning,
++    # names, numbers and length and takes that region's everyday phrasing. Empty: a
++    # same-language job keeps the speaker's words exactly.
++    same_language_wording: str = ""
+     # A maya2 line keeps, of its complete takes, only those heard within this much of the
+     # clearest one before the usual timing score picks among them. 0: the score alone picks.
+     tts_maya_clarity_margin: float = Field(0.0, ge=0.0, le=0.2)
+diff -ru a/backend/app/pipeline/translate.py b/backend/app/pipeline/translate.py
+--- a/backend/app/pipeline/translate.py	2026-12-30 20:57:05.041497259 +0000
++++ b/backend/app/pipeline/translate.py	2026-12-30 20:57:05.041497259 +0000
+@@ -507,6 +507,39 @@
+         raise TranslationError(str(e)) from e
+ 
+ 
++# A reworded line is spoken in the time of the original: past this much longer it is
++# asked for again, and then the speaker's own words are kept.
++_REWORD_MAX_GROWTH = 1.15
++
++
++def _reworded(text: str, language: str) -> str:
++    """The line in the phrasing of `settings.same_language_wording`, same language and length."""
++    way = settings.same_language_wording.strip()
++    system = (
++        f"You rewrite one line of a spoken video in {LANG_NAMES.get(language, language)} so it sounds like "
++        f"a native speaker of this way of speaking: {way}. Use that region's everyday words and turns of "
++        "phrase where they fit naturally, lightly: most of the line stays as it is. Keep the meaning, every "
++        "name, product name, acronym and number exactly as written, and keep the line no longer than the "
++        "original. Do not add sentences, spell out an accent phonetically, or explain. Output only the line."
++    )
++    limit = int(len(text) * _REWORD_MAX_GROWTH) + 4
++
++    def ask(temperature, note=""):
++        return llm.chat([{"role": "system", "content": system}, {"role": "user", "content": f"Line: {text}{note}"}],
++                        temperature=temperature, max_tokens=max(64, min(1024, 4 * len(text)))).strip().strip('"')
++
++    try:
++        line = ask(0.3)
++        if len(line) > limit:
++            line = ask(0.0, f"\nAt most {limit} characters.")
++    except llm.LLMError as e:
++        raise TranslationError(str(e)) from e
++    if not line or len(line) > limit:
++        log.info("rewording kept the speaker's words: %d characters for %d", len(line), limit)
++        return text
++    return line
++
++
+ # --------------------------------------------------------------------------- #
+ # Public entrypoint
+ # --------------------------------------------------------------------------- #
+@@ -642,7 +675,7 @@
+         slot = end - float(seg["start"])
+         budget = char_budget(tgt, slot)
+         if src == tgt:
+-            translated = source_text
++            translated = _reworded(source_text, tgt) if settings.same_language_wording.strip() else source_text
+         elif backend == "llm":
+             # Very short lines ("Okay.") get no context: the model translated the
+             # context instead (7 Oct 2026: "Okay." -> five sentences).
+diff -ru a/backend/app/pipeline/tts_moss.py b/backend/app/pipeline/tts_moss.py
+--- a/backend/app/pipeline/tts_moss.py	2026-12-30 20:57:05.041497259 +0000
++++ b/backend/app/pipeline/tts_moss.py	2026-12-30 20:57:05.041497259 +0000
+@@ -105,9 +105,33 @@
+         pool.give(url)
+ 
+ 
++def _accent(reference):
++    """(the recording the voice service speaks from, the speaker to give the take back to).
++
++    With an accent recording set, the service speaks from it and the take is then revoiced
++    as the job's speaker; otherwise it speaks from the speaker's own reference as before."""
++    accent = settings.tts_accent_reference_path.strip()
++    if not accent:
++        return reference, None
++    if not settings.voice_convert_url.strip():
++        raise RuntimeError('An accent recording needs the voice conversion service (VOICE_CONVERT_URL)')
++    if not Path(accent).is_file():
++        raise RuntimeError(f'Accent recording is unavailable: {accent}')
++    return accent, reference
++
++
++def _own_voice(output, speaker, report):
++    """Revoice an accent take as the speaker and say so in its report."""
++    if speaker is not None:
++        report['accent_reference'] = settings.tts_accent_reference_path.strip()
++        report['revoiced'] = tts_maya._revoiced(output, speaker)
++    return report
++
++
+ def synthesize(text, language, reference, output, *, style='neutral', target_seconds=None, seed=None):
+     if language in tts_maya.languages():
+         return tts_maya.synthesize(text, language, reference, output, target_seconds=target_seconds, seed=seed)
++    reference, speaker = _accent(reference)
+     payload = {'text':text, 'language':language, 'reference_path':str(reference),
+                'output_path':str(output), 'style':style, 'target_seconds':target_seconds,
+                'seed':secrets.randbelow(2**31) if seed is None else seed}
+@@ -131,7 +155,7 @@
+         or report.get('cpu_offload') is not False or not path.is_file()
+         or report.get('sha256') != hashlib.sha256(path.read_bytes()).hexdigest()):
+         raise RuntimeError('Unverified MOSS output or incompatible GPU service')
+-    return report
++    return _own_voice(output, speaker, report)
+ 
+ 
+ def synthesize_many(text, language, reference, takes, *, style='neutral', target_seconds=None, ahead=None):
+@@ -145,6 +169,7 @@
+         if ahead is not None and ahead.dropped.is_set():
+             return None
+         return tts_maya.synthesize_many(text, language, reference, takes, target_seconds=target_seconds)
++    reference, speaker = _accent(reference)
+     payload = {'text':text, 'language':language, 'reference_path':str(reference), 'style':style,
+                'target_seconds':target_seconds,
+                'takes':[{'seed':seed, 'output_path':str(output)} for output, seed in takes]}
+@@ -172,4 +197,4 @@
+             or report.get('cpu_offload') is not False or not path.is_file()
+             or report.get('sha256') != hashlib.sha256(path.read_bytes()).hexdigest()):
+             raise RuntimeError('Unverified MOSS output or incompatible GPU service')
+-    return reports
++    return [_own_voice(output, speaker, report) for (output, seed), report in zip(takes, reports)]

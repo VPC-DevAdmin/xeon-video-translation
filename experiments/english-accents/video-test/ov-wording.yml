@@ -1,0 +1,4 @@
+services:
+  backend:
+    environment:
+      SAME_LANGUAGE_WORDING: "Southern American English, as spoken in Tennessee"

@@ -1,0 +1,38 @@
+[
+ {
+  "i": 1,
+  "start": 0.0,
+  "end": 6.06,
+  "text": "Hello, everyone. I'm coming to you from our Intel Vision event taking place in Las Vegas."
+ },
+ {
+  "i": 2,
+  "start": 6.36,
+  "end": 12.94,
+  "text": "If you haven't heard, we're really excited to announce launch of Intel Gaudi 3 accelerators in IBM Cloud."
+ },
+ {
+  "i": 3,
+  "start": 13.48,
+  "end": 24.58,
+  "text": "Gaudi 3 is poised for enterprise AI inference market, offering much more competitive performance at a really low cost for most enterprise workloads."
+ },
+ {
+  "i": 4,
+  "start": 25.29,
+  "end": 35.09,
+  "text": "This includes workloads like chatbots, content summarization, across a variety of open source models like Lama, Mixrel, and IBM's own Granite models."
+ },
+ {
+  "i": 5,
+  "start": 35.57,
+  "end": 42.91,
+  "text": "We're really excited to partner with a number of customers to offer this viable alternative at a much cheaper price point."
+ },
+ {
+  "i": 6,
+  "start": 43.09,
+  "end": 47.89,
+  "text": "And looking forward to how well Gaudi takes off in this really competitive marketplace."
+ }
+]

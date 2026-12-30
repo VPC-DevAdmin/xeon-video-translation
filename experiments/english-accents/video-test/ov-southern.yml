@@ -1,0 +1,4 @@
+services:
+  backend:
+    environment:
+      TTS_ACCENT_REFERENCE_PATH: /jobs/accent-refs/reference-p310-tennessee.wav

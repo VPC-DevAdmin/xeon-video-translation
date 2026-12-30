@@ -1,0 +1,48 @@
+services:
+  backend:
+    environment:
+      TTS_MAYA_SETTLE_TAKES: "5"
+      ENABLE_BACKGROUND_AUDIO: "true"
+      VOICE_ISOLATOR_URL: http://voice-isolator:8000
+      TTS_MAYA_NATIVE_ACCENT_LANGUAGES: "gu"
+      VOICE_CONVERT_URL: http://voice-convert:8000
+      TTS_MAYA_CLARITY_MARGIN: "0.03"
+  voice-isolator:
+    image: polyglot-demo/voice-isolator:gpu
+    container_name: polyglot2g-voice-isolator
+    environment:
+      JOB_ARTIFACTS_DIR: /jobs
+      HF_HOME: /models/huggingface
+      DEVICE: cuda
+    volumes:
+      - jobs:/jobs
+      - models:/models
+      - /home/user/xeon-video-translation/services/voice-isolator/app.py:/app/app.py:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["5"]
+              capabilities: [gpu]
+  voice-convert:
+    image: polyglot-demo/tts-cosyvoice:gpu
+    container_name: polyglot2g-voice-convert
+    working_dir: /srv
+    command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      JOB_ARTIFACTS_DIR: /jobs
+    volumes:
+      - jobs:/jobs
+      - models:/models:ro
+      - /home/user/xeon-video-translation/services/voice-convert/app.py:/srv/app.py:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["2"]
+              capabilities: [gpu]
+  lipsync-tbdub:
+    environment:
+      TBDUB_LOWER_FACE_ABOVE: "0"
