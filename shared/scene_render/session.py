@@ -13,7 +13,7 @@ from .prepare import digest
 
 
 class Session:
-    def __init__(self, root, scene_id, source, device="cpu", *, start=0, plate_start=0):
+    def __init__(self, root, scene_id, source, device="cpu", *, start=0, plate_start=0, finish_class=Finish):
         if (
             not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", scene_id)
             or min(start, plate_start) < 0
@@ -52,12 +52,18 @@ class Session:
         depth = self.scene / "defocus.npy"
         p = Profile(**json.loads(profile.read_text()))
         if (
-            p.key or p.overhead or p.material_light or p.sky_light or p.material_shadows
+            p.key
+            or p.overhead
+            or p.material_light
+            or p.sky_light
+            or p.material_shadows
+            or p.face_light
+            or p.cloth_depth
         ) and self.normals is None:
             raise ValueError("Directional lighting requires source normals")
         if p.optical_match and not depth.exists():
             raise ValueError("Optical matching requires a depth map")
-        self.finish = Finish(
+        self.finish = finish_class(
             p,
             self.shape,
             device,
@@ -101,7 +107,11 @@ class Session:
             self.audit[name] = info
             return values
 
-        self.detail = load_correction("detail") if p.temporal_detail else None
+        self.detail = (
+            load_correction("detail")
+            if p.temporal_detail or p.supported_texture
+            else None
+        )
         self.reconstruction = (
             load_correction("reconstruction") if p.reconstruction else None
         )
@@ -137,6 +147,7 @@ class Session:
         tail=None,
         watermark=None,
         check_cancel=None,
+        output_writer=writer,
     ):
         if start != self.index or end <= start or end > self.total:
             raise ValueError(
@@ -170,7 +181,7 @@ class Session:
                 raise ValueError("Speech edits do not cover this window")
             if tail:
                 ranges.append(load(tail))
-            with writer(
+            with output_writer(
                 path, self.shape, watermark, fine=bool(self.finish.p.shared_sensor)
             ) as write:
                 for i in range(start, end):

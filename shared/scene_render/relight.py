@@ -75,6 +75,76 @@ class Surfaces:
         ev = sky_ev + fill + bounce + neutral - 0.125 * self.forehead
         return torch.exp2(amount * ev.clamp(-0.2, 0.35))
 
+    def face_light(self, nx, ny, history, amount):
+        """Broad achromatic changes in stops for the locked London framing."""
+        cheek = ramp(self.rows, 0.205, 0.063)
+        jaw = ramp(self.rows, 0.275, 0.082)
+        neck = ramp(self.rows, 0.377, 0.035)
+        face = self.skin * cheek * (1 - ramp(self.rows, 0.42, 0.035))
+        wall = (0.76 * nx - 0.42 * ny).clamp(-0.55, 0.85)
+        falloff = -0.066 - 0.245 * jaw - 0.135 * wall
+        # Dark under-jaw skin receives bounce. Keep the bright shirt out.
+        # The usual warm mask fades on very dark skin. Extend coverage
+        # only immediately below the chin, above the collar.
+        lift = 0.34 * (1 - ramp(self.y, 0.07, 0.085))
+        support = (self.skin * 4).clamp_max(1) * (1 - ramp(self.rows, 0.423, 0.025))
+        ev = torch.lerp(face * falloff, support * lift, neck)
+        ev = expand(smooth(F.avg_pool2d(ev, 4, 4), 5), self.alpha.shape[1:])
+        ev = history.stabilize("face_ev", ev, 0.62, 0.062)
+        return torch.exp2(amount * inside(self.alpha, 3) * ev.clamp(-0.36, 0.31))
+
+    def texture(self, source, delta, history, amount):
+        """Restore only recorded detail supported on both sides of this frame."""
+        y = luma(source, self.weights)
+        middle = smooth(y, 3)
+        fine = y - middle
+        band = middle - smooth(middle, 5)
+        # Native five-frame residuals supply sign and evidence. Exclude
+        # eyes, mouth and brows by row in this fixed-camera experiment.
+        skin_zone = ramp(self.rows, 0.105, 0.028) * (
+            1 - ramp(self.rows, 0.176, 0.028)
+        ) + ramp(self.rows, 0.247, 0.019) * (1 - ramp(self.rows, 0.292, 0.017))
+        skin = self.skin * skin_zone
+        peak = F.max_pool2d(y, 7, 1, 3)
+        span = peak + F.max_pool2d(-y, 7, 1, 3)
+        knit = self.cloth * (1 - ramp(peak, 0.22, 0.10))
+        safe = (1 - ramp(span, 0.102, 0.135)) * inside(self.alpha, 6)
+        support = smooth(ramp(delta.abs() * 255, 0.06, 0.58), 5)
+        confidence = history.stabilize("texture_support", support, 0.51, 0.14)
+        confidence = confidence.sqrt() * (1 - 0.87 * history.motion)
+        if history.grid is not None:
+            confidence *= history.trust
+        # The central knit already resolves well. Favor the outer sleeves.
+        x = torch.linspace(-0.5, 0.5, y.shape[-1], device=y.device)[None, None, :]
+        outer = ramp(abs(x + 0.018), 0.035, 0.065)
+        residual = skin * (1.12 * fine + 0.79 * band) + knit * (0.67 + 0.65 * outer) * (
+            0.79 * fine + 0.26 * band
+        )
+        # Cap the additional luma relative to same-pixel native evidence.
+        limit = ((1.95 + skin * 1.9) * delta.abs()).clamp_max(4 / 255)
+        agreed = torch.minimum(residual.abs(), limit) * (residual * delta > 0)
+        return amount * safe * confidence * residual.sign() * agreed
+
+    def cloth_depth(self, original, nx, ny, history, amount):
+        """Shape folds and existing garment contact shadows above the black floor."""
+        y = luma(original, self.weights)
+        small = smooth(y, 5)
+        coarse = expand(smooth(F.avg_pool2d(y, 6, 6), 7), y.shape[1:])
+        # Broad folds versus local contacts on the darker side of accessories.
+        valley = ((coarse - small) / (coarse + 0.014)).clamp(-0.6, 0.8)
+        facing = (0.85 * ny - 0.68 * nx).clamp(-0.65, 0.85)
+        bright = ramp(y, 0.073, 0.10)
+        adjacent = expand(smooth(F.avg_pool2d(bright, 4, 4), 5), y.shape[1:])
+        contact = ramp(adjacent, 0.025, 0.24) * ramp(valley, 0.04, 0.4)
+        keep = self.cloth * ramp(small, 0.009, 0.014) * (1 - ramp(y, 0.065, 0.044))
+        ev = keep * (-0.29 + 0.39 * facing - 0.33 * valley - 0.18 * contact)
+        ev = history.stabilize("cloth_ev", ev, 0.59, 0.055)
+        # Protect bright hardware, seams and the deepest individual fibers.
+        safe = (
+            inside(self.alpha, 4) * ramp(y, 0.004, 0.006) * (1 - ramp(y, 0.063, 0.047))
+        )
+        return torch.exp2(amount * safe * ev.clamp(-0.43, 0.16))
+
     def shadows(self, rgb, nx, ny, amount):
         # A wide fold signal and a separate fine band keep the chest midpoint steady.
         y = luma(rgb, self.weights)

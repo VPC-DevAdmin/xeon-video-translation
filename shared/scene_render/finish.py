@@ -44,6 +44,9 @@ class Profile:
     stable_materials: float = 0.0
     shared_sensor: float = 0.0
     stable_edges: float = 0.0
+    face_light: float = 0.0
+    supported_texture: float = 0.0
+    cloth_depth: float = 0.0
 
     def __post_init__(self):
         if (
@@ -77,6 +80,9 @@ class Profile:
                     self.stable_materials,
                     self.shared_sensor,
                     self.stable_edges,
+                    self.face_light,
+                    self.supported_texture,
+                    self.cloth_depth,
                 )
             )
             or not 0 <= self.grain <= 3
@@ -117,11 +123,20 @@ class Finish:
     def __init__(self, profile, shape, device, depth=None):
         self.p = profile
         self.device = device
+        # Optional source-space treatment after native recovery, before speech
+        # edits and lighting. The original still drives masks and history.
+        self.source_filter = None
         h, w = self.shape = shape
         self.env = None
         self.history = (
             coherence.History()
-            if profile.stable_materials or profile.stable_edges
+            if (
+                profile.stable_materials
+                or profile.stable_edges
+                or profile.face_light
+                or profile.supported_texture
+                or profile.cloth_depth
+            )
             else None
         )
         self.resize = tuple(round(v * profile.scale) for v in shape)
@@ -262,6 +277,10 @@ class Finish:
             )
         if p.sky_light:
             gain *= surfaces.daylight(nx, ny, left, wall, p.sky_light)
+        if p.face_light:
+            gain *= surfaces.face_light(nx, ny, self.history, p.face_light)
+        if p.cloth_depth:
+            gain *= surfaces.cloth_depth(original, nx, ny, self.history, p.cloth_depth)
         # Remove only blue contamination close to the matte boundary. Do not
         # desaturate navy fabric, lanyard printing or watch faces in the core.
         if p.blue_spill:
@@ -279,6 +298,29 @@ class Finish:
             rgb = surfaces.shadows(rgb, nx, ny, p.material_shadows)
         return rgb * gain
 
+    def focus_background(self, bg):
+        p = self.p
+        focus = p.focus
+        if p.plate_detail:
+            bg, focus = self.plate(bg)
+        if p.focus:
+            mid = blur(bg)
+            if self.depth is not None:
+                mid = torch.lerp(mid, blur(mid, 7), self.depth)
+            bg = torch.lerp(bg, mid, focus)
+        if p.optical_match:
+            bg = relight.lens(bg, self.depth, self.rows, p.optical_match)
+        return bg
+
+    def finish_noise(self, noise, layer_alpha, x, y):
+        return noise
+
+    def refine_alpha(self, source, alpha):
+        return alpha
+
+    def expose_frame(self, composite, index):
+        return composite
+
     @torch.inference_mode()
     def frame(
         self, src, mask, plate, normals, tiles, index, detail=None, reconstruction=None
@@ -295,6 +337,7 @@ class Finish:
             alpha = coherence.matte(
                 self.history, source, alpha, self.rows, p.stable_edges
             )
+        alpha = self.refine_alpha(source, alpha)
         spill = self.spill_gain(rgb) if p.skin_spill else None
         daylight = self.daylight(rgb) if p.daylight_balance else None
         surfaces = None
@@ -304,6 +347,9 @@ class Finish:
             or p.reconstruction
             or p.shot_calibration
             or p.stable_materials
+            or p.face_light
+            or p.supported_texture
+            or p.cloth_depth
         ):
             surfaces = relight.Surfaces(rgb, alpha, self.weights, self.rows)
         if p.stable_materials:
@@ -316,19 +362,24 @@ class Finish:
             surfaces.shoulder = surfaces.cloth * (
                 1 - relight.ramp(self.rows, 0.49, 0.16)
             )
-        original = rgb.clone() if p.material_light else None
-        if p.temporal_detail:
+        original = rgb.clone() if p.material_light or p.cloth_depth else None
+        if p.temporal_detail or p.supported_texture:
             if detail is None or detail.shape != self.shape or detail.dtype != np.int8:
                 raise ValueError("Expected native-grid detail")
             delta = torch.as_tensor(detail.copy(), device=self.device)[None].float() / (
                 16 * 255
             )
+            extra = 0.0
+            if p.supported_texture:
+                extra = surfaces.texture(
+                    source, delta, self.history, p.supported_texture
+                )
             if p.stable_materials:
                 delta *= 1 - p.stable_materials * (
                     0.22 + 0.42 * self.history.motion
                 ) * (surfaces.cloth + 0.5 * surfaces.hair)
             source = (
-                source + p.temporal_detail * optics.inside(alpha, 4) * delta
+                source + p.temporal_detail * optics.inside(alpha, 4) * delta + extra
             ).clamp(0, 1)
         if p.reconstruction:
             if (
@@ -341,7 +392,14 @@ class Finish:
                 None
             ].float() / (16 * 255)
             source = surfaces.recover(source, correction, p.reconstruction)
-        if p.temporal_detail or p.reconstruction:
+        if self.source_filter is not None:
+            source = self.source_filter(index, source)
+        if (
+            p.temporal_detail
+            or p.reconstruction
+            or p.supported_texture
+            or self.source_filter is not None
+        ):
             rgb = linear(source)
         for rect, tile in tiles:
             apply_tile(rgb, rect, tile)
@@ -376,16 +434,7 @@ class Finish:
             rgba = coherence.weave_contrast(
                 self.history, rgba, surfaces.cloth, self.weights, p.stable_materials
             )
-        focus = p.focus
-        if p.plate_detail:
-            bg, focus = self.plate(bg)
-        if p.focus:
-            mid = blur(bg)
-            if self.depth is not None:
-                mid = torch.lerp(mid, blur(mid, 7), self.depth)
-            bg = torch.lerp(bg, mid, focus)
-        if p.optical_match:
-            bg = relight.lens(bg, self.depth, self.rows, p.optical_match)
+        bg = self.focus_background(bg)
         x, y = p.x, p.y
         u, v = max(0, -x), max(0, -y)
         dst = bg[:, max(y, 0) : y + self.resize[0], max(x, 0) : x + self.resize[1]]
@@ -404,7 +453,7 @@ class Finish:
             bg = optics.photographic(bg, self.weights, p.camera_finish)
         if p.shared_sensor:
             bg = coherence.camera_response(bg, self.weights, p.shared_sensor)
-        out = camera(bg) * 255
+        out = camera(self.expose_frame(bg, index)) * 255
         if p.grain:
             generator = torch.Generator(device=self.device).manual_seed(7919 + index)
             amplitude = p.grain
@@ -428,7 +477,7 @@ class Finish:
                     out, self.weights, p.grain, p.shared_sensor, generator
                 )
                 noise = torch.lerp(noise, unified, p.shared_sensor)
-            out += noise
+            out += self.finish_noise(noise, layer[3:], max(x, 0), max(y, 0))
         return (
             out.round().clamp(0, 255).byte().permute(1, 2, 0).contiguous().cpu().numpy()
         )
