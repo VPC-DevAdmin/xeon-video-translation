@@ -158,6 +158,7 @@ def test_pipeline_enforces_spoken_gate_and_uses_absolute_source_clock(tmp_path,m
         assert segment['source_text']=='Full source meaning.'
         assert len(row['duration_adaptation'])==2
     else:
+        monkeypatch.setattr(settings,'delivery_gate_strict',True)
         with pytest.raises(tts.TTSError,match='spoken timing failed'):tts._synthesize_per_segment(*args,**kwargs)
         evidence=tmp_path/'segments/segment-0.timing-review.json'
         assert evidence.exists() and json.loads(evidence.read_text())['timing_gate']['passed'] is False
@@ -179,6 +180,7 @@ def test_final_export_rechecks_timing_even_when_all_words_match(tmp_path,monkeyp
     monkeypatch.setattr(delivery_review,'video_packets',lambda p:{'seconds':3,'fps':25,'frames':75})
     monkeypatch.setattr(speech_candidates,'verify',lambda *a:{'passed':True,'review_required':False,'whisper':{'matched':True}})
     monkeypatch.setattr(gate,'activity',lambda *a:activity(3,[(0,1)]))
+    monkeypatch.setattr(settings,'delivery_gate_strict',True)
     with pytest.raises(RuntimeError,match='timing failures'):delivery_review.review(tmp_path,final)
     result=json.loads((tmp_path/'delivery_review.json').read_text())
     assert result['content_failed_lines']==0 and result['timing_failed_lines']==1

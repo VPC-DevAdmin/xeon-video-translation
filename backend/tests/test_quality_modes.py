@@ -37,7 +37,7 @@ def test_submission_persists_render_settings(mode):
     state = o.get_job(response.json()["job_id"])
     assert state.lipsync_backend == "tbdub"
     assert state.lipsync_quality == {"seed": 42}
-    assert state.options["translation_profile"] == ("quality" if mode == "quality" else "fast")
+    assert state.options["translation_profile"] == ("fast" if mode == "fast" else "quality")
 
 
 @pytest.mark.parametrize("value", ["0", "101", "1.5", "abc"])

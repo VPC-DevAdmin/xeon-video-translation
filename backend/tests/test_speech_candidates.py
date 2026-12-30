@@ -126,7 +126,7 @@ def test_fast_retries_only_failed_content_and_has_hard_budget(tmp_path,monkeypat
     monkeypatch.setattr(bank,'verify',lambda *a:{'policy':bank.VERIFICATION_POLICY,'passed':len(generated)>=2,'review_required':False})
     report=bank.select(tmp_path,'retry',tmp_path/'out.wav','Palabras','es',ref,generate,lambda p:0,quality=False)
     assert len(generated)==2 and report['selected']==1
-    monkeypatch.setattr(bank,'verify',lambda *a:{'policy':bank.VERIFICATION_POLICY,'passed':False,'review_required':False})
+    monkeypatch.setattr(bank,'verify',lambda *a:{'policy':bank.VERIFICATION_POLICY,'passed':False,'review_required':False,'qwen':{'text':''}})
     generated.clear()
     with pytest.raises(RuntimeError,match='No complete'):
         bank.select(tmp_path,'failure',tmp_path/'out.wav','Palabras','es',ref,generate,lambda p:0,quality=False)
@@ -273,7 +273,8 @@ def test_automatic_quality_voice_requires_gpu_overlay_and_respects_overrides(mon
     assert quality_voice('auto','es',options)=='moss'
     assert quality_voice('auto','en',options)=='moss'
     assert quality_voice('xtts','es',options)=='xtts'
-    assert quality_voice('auto','fr',options)=='auto'
+    assert quality_voice('auto','fr',options)=='moss'
+    assert quality_voice('auto','xx',options)=='auto'
     assert quality_voice('auto','es',{'translation_profile':'fast'})=='auto'
     assert quality_voice('auto','es',{**options,'voice':'Voice A'})=='auto'
 
@@ -303,7 +304,7 @@ def test_delivery_context_retry_requires_both_recognizers_and_keeps_failure(tmp_
     sf.write(tmp_path/'delivery_audio.wav',np.zeros(4*24000),24000)
     final=tmp_path/'final.mp4';final.write_bytes(b'encoded final stays unchanged')
     results=iter([
-        {'passed':False,'review_required':False,'whisper':{'matched':True},'reason':'content_mismatch'},
+        {'passed':False,'review_required':False,'whisper':{'matched':True},'reason':'content_mismatch','qwen':{'text':''}},
         {'passed':context_passed,'review_required':False,'whisper':{'matched':whisper_matched},'reason':'complete_match'}])
     monkeypatch.setattr(bank,'verify',lambda *a:next(results))
     if accepted:
