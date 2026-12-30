@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Dell × Intel | Video Studio",
-  description: "Translate video, preserve speaker voices, and talk with a live AI video assistant.",
+  title: "polyglot-demo",
+  description: "Open-source video translation demo (CPU-only).",
 };
 
 export default function RootLayout({

@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
+from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .engine import Engine, LANGUAGES, POLICY
@@ -29,6 +30,11 @@ class Line(BaseModel):
     # The model clones from a short clip and its exact transcript.
     reference_text: str = Field(min_length=1, max_length=1000)
     reference_language: str = 'en'
+    # How the reference shapes the take (see Engine._voice). 'primed' needs the three fields below.
+    conditioning: Literal['clone', 'voiceprint', 'primed'] = 'clone'
+    prime_path: str | None = None
+    prime_text: str | None = Field(None, min_length=1, max_length=1000)
+    prime_language: str | None = None
 
     @field_validator('text', 'reference_text')
     @classmethod
@@ -73,6 +79,10 @@ def checked(value, exists=True):
 
 def _render(req, takes):
     reference = checked(req.reference_path)
+    primed = req.conditioning == 'primed'
+    if primed and (not req.prime_path or not req.prime_text or req.prime_language not in LANGUAGES):
+        raise HTTPException(400, 'A primed take needs prime_path, prime_text and a supported prime_language')
+    prime = checked(req.prime_path) if primed else None
     outputs = [checked(path, False) for _, path in takes]
     if reference in outputs or len(set(outputs)) != len(outputs) or any(path.suffix != '.wav' for path in outputs):
         raise HTTPException(400, 'Use separate WAV output paths')
@@ -81,7 +91,8 @@ def _render(req, takes):
     def one(seed, output):
         return _engine.render(text=req.text, language=req.language, reference=reference,
                               reference_text=req.reference_text, reference_language=req.reference_language,
-                              output=output, seed=seed)
+                              output=output, seed=seed, conditioning=req.conditioning, prime=prime,
+                              prime_text=req.prime_text, prime_language=req.prime_language)
     try:
         return outputs, list(_pool.map(one, [seed for seed, _ in takes], outputs))
     except ValueError as exc:

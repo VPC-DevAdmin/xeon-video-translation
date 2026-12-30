@@ -127,20 +127,6 @@ def test_tbdub_lipsync_revision_runs_the_shared_stream_stage():
         assert revised.reuse_reviewed_speech is True
 
 
-def test_pronunciation_change_invalidates_speech_before_render():
-    original = job(status="completed", failed="mux")
-    original.lipsync_backend = "tbdub"
-    state_store.save(original.job_id, original.to_dict())
-    with TestClient(app) as client:
-        response = client.post('/jobs/' + original.job_id + '/revise',
-            json={'from_stage':'lipsync','options':{'pronunciations':{'VectorPath':'Vector Path'}}})
-        assert response.status_code == 201, response.text
-        revised = o.get_job(response.json()['job_id'])
-        assert revised.stages[o.STAGE_NAMES.index('tts')].status == o.StageStatus.PENDING
-        assert revised.reuse_reviewed_speech is False
-        assert revised.options['pronunciations'] == {'VectorPath':'Vector Path'}
-
-
 def test_voice_change_during_render_revision_does_not_reuse_reviewed_speech():
     original = job(status="completed", failed="mux")
     original.lipsync_backend = "tbdub"

@@ -32,18 +32,14 @@ export const LANGUAGES: Lang[] = [
 export function LanguagePicker({
   value,
   onChange,
-  disabled = false,
 }: {
   value: string;
   onChange: (code: string) => void;
-  disabled?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor="target-language" className="text-sm font-medium text-ink-300">Translate to</label>
+      <label className="text-sm font-medium text-ink-300">Translate to</label>
       <select
-        id="target-language"
-        disabled={disabled}
         className="bg-ink-700 border border-ink-600 rounded px-3 py-2 text-ink-200
                    focus:outline-none focus:ring-2 focus:ring-accent"
         value={value}

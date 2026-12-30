@@ -9,12 +9,10 @@
  * an uploaded file. See docs/gpu/README.md.
  */
 
-import { ProjectShell } from "../components/ProjectShell";
-import { useJobRefresh } from "../lib/useJobRefresh";
-import { translationModes, tbdubNotice } from "../lib/translationModes";
+import { translationModes, mouthFallbackNotice } from "../lib/translationModes";
 import { useEffect, useRef, useState } from "react";
 import { PipelineView } from "../components/PipelineView";
-import { StreamPlayer, type StreamProgress } from "../components/StreamPlayer";
+import { ResultPlayer } from "../components/ResultPlayer";
 import { LanguagePicker } from "../components/LanguagePicker";
 import { getJob, openJobEventStream, type JobRecord } from "../lib/api";
 
@@ -39,8 +37,6 @@ export default function LivePage() {
   const [mode, setMode] = useState<Mode>("fast");
   const [phase, setPhase] = useState<"idle" | "connecting" | "recording" | "submitting">("idle");
   const [job, setJob] = useState<JobRecord | null>(null);
-  const [stream, setStream] = useState<StreamProgress | null>(null);
-  const [streamEnded, setStreamEnded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -48,7 +44,6 @@ export default function LivePage() {
   const streamRef = useRef<MediaStream | null>(null);
   const sessionRef = useRef<string | null>(null);
   const esRef = useRef<EventSource | null>(null);
-  useJobRefresh(job, setJob);
 
   useEffect(() => {
     return () => {
@@ -72,7 +67,6 @@ export default function LivePage() {
     setError(null);
     esRef.current?.close();
     setJob(null);
-    setStream(null); setStreamEnded(false);
     setPhase("connecting");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -141,8 +135,6 @@ export default function LivePage() {
       setJob(initial);
       esRef.current?.close();
       esRef.current = openJobEventStream(job_id, async (eventName, data) => {
-        if (eventName === "stream_segment") { setStream(data as StreamProgress); return; }
-        if (eventName === "stream_end" || eventName === "job_completed") setStreamEnded(true);
         if (eventName === "stage_progress") {
           setJob((prev) =>
             prev
@@ -157,8 +149,7 @@ export default function LivePage() {
           return;
         }
         try {
-          const next = await getJob(job_id);
-          setJob(previous => previous?.job_id === job_id ? next : previous);
+          setJob(await getJob(job_id));
         } catch {
           /* tolerate transient errors */
         }
@@ -187,16 +178,23 @@ export default function LivePage() {
   const busy = phase !== "idle";
 
   return (
-    <ProjectShell title="Webcam translation" description="Record a clip, then translate it in your chosen language.">
-      <section className="project-panel project-capture">
+    <main className="mx-auto max-w-3xl p-6 space-y-6">
+      <header>
+        <h1 className="text-2xl font-semibold">Live capture</h1>
+        <p className="text-sm text-gray-500">
+          Webcam → WebRTC → GPU pipeline. Stop recording to submit the clip.
+          <a href="/avatar" className="ml-3 underline">Live voice avatar</a>
+        </p>
+      </header>
+      <a href="/studio" className="underline">Jobs and editor</a>
       <label className="block"><input type="checkbox" checked={captions} disabled={busy} onChange={e=>setCaptions(e.target.checked)}/> Provisional captions during capture</label>
       {phase==="recording"&&<p>{Math.floor(elapsed)} / {limit} seconds · {connection}</p>}
       {caption&&<p aria-live="polite">{caption}</p>}
 
-      <div className="project-camera-stage">{phase === "idle" && <div className="project-camera-hint"><span aria-hidden="true">◉</span><p>Your camera preview appears here</p><small>Camera and microphone access begins when you start recording.</small></div>}<video aria-label="Webcam preview" ref={videoRef} autoPlay muted playsInline className="w-full rounded bg-black aspect-video" /></div>
+      <video ref={videoRef} autoPlay muted playsInline className="w-full rounded bg-black aspect-video" />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <LanguagePicker value={target} onChange={setTarget} disabled={busy} />
+        <LanguagePicker value={target} onChange={setTarget} />
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium">Mode</span>
           <select
@@ -215,17 +213,17 @@ export default function LivePage() {
         </label>
       </div>
 
-      <p id="capture-tradeoffs" className="text-xs text-ink-400">{translationModes[mode].description} {mode !== "dub" && tbdubNotice} {mode === "quality" ? "Capture requests 1280 × 720 when the webcam supports it." : "Capture requests 640 × 360 in this mode; choose Quality to request 1280 × 720."}</p>
+      <p id="capture-tradeoffs" className="text-xs text-ink-400">{translationModes[mode].description} {mode !== "dub" && mouthFallbackNotice} {mode === "quality" ? "Capture requests 1280 × 720 when the webcam supports it." : "Capture requests 640 × 360 in this mode; choose Quality to request 1280 × 720."}</p>
       <div className="flex gap-3">
         <button
-          className="project-primary"
+          className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
           onClick={start}
           disabled={busy}
         >
           {phase === "connecting" ? "Connecting…" : "Start recording"}
         </button>
         <button
-          className="project-secondary"
+          className="rounded bg-red-600 px-4 py-2 text-white disabled:opacity-50"
           onClick={stop}
           disabled={phase !== "recording"}
         >
@@ -233,16 +231,15 @@ export default function LivePage() {
         </button>
       </div>
 
-      {error && <p role="alert" className="project-error">{error}</p>}
-      </section>
+      {error && <p className="text-sm text-red-600">{error}</p>}
 
       {job && (
         <>
-          <StreamPlayer key={job.job_id} job={job} progress={stream} ended={streamEnded} />
-          <details className="project-disclosure"><summary>Detailed progress · {job.status}</summary><PipelineView job={job} /></details>
+          <PipelineView job={job} />
+          {job.status === "completed" && <ResultPlayer job={job} />}
         </>
       )}
-    </ProjectShell>
+    </main>
   );
 }
 

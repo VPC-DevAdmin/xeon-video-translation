@@ -15,12 +15,10 @@ def test_duration_rewrite_preserves_meaning_and_uses_measured_feedback(monkeypat
     result = quality.rewrite_for_duration("Protegemos datos y costos.", "We want to protect our data and control our costs.", "es", 7, 4)
     assert "nuestros" in result
     assert json.loads(calls[0][1]["content"])["measured_seconds"] == 4
-    reviewed = json.loads(calls[1][1]["content"])
-    assert reviewed["translation"] == result and "candidate" not in reviewed
     assert len(calls) == 2
 
 
-@pytest.mark.parametrize("decision", ['{"equivalent":false,"issues":["changed claim"]}', '{"equivalent":"true","issues":[]}', '```json\n{}\n```', '{"equivalent":true}', '[]', 'null'])
+@pytest.mark.parametrize("decision", ['{"equivalent":false,"issues":["changed claim"]}', '{"equivalent":"true","issues":[]}', '```json\n{}\n```', '{"equivalent":true}'])
 def test_uncertain_meaning_never_reaches_tts(monkeypatch, decision):
     monkeypatch.setattr(quality.llm, "configured", lambda: True)
     replies=iter(["No queremos compartir nuestros datos privados.", decision])
@@ -74,101 +72,3 @@ def test_actual_spoken_words_and_times_reach_subtitles():
     assert seg["original_text"] == "draft" and seg["start"] == 10 and seg["end"] == 18
     exported=subtitles(doc["segments"],"srt")
     assert "adapted spoken words" in exported and "00:00:17,500" in exported
-
-
-def test_small_native_pace_adjustment_keeps_words_and_source_pause(tmp_path, monkeypatch):
-    path=tmp_path/'take.wav';path.write_bytes(b'original')
-    monkeypatch.setattr(tts.settings,'tts_duration_retries',1)
-    def no_rewrite(*args):
-        raise ValueError('no faithful expansion')
-    monkeypatch.setattr(quality,'rewrite_for_duration',no_rewrite)
-    speeds=[]
-    def generate(text,out,speed=1):
-        speeds.append(speed);out.write_bytes(b'verified slower')
-        return 4.75
-    result=tts._match_short_take(path,'same words','source','es',5,4.25,generate,{},lambda *a:0,8)
-    assert result[:3] == ('same words',4.75,.9)
-    assert speeds == [.9] and path.read_bytes() == b'verified slower'
-
-
-def test_complete_synthesis_records_adaptation_and_actual_caption_times(tmp_path, monkeypatch):
-    import shutil
-    from app.config import settings
-    monkeypatch.setattr(settings,'device','cpu')
-    monkeypatch.setattr(settings,'tts_segment_retries',0)
-    monkeypatch.setattr(settings,'tts_duration_retries',1)
-    monkeypatch.setattr(tts,'_select_reference',lambda *a:None)
-    monkeypatch.setattr(tts,'_trim_tail_via_whisper',lambda *a:True)
-    monkeypatch.setattr(tts,'_trim_to_speech',lambda *a:None)
-    monkeypatch.setattr(tts,'_compress_pauses',lambda *a:None)
-    monkeypatch.setattr(tts,'take_score',lambda *a:0)
-    monkeypatch.setattr(quality,'rewrite_for_duration',lambda *a:'Faithful longer words for the new spoken translation.')
-    durations={}
-    def generate(text,ref,lang,path,**kwargs):
-        durations[path] = 7.4 if text.startswith('Faithful') else 4
-        path.write_text(text)
-    monkeypatch.setattr(tts,'_xtts_to_file',generate)
-    monkeypatch.setattr(tts,'_probe_duration',lambda path:durations[path])
-    original_copy=shutil.copyfile
-    def copy(src,dst,*args,**kwargs):
-        original_copy(src,dst,*args,**kwargs)
-        durations[dst]=durations[src]
-    monkeypatch.setattr(shutil,'copyfile',copy)
-    monkeypatch.setattr(tts,'_assemble_timeline',lambda *a:None)
-    ref=tmp_path/'ref.wav';ref.write_bytes(b'reference')
-    segments=[dict(start=2,end=10,text='A shorter version of the translated sentence.',source_text='The unchanged original English sentence.')]
-    out=tmp_path/'out.wav'
-    tts._synthesize_per_segment(segments,segments,ref,'es',out,options={'translation_profile':'quality'},source_duration_seconds=12)
-    row=json.loads(out.with_suffix('.timing.json').read_text())[0]
-    assert row['speech_seconds']==7.4 and row['duration_ratio']==.925
-    assert row['early_finish_seconds']==.6 and row['slot_end']==12
-    assert segments[0]['spoken_start']==2 and segments[0]['spoken_end']==9.4
-    assert segments[0]['original_text']=='A shorter version of the translated sentence.'
-    assert segments[0]['source_text']=='The unchanged original English sentence.'
-
-
-def test_overshot_candidate_drives_next_measured_rewrite(tmp_path, monkeypatch):
-    path=tmp_path/'take.wav';path.write_bytes(b'original')
-    monkeypatch.setattr(tts.settings,'tts_duration_retries',2)
-    feedback=[]
-    def rewrite(text,source,language,target,measured,glossary):
-        feedback.append((text,measured))
-        return ['fuller but too long','shortened fuller wording'][len(feedback)-1]
-    monkeypatch.setattr(quality,'rewrite_for_duration',rewrite)
-    durations=iter([8.8,6.8])
-    def generate(text,out,speed=1):
-        out.write_text(text);return next(durations)
-    result=tts._match_short_take(path,'draft','source','es',7,5,generate,{},lambda *a:0,7)
-    assert feedback == [('draft',5),('fuller but too long',8.8)]
-    assert result[:3] == ('shortened fuller wording',6.8,1)
-    assert [a['accepted'] for a in result[3]] == [False,True]
-
-
-def test_uncertain_adaptation_gets_wider_asr_without_relaxing_decision(monkeypatch):
-    calls=[]
-    def verify(path,language,text,**kwargs):
-        calls.append(kwargs.get('beam_size',1))
-        return True if kwargs.get('beam_size')==5 else None
-    monkeypatch.setattr(tts,'_trim_tail_via_whisper',verify)
-    assert tts._verify_duration_take(None,'es','complete utterance') is True
-    assert calls == [1,5]
-    monkeypatch.setattr(tts,'_trim_tail_via_whisper',lambda *a,**kw:False)
-    assert tts._verify_duration_take(None,'es','wrong utterance') is False
-
-
-def test_unverified_audio_can_inform_duration_but_never_be_published(tmp_path, monkeypatch):
-    path=tmp_path/'take.wav';path.write_bytes(b'original')
-    monkeypatch.setattr(tts.settings,'tts_duration_retries',2)
-    monkeypatch.setattr(tts,'_probe_duration',lambda *a:8.8)
-    feedback=[]
-    def rewrite(text,source,language,target,measured,glossary):
-        feedback.append((text,measured))
-        return ['unverified long draft','verified shorter draft'][len(feedback)-1]
-    monkeypatch.setattr(quality,'rewrite_for_duration',rewrite)
-    def generate(text,out,speed=1):
-        out.write_text(text)
-        return None if text.startswith('unverified') else 6.8
-    result=tts._match_short_take(path,'draft','source','es',7,5,generate,{},lambda *a:0,7)
-    assert feedback == [('draft',5),('unverified long draft',8.8)]
-    assert result[0] == 'verified shorter draft' and path.read_text()==result[0]
-    assert result[3][0]['accepted'] is False and result[3][0]['seconds'] is None

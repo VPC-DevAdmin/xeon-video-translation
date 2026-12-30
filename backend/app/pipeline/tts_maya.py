@@ -27,6 +27,16 @@ TEMPO = (0.87, 1.25)
 
 _references = {}
 _references_lock = threading.Lock()
+# A plain sentence of each language, spoken once per speaker from the voice print alone and
+# then used to lead that speaker's prompts. Heard back by the recognizer before it is used.
+PRIMES = {'gu': 'નમસ્તે. આજે હું તમને અમારી નવી ટેકનોલોજી વિશે થોડી માહિતી આપવા માંગુ છું.'}
+PRIME_SEEDS = (101, 202, 303, 404)
+# A priming take is used only when the recognizer hears it at least this close to its words.
+PRIME_CLOSENESS = 0.9
+# The voice a take is given afterwards is read from this much of the reference.
+REVOICE_PROMPT_SECONDS = 13.0
+_primes = {}
+_primes_lock = threading.Lock()
 
 
 def languages():
@@ -124,27 +134,117 @@ def _paced(output, target):
     return round(tempo, 4)
 
 
+def native_languages():
+    listed = {value.strip().lower() for value in settings.tts_maya_native_accent_languages.split(',') if value.strip()}
+    return listed & languages() & set(PRIMES)
+
+
+def prime(voice_reference, language):
+    """(clip, its words) of the target language in a voice near the speaker's, to lead the
+    speaker's prompts; None when the language is not spoken this way or no take of the
+    priming sentence was heard clearly. Made once per reference and language."""
+    if language not in native_languages():
+        return None
+    clip, clip_text, clip_language = reference(voice_reference)
+    key = (str(clip), language)
+    with _primes_lock:
+        if key in _primes:
+            return _primes[key]
+        import soundfile as sf
+        from .speech_candidates import closeness, verify
+        text = PRIMES[language]
+        folder = clip.with_name(f'{clip.stem}.prime-{language}')
+        folder.mkdir(parents=True, exist_ok=True)
+        takes = [(folder / f'prime-{index}.wav', seed) for index, seed in enumerate(PRIME_SEEDS)]
+        result = _post('/synthesize-batch', {'text': text, 'language': language, 'reference_path': str(clip),
+            'reference_text': clip_text, 'reference_language': clip_language, 'conditioning': 'voiceprint',
+            'takes': [{'seed': seed, 'output_path': str(path)} for path, seed in takes]})
+        if result.get('status') != 'ok' or len(result.get('reports') or []) != len(takes):
+            raise RuntimeError('Unverified maya2 output or incompatible GPU service')
+        best = None
+        for (path, seed), report in zip(takes, result['reports']):
+            _verified(report, path, seed)
+            if not CLIP_SECONDS[0] <= sf.info(str(path)).duration <= CLIP_SECONDS[1] + 1:
+                continue
+            heard = verify(path, language, text)
+            ratio = 1.0 if heard.get('passed') is True else closeness(text, (heard.get('whisper') or {}).get('text', ''), language)
+            if best is None or ratio > best[0]:
+                best = (ratio, path)
+        _primes[key] = (best[1], text) if best and best[0] >= PRIME_CLOSENESS else None
+        return _primes[key]
+
+
+def _revoice_prompt(voice_reference):
+    """The opening of the voice reference, as its own file, for the conversion service."""
+    import soundfile as sf
+    path = Path(voice_reference)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+    prompt = path.with_name(f'{path.stem}.revoice-{digest}.wav')
+    if not prompt.is_file():
+        audio, rate = sf.read(str(path), dtype='float32', always_2d=True)
+        pending = prompt.with_name(prompt.stem + f'.{secrets.token_hex(4)}.wav')
+        sf.write(str(pending), audio.mean(axis=1)[:int(REVOICE_PROMPT_SECONDS * rate)], rate, subtype='PCM_16')
+        pending.replace(prompt)
+    return prompt
+
+
+def _revoiced(output, voice_reference):
+    """Give a primed take the speaker's own voice: its words and pronunciation stay, the voice
+    is the reference's. Returns the conversion's report, or None when no service is set."""
+    url = settings.voice_convert_url.strip()
+    if not url:
+        return None
+    request = urllib.request.Request(url.rstrip('/') + '/convert', data=json.dumps({'source_path': str(output),
+        'prompt_path': str(_revoice_prompt(voice_reference)), 'output_path': str(output)}).encode(),
+        headers={'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(request, timeout=settings.voice_convert_timeout_seconds) as response:
+            result = json.load(response)
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f'voice conversion service rejected a take: {exc.read().decode()[:1000]}') from exc
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f'voice conversion service unavailable: {exc}') from exc
+    report = result.get('report') or {}
+    if (result.get('status') != 'ok' or report.get('device') != 'cuda' or report.get('cpu_offload') is not False
+        or report.get('sha256') != hashlib.sha256(Path(output).read_bytes()).hexdigest()):
+        raise RuntimeError('Unverified voice conversion output')
+    return {key: report[key] for key in ('policy', 'seconds', 'elapsed_seconds', 'prompt_sha256')}
+
+
 def _line(text, language, voice_reference):
     clip, clip_text, clip_language = reference(voice_reference)
-    return {'text': text, 'language': language, 'reference_path': str(clip),
+    line = {'text': text, 'language': language, 'reference_path': str(clip),
             'reference_text': clip_text, 'reference_language': clip_language}
+    primed = prime(voice_reference, language)
+    if primed:
+        line.update(conditioning='primed', prime_path=str(primed[0]), prime_text=primed[1], prime_language=language)
+    return line
+
+
+def _finished(report, line, output, voice_reference, target_seconds):
+    """A checked take, in the speaker's voice when it was primed, at the pace asked for."""
+    revoiced = _revoiced(output, voice_reference) if line.get('conditioning') == 'primed' else None
+    return {**report, 'accent': 'native' if line.get('conditioning') == 'primed' else 'reference',
+            'revoiced': revoiced, 'tempo': _paced(output, target_seconds)}
 
 
 def synthesize(text, language, voice_reference, output, *, target_seconds=None, seed=None):
     seed = secrets.randbelow(2**31) if seed is None else seed
-    result = _post('/synthesize', {**_line(text, language, voice_reference), 'output_path': str(output), 'seed': seed})
+    line = _line(text, language, voice_reference)
+    result = _post('/synthesize', {**line, 'output_path': str(output), 'seed': seed})
     if result.get('status') != 'ok' or result.get('output_path') != str(Path(output)):
         raise RuntimeError('Unverified maya2 output or incompatible GPU service')
     report = _verified(result.get('report') or {}, output, seed)
-    return {**report, 'tempo': _paced(output, target_seconds)}
+    return _finished(report, line, output, voice_reference, target_seconds)
 
 
 def synthesize_many(text, language, voice_reference, takes, *, target_seconds=None):
     """Takes of one line that differ only in seed. `takes` is [(output, seed)]."""
-    result = _post('/synthesize-batch', {**_line(text, language, voice_reference),
+    line = _line(text, language, voice_reference)
+    result = _post('/synthesize-batch', {**line,
         'takes': [{'seed': seed, 'output_path': str(output)} for output, seed in takes]})
     reports = result.get('reports') or []
     if result.get('status') != 'ok' or len(reports) != len(takes):
         raise RuntimeError('Unverified maya2 output or incompatible GPU service')
-    return [{**_verified(report, output, seed), 'tempo': _paced(output, target_seconds)}
+    return [_finished(_verified(report, output, seed), line, output, voice_reference, target_seconds)
             for (output, seed), report in zip(takes, reports)]

@@ -545,6 +545,19 @@ def _parse_review(raw: str) -> dict:
             raise
         decision = {"translation": json.loads(done.group(1)), "changes": [],
                     "unresolved_issues": ["review reply was cut off before its notes; changes not recorded"]}
+        # A reply that reached its end is not cut off: its change notes are unreadable instead,
+        # usually for quoting a phrase inside a string without escaping it (18 Dec 2026: six
+        # Gujarati jobs in a row failed here on replies that reported no issue). The issue list
+        # closes the object and holds the reviewer's verdict; when it reads on its own, use it.
+        verdict = re.search(r'"unresolved_issues"\s*:\s*(\[[^\[\]]*\])\s*\}\s*$', text)
+        if verdict:
+            try:
+                issues = json.loads(verdict.group(1))
+            except json.JSONDecodeError:
+                issues = None
+            if isinstance(issues, list) and all(isinstance(x, str) for x in issues):
+                decision["unresolved_issues"] = issues
+                decision["changes"] = ["change notes were not valid JSON and are not recorded"]
     if not isinstance(decision, dict) or "translation" not in decision:
         raise ValueError("invalid review schema")
     if not isinstance(decision["translation"], str) or not decision["translation"].strip():

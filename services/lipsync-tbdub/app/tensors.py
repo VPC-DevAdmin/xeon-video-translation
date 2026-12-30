@@ -64,6 +64,9 @@ def match_face_color(generated, reference, lower_face, roi):
     rm,rs,_=statistics(ref,weights(reference))
     # Contrast is nudged, not forced: the render's mouth shapes change the shading a little.
     gain=(rs/gs.clamp_min(1e-6)).clamp(.85,1.2)
+    import os
+    if os.environ.get('TBDUB_TONE_SMOOTH','0')=='1':
+        gain=hold_gain(gain,area>64)
     corrected=(gen-gm)*gain+rm
     return torch.where(area>64,lab_to_rgb(corrected),generated).clamp(0,1)
 
@@ -138,7 +141,11 @@ def composite(source, generated, roi, feather=24, lower_face=None, limit=None):
         small=(max(8,(bottom-top)//10),max(8,(right-left)//10))
         low=lambda image: F.interpolate(F.interpolate(image,size=small,mode='area'),size=image.shape[-2:],mode='bicubic',align_corners=False)
         render_low,source_low=low(resized),low(region)
-        mixed=region+mask*(render_low-source_low)+fine*((resized-render_low)-(region-source_low))
+        shade=render_low-source_low
+        import os
+        if os.environ.get('TBDUB_SHADING_HOLD','0')=='1':
+            shade=hold_shading(shade,mouth_weights([[d[0]-left,d[1]-top,d[2]] for d in lower_face],shade.shape[-2],shade.shape[-1],shade.device),[[float(d[0]),float(d[1])] for d in lower_face])
+        mixed=region+mask*shade+fine*((resized-render_low)-(region-source_low))
         import os
         if os.environ.get('TBDUB_SOURCE_TEXTURE','1')=='1':
             mixed=mixed+source_texture_weight(resized,region,fine,lower_face,left,top)*((region-gaussian_blur(region,2.))-(resized-gaussian_blur(resized,2.)))
@@ -339,3 +346,54 @@ def source_texture_weight(render, source, fine, lower_face, left, top):
     discs=[[d[0]-left,d[1]-top,d[2]] for d in lower_face]
     lips=mouth_weights(discs,render.shape[-2],render.shape[-1],render.device)
     return gaussian_blur((fine*agree*(1-lips)).clamp(0,1),4.)
+
+
+_HOLD={'shade':None,'gain':None}
+
+
+def hold_reset():
+    """Forget the running shading and contrast of the previous render."""
+    _HOLD['shade']=None; _HOLD['gain']=None; _HOLD['centre']=None
+
+
+def hold_shading(delta, lips, centres=None):
+    """Steady the broad shading the render adds to the skin around the mouth.
+
+    The model redraws the cheek folds and chin shading with every mouth shape, so the
+    pasted skin can switch between lighter and darker from one frame to the next and the
+    face appears to flash. `delta` is the coarse render-minus-source picture (N x 3 x H x W,
+    in frame order); over the lips it is kept frame by frame, elsewhere it follows a
+    running average over a few frames. The average travels with the face: before each
+    frame it is moved by the change in `centres` (the mouth-and-jaw disc centre, frame
+    pixels), otherwise it lags behind a moving head and the mouth appears to slip.
+    Call hold_reset() before the first batch of a render.
+    """
+    import os, torch
+    import torch.nn.functional as F
+    a=float(os.environ.get('TBDUB_SHADING_HOLD_ALPHA','0.75')); out=[]; ema=_HOLD['shade']; last=_HOLD.get('centre')
+    h,w=delta.shape[-2:]
+    for i in range(delta.shape[0]):
+        d=delta[i:i+1]; c=None if centres is None else centres[i]
+        if ema is None or ema.shape!=d.shape:
+            ema=d.clone()
+        else:
+            if c is not None and last is not None and (c[0]!=last[0] or c[1]!=last[1]):
+                theta=torch.tensor([[[1.,0.,-2*(c[0]-last[0])/w],[0.,1.,-2*(c[1]-last[1])/h]]],device=d.device,dtype=d.dtype)
+                ema=F.grid_sample(ema,F.affine_grid(theta,ema.shape,align_corners=False),mode='bilinear',padding_mode='border',align_corners=False)
+            ema=a*ema+(1-a)*d
+        last=c
+        out.append(d*lips[i:i+1]+ema*(1-lips[i:i+1]))
+    _HOLD['shade']=ema; _HOLD['centre']=last
+    return torch.cat(out)
+
+
+def hold_gain(gain, valid):
+    """Running average of the tone match's contrast gain, so it cannot pump with the mouth."""
+    import os, torch
+    a=float(os.environ.get('TBDUB_TONE_SMOOTH_ALPHA','0.85')); out=[]; ema=_HOLD['gain']
+    for i in range(gain.shape[0]):
+        g=gain[i:i+1]
+        if bool(valid[i].all()): ema=g.clone() if ema is None or ema.shape!=g.shape else a*ema+(1-a)*g
+        out.append(g if ema is None else ema)
+    _HOLD['gain']=ema
+    return torch.cat(out)

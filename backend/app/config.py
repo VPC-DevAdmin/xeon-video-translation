@@ -82,7 +82,17 @@ class Settings(BaseSettings):
     tts_min_syllables_per_second: float = Field(4.0, ge=2.0, le=7.0)
     tts_activity_timing_enabled: bool = False
     tts_spoken_timing_retries: int = Field(3, ge=0, le=5)
-    tts_spoken_finish_tolerance_seconds: float = Field(.5, ge=.1, le=1.5)
+    # A line may finish this far from where the original speech stops. Was 0.5 until 30 Dec 2026:
+    # a line 0.45 s short passed and left the original mouth moving in a silence. Applies to the
+    # paced voice (MOSS); voices with no pace control are not held to this gate.
+    tts_spoken_finish_tolerance_seconds: float = Field(.25, ge=.1, le=1.5)
+    # Move each line's end to the measured end of its speech before fitting (duration_gate.extend_ends).
+    tts_measured_line_ends: bool = True
+    # A line that still ends early is slowed evenly, at constant pitch, by at most this fraction
+    # (0.07 = 7% slower) to reach the end of the original speech. 0 turns it off.
+    tts_slow_fill_max: float = Field(.07, ge=0, le=.15)
+    # If that is not enough, one short opener of the language (duration_gate.CONNECTIVES) may lead the line.
+    tts_fill_connectives: bool = True
     tts_pause_tolerance_seconds: float = Field(.6, ge=.1, le=2.)
     # The rendered face fades back to the original over this tail after a speaker stops.
     tbdub_settle_seconds: float = Field(.6, ge=0, le=1.5)
@@ -277,6 +287,18 @@ class Settings(BaseSettings):
     # A maya2 line stops looking for a take once this many have been heard and one is
     # complete, without waiting for one that also matches the speaker's timing. 0: wait.
     tts_maya_settle_takes: int = Field(0, ge=0, le=20)
+    # Languages (of tts_maya_languages) spoken with the model's own pronunciation instead of
+    # the accent of the speaker's reference clip: a short sentence of the language, made from
+    # the speaker's voice print alone, leads every prompt in place of the clip (see
+    # pipeline/tts_maya.py). Only languages with a priming sentence there. Empty: off.
+    tts_maya_native_accent_languages: str = ""
+    # The service that gives those takes the speaker's voice back (services/voice-convert).
+    # Without it they keep the weaker likeness of the voice print.
+    voice_convert_url: str = ""
+    voice_convert_timeout_seconds: int = Field(120, ge=10)
+    # A maya2 line keeps, of its complete takes, only those heard within this much of the
+    # clearest one before the usual timing score picks among them. 0: the score alone picks.
+    tts_maya_clarity_margin: float = Field(0.0, ge=0.0, le=0.2)
     # True: a delivered line outside the timing or screening tolerances fails the job.
     # False (default): the job completes and delivery_review.json records the lines to review.
     delivery_gate_strict: bool = False

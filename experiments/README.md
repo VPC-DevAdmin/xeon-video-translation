@@ -1,7 +1,5 @@
 # GPU experiment lab
 
-Quality voice integration, native duration control and GPU speech comparisons: [8 October voice plan and results](../docs/gpu/quality-voice-upgrade-2026-10-08.md).
-
 Latest translation fixes, GPU trials and remaining gates: [8 October implementation](../docs/gpu/translation-quality-2026-10-08.md).
 
 Latest quality trials and measured allocation: [quality update](../docs/gpu/quality-v2-2026-10-03.md), [InfiniteTalk trial](infinitetalk/README.md).

@@ -288,18 +288,82 @@ SCRIPT_PROMPTS = {
 }
 
 
+def _quiet_cut(audio, rate=16000):
+    """The sample nearest the middle of `audio` where it is quietest (within its middle third)."""
+    import numpy as np
+    hop = rate // 50
+    frames = len(audio) // hop
+    level = np.sqrt(np.mean(np.square(audio[:frames * hop].reshape(frames, hop)), axis=1))
+    level = np.convolve(level, np.ones(5) / 5, mode="same")   # 100 ms
+    first, last = frames // 3, max(frames // 3 + 1, 2 * frames // 3)
+    return (first + int(np.argmin(level[first:last]))) * hop
+
+
+# Whisper writes about 32 tokens for a second of speech in these scripts: a take past this
+# length does not fit one segment.
+_ONE_SEGMENT_SECONDS = 6.0
+
+
+def _heard(path, language, script):
+    """Whisper's (text, words) for the whole of a take.
+
+    Whisper writes at most half its context in tokens (224) for one segment, and the Indian
+    scripts cost several tokens a letter: a ten-second Gujarati line heard as one segment
+    stops mid-word when the segment is full, and the take was then rejected for words the
+    recognizer never got to write (18 Dec 2026: 3 of 5 takes of one line). Such a decode is
+    also slow, 8 to 10 s against 2.5 s, because it is retried at other temperatures. So a
+    long take in those scripts is heard in two parts, cut at the quietest moment near its
+    middle, and any part that still fills a segment is cut again. In every other language a
+    take is heard whole, as before, and cut only if it filled a segment.
+    """
+    from types import SimpleNamespace
+    from .transcribe import _get_model
+    model = _get_model()
+    options = dict(language=language, beam_size=5, word_timestamps=True, vad_filter=False,
+                   condition_on_previous_text=False, **({"initial_prompt": script} if script else {}))
+    limit = getattr(model, "max_length", None)
+    limit = limit // 2 if isinstance(limit, int) else None
+
+    def full(segments):
+        return limit is not None and any(len(getattr(s, "tokens", None) or []) >= limit for s in segments)
+
+    def words_of(segments, offset=0.0):
+        return [SimpleNamespace(word=w.word, start=w.start + offset, end=w.end + offset,
+                                probability=getattr(w, "probability", 0))
+                for s in segments for w in (getattr(s, "words", None) or [])]
+
+    def halves(audio, offset, depth):
+        cut = _quiet_cut(audio)
+        left, right = parts(audio[:cut], offset, depth), parts(audio[cut:], offset + cut / 16000, depth)
+        return left[0] + right[0], left[1] + right[1]
+
+    def parts(audio, offset, depth):
+        segments = list(model.transcribe(audio, **options)[0])
+        if full(segments) and depth < 2 and len(audio) >= 4 * 16000:
+            return halves(audio, offset, depth + 1)
+        return [s.text for s in segments], words_of(segments, offset)
+
+    if limit is not None and language in ROMANIZED_LANGUAGES:
+        from faster_whisper.audio import decode_audio
+        audio = decode_audio(str(path), sampling_rate=16000)
+        if len(audio) > _ONE_SEGMENT_SECONDS * 16000:
+            texts, words = halves(audio, 0.0, 1)
+            return " ".join(texts), words
+    segments = list(model.transcribe(str(path), **options)[0])
+    if not full(segments):
+        return " ".join(s.text for s in segments), [w for s in segments for w in (getattr(s, "words", None) or [])]
+    from faster_whisper.audio import decode_audio
+    texts, words = halves(decode_audio(str(path), sampling_rate=16000), 0.0, 1)
+    return " ".join(texts), words
+
+
 def verify(path, language, expected):
     """No fuzzy matching, expected-text ASR hints, or confidence-free edits."""
     from .transcribe import _get_model
     # Whisper writes Chinese in either script unless told which; this names the
     # script, not the words expected.
     script = {"zh": "以下是普通话的句子。", "yue": "以下係廣東話嘅句子。", **SCRIPT_PROMPTS}.get(language)
-    segments, _ = _get_model().transcribe(str(path), language=language, beam_size=5,
-        word_timestamps=True, vad_filter=False, condition_on_previous_text=False,
-        **({"initial_prompt": script} if script else {}))
-    segments = list(segments)
-    words = [w for s in segments for w in (getattr(s, "words", None) or [])]
-    whisper_text = " ".join(s.text for s in segments)
+    whisper_text, words = _heard(path, language, script)
     # Hebrew and Swahili are outside the first recognizer's languages: Whisper is
     # then the only listener, and every such take is marked for review.
     single = language not in QWEN_LANGUAGES
@@ -572,6 +636,14 @@ def _takes(root, text, language, reference, budget, desired, evaluate, eligible,
             # timing is luck: after this many, the best of the complete takes is kept and
             # the later fit places it.
             break
+        if settle and index + 1 >= max(desired, settle) and any(
+                accept_near(r["verification"], text, language).get("passed") is True for r in rows):
+            # None was heard at the ratio that ends a search, but one was heard closely enough
+            # to be kept for review once the attempts run out. On a line dense with English
+            # names the attempts left do not find a better one (18 Dec 2026, three such lines:
+            # best of the first five 0.863, 0.899, 0.895; best of all ten to twelve 0.895,
+            # 0.899, 0.901), so the line stops here and `_decide` keeps the closest.
+            break
     return rows
 
 
@@ -596,6 +668,17 @@ def _decide(root, rows, output, text, language, review, evaluate, eligible, scor
     ready = [r for r in ranking if r['automatic_quality'].get('timing_passed') is True] if evaluate else []
     if ready:
         ranking = ready
+    from . import tts_maya
+    margin = settings.tts_maya_clarity_margin if language in tts_maya.languages() else 0
+    if margin and ranking:
+        # The timing score knows nothing of how clearly a take was spoken, and for this voice a
+        # take squeezed to fit can lose a syllable ("હેલો" heard as "હો") and still score best.
+        # Only the takes heard about as well as the clearest one go on to the score.
+        def heard(row):
+            check = row["verification"]
+            return check.get("closeness", 0.0) if check.get("reason") == "near_match" else 1.0
+        clearest = max(heard(r) for r in ranking)
+        ranking = [r for r in ranking if heard(r) >= clearest - margin]
     try:
         best = choose(ranking)
     except RuntimeError:

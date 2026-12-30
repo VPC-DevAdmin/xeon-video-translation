@@ -218,7 +218,7 @@ class Engine:
                 _,result=self.pipeline(ref_video=references[i*stride:i*stride+77],start_idx=i*stride-motion,
                     audio_npy_path=None,audio_wav_path=str(audio),hubert_feat=hubert,per_chunk_audio=False,
                     prompt='',prompt_emb=self.embedding,motion_video=motion_video,motion_latents=motion_latents,
-                    height=512,width=512,num_frames=77,motion_latents_num_frames=2,ref_cfg_scale=2.,audio_cfg_scale=6.,
+                    height=512,width=512,num_frames=77,motion_latents_num_frames=2,ref_cfg_scale=2.,audio_cfg_scale=float(os.environ.get('TBDUB_AUDIO_CFG','6.')),
                     num_inference_steps=STEPS,sigma_shift=1. if student else 5.,seed=req.seed+i if student else req.seed,use_dynamic_cfg=not student,cfg_merge=not student,
                     replace_border_latents=True,replace_border_latents_width=1,replace_border_each_step=not student,decode_output=False)
                 if hubert is None:
@@ -337,6 +337,10 @@ class Engine:
             strength=float(os.environ.get('FACE_RESTORE_STRENGTH','1.0'))
             protect=lambda i: mouth_interior_mask(generated[i:i+8],self.lower_face[i:i+8],roi) if os.environ.get('FACE_RESTORE_PROTECT_MOUTH','0')=='1' else None
             painted=torch.cat([add_restored_detail(generated[i:i+8],restored[i:i+8],strength,protect=protect(i)) for i in range(0,len(generated),8)])
+            inside=float(os.environ.get('FACE_RESTORE_MOUTH_STRENGTH','1.0'))
+            if inside<1 and os.environ.get('FACE_RESTORE_PROTECT_MOUTH','0')!='1':
+                kept=torch.cat([add_restored_detail(generated[i:i+8],restored[i:i+8],strength,protect=mouth_interior_mask(generated[i:i+8],self.lower_face[i:i+8],roi)) for i in range(0,len(generated),8)])
+                painted=(painted.float()*inside+kept.float()*(1-inside)).round().clamp(0,255).to(painted.dtype)
             return painted,{'applied':True,'strength':strength,'detail_only':True,'mouth_interior':'kept as rendered' if os.environ.get('FACE_RESTORE_PROTECT_MOUTH','0')=='1' else 'restored',**service,'restorer_seconds':service.get('seconds'),'seconds':time.perf_counter()-started}
         except Exception as error:
             return generated,{'applied':False,'error':f'{type(error).__name__}: {error}','seconds':time.perf_counter()-started}
@@ -356,6 +360,9 @@ class Engine:
     def _tone(self, generated, refs, start, roi):
         """Match a batch of render frames to the source's tone; `refs` is 0..1."""
         frames=generated.float()/255
+        if start==0:
+            from .tensors import hold_reset
+            hold_reset()
         if self.lower_face is not None and os.environ.get('TBDUB_FACE_TONE','1')=='1':
             matched=match_face_color(frames,refs,self.lower_face[start:start+len(frames)],roi)
         else:

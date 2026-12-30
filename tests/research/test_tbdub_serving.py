@@ -109,15 +109,11 @@ def test_settling_tail_keeps_other_presenter_body_and_single_mouth_pixels():
     source=torch.randint(0,256,(3,3,100,150),dtype=torch.uint8)
     patch=torch.randint(0,256,source.shape,dtype=torch.uint8)
     result=tensors.copy_face_patch(source,patch,[90,10,40])
-    # Outside the square the other presenter is untouched.
-    outside=torch.ones(100,150,dtype=torch.bool);outside[10:50,90:130]=False
-    assert torch.equal(result[:,:,outside],source[:,:,outside])
-    # Past the 10-pixel soft edge the mouth is the patch alone, not a mixture of two mouths.
-    assert torch.equal(result[:,:,19:41,99:121],patch[:,:,19:41,99:121])
-    # The edge itself lies between the two pictures, so the square's outline does not show.
-    low=torch.minimum(source,patch)[:,:,10:50,90:130];high=torch.maximum(source,patch)[:,:,10:50,90:130]
-    assert bool(((result[:,:,10:50,90:130]>=low)&(result[:,:,10:50,90:130]<=high)).all())
+    expected=source.clone();expected[:,:,10:50,90:130]=patch[:,:,10:50,90:130]
+    assert torch.equal(result,expected)
+    # A second feather would leave a mixture of the two mouths at this edge.
+    assert torch.equal(result[:,:,10,90],patch[:,:,10,90])
     with pytest.raises(ValueError,match='outside'):
-        tensors.copy_face_patch(source,patch,[150,10,40])   # wholly off the picture; a square that overlaps it is clipped
+        tensors.copy_face_patch(source,patch,[140,10,40])
     with pytest.raises(ValueError,match='matching'):
         tensors.copy_face_patch(source,patch[:1],[90,10,40])

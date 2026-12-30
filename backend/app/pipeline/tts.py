@@ -1235,6 +1235,10 @@ def _synthesize_per_segment(
     from ..checkpoints import digest
 
     reference_hash = digest(reference_audio) if reference_audio.exists() else "missing"
+    if activity_enabled and settings.tts_measured_line_ends and reference_audio.exists():
+        # Fit each line to where the speaker is measured to stop, not the recogniser's clipped end.
+        duration_gate.extend_ends(cache/'speech-activity', reference_audio, translation_segments,
+            offset=float(options.get('source_offset_seconds', 0.)), total=source_duration_seconds)
     with tempfile.TemporaryDirectory(prefix="tts-", dir=output_path.parent) as temp:
         work = Path(temp)
         ref = reference_audio
@@ -1590,6 +1594,39 @@ def _synthesize_per_segment(
                     finally:
                         pace['floor'] = True
                         fill.unlink(missing_ok=True)
+                if not activity_fit['passed'] and activity_fit['finish_error_seconds'] < 0:
+                    # Still ends early. First slow the whole take evenly, which needs no new take
+                    # and cannot change what is said; if that is not enough, lead the line with a
+                    # short opener of the language and slow that take the same way.
+                    activity_fit, slowed = duration_gate.slow_to_fill(path, source_activity, measure_activity,
+                        activity_fit, settings.tts_slow_fill_max)
+                    if slowed != 1.:
+                        adaptation.append({'kind': 'even_slow_down', 'text': text, 'factor': slowed,
+                                           'seconds': _probe_duration(path), 'assessment': activity_fit, 'accepted': True})
+                    for choice in range(2 if settings.tts_fill_connectives else 0):
+                        if activity_fit['passed'] or activity_fit['finish_error_seconds'] >= 0:
+                            break
+                        opened = duration_gate.with_connective(text, target_language, choice)
+                        if opened is None:
+                            break
+                        take = path.with_name(f'{path.stem}.connective-{choice}.wav')
+                        try:
+                            generate_take(opened, take)
+                            trial, factor = duration_gate.slow_to_fill(take, source_activity, measure_activity,
+                                duration_gate.assess(source_activity, measure_activity(take)), settings.tts_slow_fill_max)
+                            accepted = trial['penalty'] < activity_fit['penalty']
+                            adaptation.append({'kind': 'connective', 'text': opened, 'factor': factor,
+                                               'seconds': _probe_duration(take), 'assessment': trial, 'accepted': accepted})
+                            if accepted:
+                                shutil.copyfile(take, path)
+                                activity_fit, text = trial, opened
+                                segment['original_text'] = segment.get('original_text', segment['text'])
+                                segment['text'] = text
+                        except TTSError as exc:
+                            adaptation.append({'kind': 'connective', 'text': opened, 'accepted': False, 'reason': str(exc)})
+                        finally:
+                            take.unlink(missing_ok=True)
+                    duration = _probe_duration(path)
                 if not activity_fit['passed']:
                     # Preserve evidence even if final placement cannot satisfy
                     # the gate. Temporal fitting may still fix a small overrun.
