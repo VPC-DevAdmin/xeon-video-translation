@@ -1145,6 +1145,47 @@ def _longest_contiguous_word_span(
 _MIN_SEG_TEXT_LEN = 3  # chars; skip segments shorter than this (filler, noise)
 
 
+def _condense_for_pace(segment, text, generate_take, scratch, language, glossary):
+    """Condense a line the voice could only fit into its slot by speaking fast.
+
+    The measure is the voice's own delivery: one take with no duration target, compared with
+    the time the speaker took. Over the allowance, the wording is condensed in proportion
+    (quality.condense_for_pace decides what may go). Returns the text to voice and a note
+    for the timing report, None when the line was not measured or needs nothing.
+    """
+    from . import quality
+    slot = float(segment["end"]) - float(segment["start"])
+    try:
+        generate_take(text, scratch, natural_duration=True)
+        natural = _probe_duration(scratch)
+    except Exception:  # a line that cannot be measured is voiced as before
+        return text, None
+    finally:
+        scratch.unlink(missing_ok=True)
+    if slot <= 0 or natural <= slot * (1 + settings.tts_pace_condense_over):
+        return text, None
+    if natural > slot * 1.5:
+        # No translation is half as long again as its slot at an honest pace: the unforced take
+        # itself went wrong (11.7 s for a 6 s greeting, Hungarian, 30 Dec 2026). Leave the line.
+        return text, {"kind": "pace_condense", "accepted": False, "text": text, "characters": len(text),
+                      "natural_seconds": round(natural, 3), "slot_seconds": round(slot, 3),
+                      "over": round(natural / slot, 3), "target_characters": len(text),
+                      "reason": "the unforced take is implausibly long; not used as a measure"}
+    over = natural / slot
+    target = round(len(text) / over * 1.03)
+    note = {"kind": "pace_condense", "level": settings.tts_pace_condense, "natural_seconds": round(natural, 3),
+            "slot_seconds": round(slot, 3), "over": round(over, 3), "target_characters": target,
+            "from_text": text, "from_characters": len(text)}
+    try:
+        condensed, dropped = quality.condense_for_pace(text, segment["source_text"], language, target, glossary,
+                                                       settings.tts_pace_condense)
+        note.update(text=condensed, characters=len(condensed), dropped=dropped, accepted=True)
+        return condensed, note
+    except ValueError as exc:
+        note.update(text=text, characters=len(text), accepted=False, reason=str(exc))
+        return text, note
+
+
 def _moss_duration_target(segment: dict, text: str, match_timing: bool, *, pace_floor: bool = True) -> float | None:
     """Avoid elongating a short retained phrase to fill a longer source sentence.
 
@@ -1235,6 +1276,10 @@ def _synthesize_per_segment(
     from ..checkpoints import digest
 
     reference_hash = digest(reference_audio) if reference_audio.exists() else "missing"
+    if activity_enabled and settings.tts_measured_line_ends and reference_audio.exists():
+        # Fit each line to where the speaker is measured to stop, not the recogniser's clipped end.
+        duration_gate.extend_ends(cache/'speech-activity', reference_audio, translation_segments,
+            offset=float(options.get('source_offset_seconds', 0.)), total=source_duration_seconds)
     with tempfile.TemporaryDirectory(prefix="tts-", dir=output_path.parent) as temp:
         work = Path(temp)
         ref = reference_audio
@@ -1449,6 +1494,14 @@ def _synthesize_per_segment(
                 import shutil
 
                 shutil.copyfile(cached, path)
+            pace_note = None
+            if (activity_enabled and bank_enabled and backend == "moss" and settings.tts_pace_condense != "off"
+                    and len(text.split()) >= 5 and segment.get("source_text")):
+                condensed, pace_note = _condense_for_pace(segment, text, generate_take,
+                    work / f"segment-{i}.pace.wav", target_language, options.get("glossary"))
+                if condensed != text:
+                    segment["original_text"] = segment.get("original_text", segment["text"])
+                    segment["text"] = text = condensed
             initial_attempts = 1 if bank_enabled else settings.tts_segment_retries + 1
             for attempt in range(initial_attempts):
                 try:
@@ -1556,10 +1609,14 @@ def _synthesize_per_segment(
                 verified = best_take_verification
                 take_speed["take"] = take_speed["best"]
             best_take.unlink(missing_ok=True)
-            adaptation = []
+            adaptation = [pace_note] if pace_note else []
             activity_fit = None
             if activity_enabled:
                 def natural_take(value, out):
+                    if pace_note and pace_note["accepted"] and len(value) > pace_note["characters"] * 1.03:
+                        # The line was condensed to be sayable at a normal pace; a rewording
+                        # that puts the length back would put the fast delivery back too.
+                        raise TTSError("longer than the pace limit for this line")
                     generate_take(value, out, natural_duration=True)
                     return _probe_duration(out)
                 text, activity_fit, activity_attempts = duration_gate.fit(path, text,
@@ -1590,6 +1647,39 @@ def _synthesize_per_segment(
                     finally:
                         pace['floor'] = True
                         fill.unlink(missing_ok=True)
+                if not activity_fit['passed'] and activity_fit['finish_error_seconds'] < 0:
+                    # Still ends early. First slow the whole take evenly, which needs no new take
+                    # and cannot change what is said; if that is not enough, lead the line with a
+                    # short opener of the language and slow that take the same way.
+                    activity_fit, slowed = duration_gate.slow_to_fill(path, source_activity, measure_activity,
+                        activity_fit, settings.tts_slow_fill_max)
+                    if slowed != 1.:
+                        adaptation.append({'kind': 'even_slow_down', 'text': text, 'factor': slowed,
+                                           'seconds': _probe_duration(path), 'assessment': activity_fit, 'accepted': True})
+                    for choice in range(2 if settings.tts_fill_connectives else 0):
+                        if activity_fit['passed'] or activity_fit['finish_error_seconds'] >= 0:
+                            break
+                        opened = duration_gate.with_connective(text, target_language, choice)
+                        if opened is None:
+                            break
+                        take = path.with_name(f'{path.stem}.connective-{choice}.wav')
+                        try:
+                            generate_take(opened, take)
+                            trial, factor = duration_gate.slow_to_fill(take, source_activity, measure_activity,
+                                duration_gate.assess(source_activity, measure_activity(take)), settings.tts_slow_fill_max)
+                            accepted = trial['penalty'] < activity_fit['penalty']
+                            adaptation.append({'kind': 'connective', 'text': opened, 'factor': factor,
+                                               'seconds': _probe_duration(take), 'assessment': trial, 'accepted': accepted})
+                            if accepted:
+                                shutil.copyfile(take, path)
+                                activity_fit, text = trial, opened
+                                segment['original_text'] = segment.get('original_text', segment['text'])
+                                segment['text'] = text
+                        except TTSError as exc:
+                            adaptation.append({'kind': 'connective', 'text': opened, 'accepted': False, 'reason': str(exc)})
+                        finally:
+                            take.unlink(missing_ok=True)
+                    duration = _probe_duration(path)
                 if not activity_fit['passed']:
                     # Preserve evidence even if final placement cannot satisfy
                     # the gate. Temporal fitting may still fix a small overrun.
