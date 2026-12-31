@@ -59,3 +59,11 @@ def test_connective_leads_the_line_once(monkeypatch):
     assert duration_gate.with_connective("Tehát kész.", "hu") is None
     assert duration_gate.with_connective("Text", "hu", 2) is None
     assert duration_gate.with_connective("કેમ છો", "gu") is None
+
+
+def test_unreadable_take_is_left_alone(monkeypatch):
+    import tempfile, pathlib
+    take = pathlib.Path(tempfile.mkdtemp()) / "take.wav"; take.write_text("not audio")
+    report = duration_gate.assess(SOURCE, {"intervals": [{"start": 0.0, "end": 11.1}]})
+    result, factor = duration_gate.slow_to_fill(take, SOURCE, whole, report, 0.07)
+    assert factor == 1.0 and result is report and take.read_text() == "not audio"

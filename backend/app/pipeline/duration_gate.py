@@ -163,6 +163,9 @@ def slow_to_fill(path, source_activity, measure, report, limit):
             shutil.copyfile(slowed,path)
             return current,round(factor,4)
         return report,1.
+    except (subprocess.CalledProcessError,OSError):
+        # A take ffmpeg cannot read or slow is left as it was; the line keeps its timing flag.
+        return report,1.
     finally:
         slowed.unlink(missing_ok=True)
 
