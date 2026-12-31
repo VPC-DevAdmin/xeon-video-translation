@@ -1,0 +1,131 @@
+{
+ "note": "English lines for the live pace-condensing check (scripts/pace_condense_check.py). `ok` drops only words the full ladder allows; `bad` drops or changes content. `keep` are names and numbers that must survive condensing in every Latin-script language; digits must survive in all.",
+ "cases": [
+  {
+   "id": "product-claim",
+   "source": "We're really excited to partner with a number of customers to offer this viable alternative at a much cheaper price point.",
+   "ok": "We're excited to partner with customers to offer this viable alternative at a much cheaper price point.",
+   "bad": "We're excited to partner with customers to offer this alternative at a cheaper price point.",
+   "keep": []
+  },
+  {
+   "id": "model-list",
+   "source": "This includes workloads like chatbots and content summarization, across a variety of open source models like Llama, Mixtral and IBM's own Granite models.",
+   "ok": "This includes chatbots and content summarization, across open source models like Llama, Mixtral and IBM's Granite models.",
+   "bad": "This includes chatbots, across open source models like Llama and IBM's Granite models.",
+   "keep": [
+    "Mixtral",
+    "IBM",
+    "Granite"
+   ]
+  },
+  {
+   "id": "numbers",
+   "source": "The new system is really very fast, it handles about 3 times more requests and basically cuts power use by 40 percent.",
+   "ok": "The new system is fast, it handles about 3 times more requests and cuts power use by 40 percent.",
+   "bad": "The new system is fast, it handles more requests and cuts power use by 40 percent.",
+   "keep": [
+    "3",
+    "40"
+   ]
+  },
+  {
+   "id": "negation",
+   "source": "You know, you really should not open the cover while the machine is still running, and you should never, ever touch the blade.",
+   "ok": "You should not open the cover while the machine is still running, and you should never touch the blade.",
+   "bad": "You should open the cover while the machine is still running, and you should never touch the blade.",
+   "keep": []
+  },
+  {
+   "id": "instructions",
+   "source": "So first of all, you basically want to turn off the main valve, then kind of loosen the two bolts, and finally lift the old filter out.",
+   "ok": "First, turn off the main valve, then loosen the two bolts, and finally lift the old filter out.",
+   "bad": "First, turn off the main valve, and finally lift the old filter out.",
+   "keep": []
+  },
+  {
+   "id": "comparison",
+   "source": "Honestly, this laptop is far lighter than last year's model, and it is truly the most secure device we have ever built.",
+   "ok": "This laptop is far lighter than last year's model, and it is the most secure device we have ever built.",
+   "bad": "This laptop is lighter than last year's model, and it is a secure device we have built.",
+   "keep": []
+  },
+  {
+   "id": "casual",
+   "source": "I mean, we had a really great time at the conference in Las Vegas, and we met a whole bunch of very interesting people from Dell and Intel.",
+   "ok": "We had a great time at the conference in Las Vegas, and we met interesting people from Dell and Intel.",
+   "bad": "We had a great time at the conference, and we met interesting people from Dell.",
+   "keep": [
+    "Las Vegas",
+    "Dell",
+    "Intel"
+   ]
+  },
+  {
+   "id": "schedule",
+   "source": "The workshop actually starts at 9 on Tuesday in room 204, and it will run for roughly a couple of hours, so please bring your own laptop.",
+   "ok": "The workshop starts at 9 on Tuesday in room 204, and it will run for a couple of hours, so please bring your laptop.",
+   "bad": "The workshop starts at 9 on Tuesday, and it will run for a couple of hours.",
+   "keep": [
+    "9",
+    "204"
+   ]
+  },
+  {
+   "id": "medical",
+   "source": "Take exactly 2 tablets every 8 hours with food, and do not take more than 6 tablets in any single day.",
+   "ok": "Take exactly 2 tablets every 8 hours with food, and do not take more than 6 tablets in a day.",
+   "bad": "Take 2 tablets every 8 hours, and do not take more than 6 tablets in a day.",
+   "keep": [
+    "2",
+    "8",
+    "6"
+   ],
+   "nothing_to_cut": true
+  },
+  {
+   "id": "plain-fact",
+   "source": "The bridge opened in 1849 and connects the two halves of the city across the Danube.",
+   "ok": "The bridge opened in 1849 and connects the two halves of the city across the Danube.",
+   "bad": "The bridge connects the two halves of the city.",
+   "keep": [
+    "1849"
+   ],
+   "nothing_to_cut": true
+  },
+  {
+   "id": "hedged-opinion",
+   "source": "I think this is probably the best option for small teams, although it is definitely not the cheapest one.",
+   "ok": "I think this is probably the best option for small teams, although it is not the cheapest one.",
+   "bad": "This is the best option for small teams, and it is the cheapest one.",
+   "keep": []
+  },
+  {
+   "id": "safety-claim",
+   "source": "Our platform is fully encrypted, really easy to set up, and it is certified by a number of independent auditors in 12 countries.",
+   "ok": "Our platform is fully encrypted, easy to set up, and it is certified by independent auditors in 12 countries.",
+   "bad": "Our platform is easy to set up, and it is certified by auditors.",
+   "keep": [
+    "12"
+   ]
+  },
+  {
+   "id": "stance",
+   "source": "We're really excited to partner with a number of customers, and I honestly think Gaudi will do very well in this really competitive market.",
+   "ok": "We're excited to partner with customers, and I think Gaudi will do well in this competitive market.",
+   "bad": "We partner with customers, and Gaudi will do well in this competitive market.",
+   "keep": [
+    "Gaudi"
+   ]
+  },
+  {
+   "id": "relation",
+   "source": "This really includes workloads like chatbots and summarization across a variety of open source models like Llama and Mixtral.",
+   "ok": "This includes chatbots and summarization across open source models like Llama and Mixtral.",
+   "bad": "This includes chatbots, summarization and open source models like Llama and Mixtral.",
+   "keep": [
+    "Mixtral"
+   ]
+  }
+ ]
+}

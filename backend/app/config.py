@@ -82,7 +82,24 @@ class Settings(BaseSettings):
     tts_min_syllables_per_second: float = Field(4.0, ge=2.0, le=7.0)
     tts_activity_timing_enabled: bool = False
     tts_spoken_timing_retries: int = Field(3, ge=0, le=5)
-    tts_spoken_finish_tolerance_seconds: float = Field(.5, ge=.1, le=1.5)
+    # A line may finish this far from where the original speech stops. Was 0.5 until 30 Dec 2026:
+    # a line 0.45 s short passed and left the original mouth moving in a silence. Applies to the
+    # paced voice (MOSS); voices with no pace control are not held to this gate.
+    tts_spoken_finish_tolerance_seconds: float = Field(.25, ge=.1, le=1.5)
+    # Move each line's end to the measured end of its speech before fitting (duration_gate.extend_ends).
+    tts_measured_line_ends: bool = True
+    # A line that still ends early is slowed evenly, at constant pitch, by at most this fraction
+    # (0.07 = 7% slower) to reach the end of the original speech. 0 turns it off.
+    tts_slow_fill_max: float = Field(.07, ge=0, le=.15)
+    # If that is not enough, one short opener of the language (duration_gate.CONNECTIVES) may lead the line.
+    tts_fill_connectives: bool = True
+    # A line the voice would need more than this fraction over its slot to say at its own unforced
+    # pace is condensed before it is voiced, instead of being delivered fast. What may be dropped:
+    # "off" nothing (old behaviour), "light" fillers and emphasis words, "full" also vague amounts,
+    # framing words and possessive emphasis (quality.PACE_LADDER). Names, numbers, list items,
+    # negations, comparisons and claims are never dropped.
+    tts_pace_condense: Literal["off", "light", "full"] = "full"
+    tts_pace_condense_over: float = Field(.10, ge=0, le=1)
     tts_pause_tolerance_seconds: float = Field(.6, ge=.1, le=2.)
     # The rendered face fades back to the original over this tail after a speaker stops.
     tbdub_settle_seconds: float = Field(.6, ge=0, le=1.5)

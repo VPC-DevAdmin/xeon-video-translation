@@ -55,6 +55,33 @@ def activity(root, path, start=0., end=None):
     return result
 
 
+def extend_ends(root, path, segments, *, offset=0., total=None, reach=.8):
+    """Move each line's end to where its speech is measured to stop.
+
+    The recogniser's word times often clip the tail of a sentence's last word, so a
+    line's `end` can fall a few tenths of a second before the speaker stops. Speech
+    fitted to that slot finishes early and leaves the original mouth moving in a
+    silence. Each line is measured from its start to the next line's start; when
+    speech is still running at the recorded end, the end moves to the close of that
+    run, by at most `reach` seconds. A run that carries on into the next line is
+    left alone, since no boundary can be measured there. The recorded value is kept
+    as `asr_end`. Returns the number of lines moved.
+    """
+    moved=0
+    for i,segment in enumerate(segments):
+        start,end=float(segment['start']),float(segment['end'])
+        limit=float(segments[i+1]['start']) if i+1<len(segments) else (float(total) if total is not None else end)
+        if 'asr_end' in segment or limit-end<.08 or end<=start:continue
+        rows=activity(root,path,offset+start,offset+limit)['intervals']
+        at=end-start
+        run=next((r for r in rows if r['start']<=at+.12 and r['end']>at),None)
+        if run is None or run['end']>=limit-start-.02:continue
+        new=round(min(start+run['end'],end+reach,limit),3)
+        if new-end<.04:continue
+        segment['asr_end']=end; segment['end']=new; moved+=1
+    return moved
+
+
 def metrics(activity):
     rows=activity['intervals']
     pauses=[b['start']-a['end'] for a,b in zip(rows,rows[1:])]
@@ -87,6 +114,60 @@ def assess(source, target, *, onset_shift=0., time_factor=1.):
         'added_pause_seconds':round(extra_pause,4),
         'tolerance_seconds':tolerance,'pause_tolerance_seconds':settings.tts_pause_tolerance_seconds,
         'longest_pause_limit_seconds':round(longest_limit,4),'measurement_is_perceptual':False}
+
+
+# Short sentence openers a speaker of the language uses in ordinary fluent speech. One may be
+# put in front of a line that still ends early after slow_to_fill. They are words, not
+# hesitation sounds: "um" is unreliable to synthesise and recognisers drop it, so a take with
+# one would not match its script. A language with no entry skips the step.
+CONNECTIVES = {
+    'hu': ('Nos,', 'Tehát,'), 'en': ('So,', 'Well,'), 'es': ('Bueno,', 'Pues,'), 'fr': ('Alors,', 'Eh bien,'),
+    'de': ('Also,', 'Nun,'), 'it': ('Allora,', 'Ecco,'), 'pt': ('Bem,', 'Então,'), 'nl': ('Nou,', 'Dus,'),
+    'pl': ('Otóż,', 'No więc,'),
+}
+
+
+def with_connective(text, language, choice=0):
+    """`text` led by the language's `choice`-th opener, or None when there is none to add."""
+    words=CONNECTIVES.get((language or '').split('-')[0].lower(),())
+    body=text.lstrip()
+    if choice>=len(words) or not body or any(body.lower().startswith(w.rstrip(',').lower()) for w in words):return None
+    # A sentence that opens with a name or an acronym keeps its capital.
+    first=body.split()[0]
+    keep=any(c.isdigit() for c in first) or sum(c.isupper() for c in first)>1
+    return f"{words[choice]} {body if keep else body[0].lower()+body[1:]}"
+
+
+def slow_to_fill(path, source_activity, measure, report, limit):
+    """Slow a take that ends early, evenly, so its speech ends where the source's does.
+
+    The whole take is slowed by one factor at constant pitch (ffmpeg atempo), so every
+    word is a little slower and none is drawn out; `limit` bounds the factor (0.07 = 7%
+    slower at most). Nothing changes unless the take ends earlier than the tolerance
+    allows, and the slowed take is kept only if it scores better. Returns the
+    assessment to use and the factor applied (1.0 when unchanged).
+    """
+    import subprocess
+    early=-report['finish_error_seconds']
+    spoken=report['target']['last']
+    if limit<=0 or early<=report['tolerance_seconds'] or spoken<=0:return report,1.
+    # Aim just inside the source's end so rounding cannot push the line late.
+    factor=min(1+limit,(report['source']['last']-.04)/spoken)
+    if factor<1.005:return report,1.
+    path=Path(path); slowed=path.with_name(path.stem+'.slow-fill.wav')
+    try:
+        subprocess.run(['ffmpeg','-nostdin','-v','error','-y','-i',str(path),'-filter:a',f'atempo={1/factor:.5f}',
+            '-c:a','pcm_s16le',str(slowed)],check=True,capture_output=True)
+        current=assess(source_activity,measure(slowed))
+        if current['penalty']<report['penalty'] or (current['passed'] and not report['passed']):
+            shutil.copyfile(slowed,path)
+            return current,round(factor,4)
+        return report,1.
+    except (subprocess.CalledProcessError,OSError):
+        # A take ffmpeg cannot read or slow is left as it was; the line keeps its timing flag.
+        return report,1.
+    finally:
+        slowed.unlink(missing_ok=True)
 
 
 def fit(path, text, source_text, language, source_activity, measure, generate, *, glossary=None):

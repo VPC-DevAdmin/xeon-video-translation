@@ -162,7 +162,8 @@ def test_pipeline_enforces_spoken_gate_and_uses_absolute_source_clock(tmp_path,m
         with pytest.raises(tts.TTSError,match='spoken timing failed'):tts._synthesize_per_segment(*args,**kwargs)
         evidence=tmp_path/'segments/segment-0.timing-review.json'
         assert evidence.exists() and json.loads(evidence.read_text())['timing_gate']['passed'] is False
-    assert clocks==[(12.,20.)]
+    # First the line-end measurement, from the line's start to the end of the recording, then the line itself.
+    assert clocks==[(12.,22.),(12.,20.)]
 
 
 def test_final_export_rechecks_timing_even_when_all_words_match(tmp_path,monkeypatch):
